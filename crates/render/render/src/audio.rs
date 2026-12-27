@@ -10,7 +10,7 @@
 
 use std::collections::HashMap;
 
-use kition_film_project::{AudioChannels, Project, Sequence, Track, TrackId, TrackItem};
+use kition_film_project::{AudioChannels, EffectInstance, Project, Sequence, Track, TrackId, TrackItem};
 use kition_media_audio_dsp::channels::{self as chans, Layout, Mixdown};
 use kition_media_frame::AudioBuffer;
 use kition_media_time::{Tick, TimeRange};
@@ -115,9 +115,12 @@ pub(crate) fn track_input_at(
         if !tr.range().overlaps(&range) {
             continue;
         }
-        // Re-mix: recompute the covered samples with crossfade gains.
-        let from = tr.from.and_then(|id| track.item(id)).filter(|i| i.enabled);
-        let to = tr.to.and_then(|id| track.item(id)).filter(|i| i.enabled);
+        // Re-mix: recompute the covered samples with crossfade gains. A transition whose clips are
+        // all disabled has nothing to fade and leaves the clip or transition beside it alone.
+        let [from, to] = track.enabled_sides(tr);
+        if from.is_none() && to.is_none() {
+            continue;
+        }
         let s0 = tr.start.to_units_floor(sr as i64).max(start);
         let s1 = tr.end().to_units_floor(sr as i64).min(start + frames as i64);
         if s1 <= s0 {
@@ -169,6 +172,17 @@ pub fn pan_gains(pan: f32) -> (f32, f32) {
     ((a.cos() * k).min(1.0), (a.sin() * k).min(1.0))
 }
 
+/// A clip's gains change on this absolute sample grid.
+const GAIN_BLOCK: i64 = 64;
+
+/// The absolute sample grid on which the clip's own keyframes change its sound (that of its effects,
+/// or of its Volume, Channel Volume and Panner); `None` when none of them is animated.
+pub(crate) fn keyframe_grid(item: &TrackItem) -> Option<i64> {
+    let gains = |e: &EffectInstance| e.enabled && e.is_animated() && matches!(e.effect.as_str(), "volume" | "channelVolume" | "panner");
+    // (the effects' grid is a multiple of the gains')
+    if crate::audio_fx::is_animated(item) { Some(crate::audio_fx::BLOCK as i64) } else { item.effects.iter().any(gains).then_some(GAIN_BLOCK) }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn mix_item(
     project: &Project,
@@ -218,17 +232,17 @@ fn mix_item(
         }
         effected(item, &|m0, len| src.audio_stream(item.audio_stream, m0, len, sr).ok(), a0, n, sr, w, live.owner)
     };
-    // gains: clip gain × Volume (keyframed, per 64-sample block) × channel volume × panner
+    // gains: clip gain × Volume (keyframed, per GAIN_BLOCK) × channel volume × panner
     let clip_gain = db_to_gain(item.gain);
     let vol = item.effect("volume").filter(|e| e.enabled && !e.param("bypass").and_then(|p| p.value.as_bool()).unwrap_or(false));
     let chv = item.effect("channelVolume").filter(|e| e.enabled && !e.param("bypass").and_then(|p| p.value.as_bool()).unwrap_or(false));
     let pan = item.effect("panner").filter(|e| e.enabled);
     let off = (a0 - start) as usize;
-    // Gains change on an absolute 64-sample grid, so the output does not depend on how callers cut
+    // Gains change on an absolute grid, so the output does not depend on how callers cut
     // the timeline into requests.
     let mut blk = 0usize;
     while blk < n {
-        let t_tl = Tick::from_units((a0 + blk as i64).div_euclid(64) * 64, sr as i64);
+        let t_tl = Tick::from_units((a0 + blk as i64).div_euclid(GAIN_BLOCK) * GAIN_BLOCK, sr as i64);
         let mt = item.source_time_at(t_tl);
         let level = |auto: f64| live.vol.map(|o| o.at(t_tl, auto)).unwrap_or(auto);
         let v = match vol {
@@ -244,7 +258,7 @@ fn mix_item(
             None => (1.0, 1.0),
         };
         let g = clip_gain * v * extra;
-        let end = (((a0 + blk as i64).div_euclid(64) + 1) * 64 - a0).min(n as i64) as usize;
+        let end = (((a0 + blk as i64).div_euclid(GAIN_BLOCK) + 1) * GAIN_BLOCK - a0).min(n as i64) as usize;
         if w == 2 {
             for i in blk..end {
                 let (l, r) = (buf[0][i], buf[1][i]);

@@ -71,6 +71,8 @@
   use an old preview and play a track that had been muted inside the nest.
 - Moving a clip or nested sequence past a mute or fade now plays the mix at its new position.
   Render Audio could reuse the earlier sound even when mixer automation made it silent.
+  A rendered preview is also made again after the channels of the Mix change, after a clip with a keyed
+  level moves by a frame, and after the media of a subclip deep in nested sequences is replaced.
 - A disabled clip stays silent through fades and crossfades. Its sound could come back for the duration
   of the transition.
 - An import counts captions files and cuts, and names what it had to leave out of them.

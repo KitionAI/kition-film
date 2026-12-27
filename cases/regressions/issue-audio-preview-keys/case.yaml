@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-audio-preview-keys
+feature: film.audio.mixing
+intent: >-
+  A rendered audio preview is used only for the sound it was made of: it is made again when the
+  Mix gets other channels, when a clip with a keyed level moves by a part of the grid its level
+  changes on, and when the media of a subclip deep in nested sequences is replaced. It covers the
+  samples the mix plays, at 29.97 fps too. Renaming or hiding a camera keeps it.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/render/render/src/mixer_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-render, filter: audio_preview_follows_the_channels_of_the_mix }
+  - cargo-test: { package: kition-film-render, filter: moved_audio_preview_follows_keyed_levels_on_their_grid }
+  - cargo-test: { package: kition-film-render, filter: audio_preview_starts_on_the_sample_the_mix_does }
+  - cargo-test: { package: kition-film-render, filter: audio_preview_follows_the_media_of_a_subclip_in_the_deepest_nest }
+  - cargo-test: { package: kition-film-render, filter: nested_audio_preview_follows_the_cameras_that_play_only }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

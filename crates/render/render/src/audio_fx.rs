@@ -313,6 +313,11 @@ fn active(item: &TrackItem) -> Vec<(&EffectInstance, Mapping)> {
     item.effects.iter().filter(|e| e.enabled && !e.def().is_some_and(|d| d.intrinsic)).filter_map(|e| mapping(&e.effect).map(|m| (e, m))).collect()
 }
 
+/// Whether an audio effect that changes the item's signal has keyframes.
+pub(crate) fn is_animated(item: &TrackItem) -> bool {
+    active(item).iter().any(|(e, _)| e.is_animated())
+}
+
 /// Whether the item has audio effects that change its signal.
 pub fn has_effects(item: &TrackItem) -> bool {
     !active(item).is_empty()
@@ -344,7 +349,8 @@ fn structure_hash(item: &TrackItem) -> u64 {
     h.finish()
 }
 
-const BLOCK: usize = 256;
+/// Keyframed parameters of a clip's effects change on this absolute sample grid.
+pub(crate) const BLOCK: usize = 256;
 
 /// Run `input` (planar, `input[c].len()` samples starting at timeline sample `in0`) through the
 /// chain, setting keyframed parameters per block.

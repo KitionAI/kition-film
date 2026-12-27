@@ -891,6 +891,19 @@ impl Track {
         let idx = self.items.partition_point(|i| i.start <= t);
         idx.checked_sub(1).map(|i| &self.items[i]).filter(|i| t < i.end())
     }
+    /// The transition this track shows at `t`, with its two clips where they are enabled: the first
+    /// one over `t` that has an enabled clip. One whose clips are all disabled shows nothing, so it
+    /// neither hides a transition beside it nor the clip at `t`.
+    pub fn transition_at(&self, t: Tick) -> Option<(&Transition, Option<&TrackItem>, Option<&TrackItem>)> {
+        self.transitions.iter().filter(|x| x.range().contains(t)).find_map(|x| {
+            let [from, to] = self.enabled_sides(x);
+            (from.is_some() || to.is_some()).then_some((x, from, to))
+        })
+    }
+    /// The outgoing and the incoming clip of a transition, each only where it is there and enabled.
+    pub fn enabled_sides(&self, x: &Transition) -> [Option<&TrackItem>; 2] {
+        [x.from, x.to].map(|id| id.and_then(|id| self.item(id)).filter(|i| i.enabled))
+    }
     pub fn item(&self, id: ClipId) -> Option<&TrackItem> {
         self.items.iter().find(|i| i.id == id)
     }

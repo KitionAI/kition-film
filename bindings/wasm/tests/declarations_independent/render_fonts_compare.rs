@@ -155,6 +155,8 @@ fn render_consumers_compare_mix_graph_and_reference_frame_membership() {
                 json!(track.id.0),
                 ["volume", "pan", "effects", "props.channels", "props.muted", "props.solo", "props.mixer", "~clipOrder"],
             ));
+            // a track whose output is off is not in the mix
+            mix.premises.push(leaf(json!(track.id.0), ["props.enabled"]));
             mix.premises.extend(track.transitions.iter().map(|tr| Premise::on(json!(tr.id.0))));
             for clip in &track.items {
                 mix.premises.push(
