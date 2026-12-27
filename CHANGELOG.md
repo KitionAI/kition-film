@@ -64,6 +64,8 @@
 - A project undone back to what was saved has nothing unsaved. It stayed unsaved, and after a run of an agent that
   failed the project was read from its file again, which lost the undo steps of the runs before.
 - `NOTICE` names the sound decoders the kit is built with. It named two that were gone and left out three.
+- A slowed clip using Frame Sampling repeats the last selected frame through the end of the cut.
+  Some MP4 files showed the first frame of the next shot in both preview and export.
 
 ## 0.2.2026122601
 

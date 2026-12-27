@@ -512,14 +512,14 @@ fn media_frame(
     Some((src, frame, n))
 }
 
-/// The media time to ask a source for the video frame a clip shows at timeline `t`. A reversed
-/// clip's source time is the instant just before its mirrored position; readers that round the
-/// request to the nearest unit of a coarse timescale (MP4) land on the next frame from there,
-/// showing one frame past the clip's source range and never its In. Snapped down to the
-/// start of the `media_rate` frame that contains it, every reader shows that frame.
+/// The media time to ask a source for the video frame a clip shows at timeline `t`.
+/// A reversed clip samples just before its mirrored position. Slow forward playback
+/// can also land partway through a source frame. With a coarse MP4 timescale, rounding
+/// either request can show the next shot. Ask for the start of the containing frame.
 pub(crate) fn video_source_time(item: &TrackItem, t: Tick, media_rate: kition_media_time::FrameRate) -> Tick {
     let ft = item.source_time_at(t);
-    if !item.reverse || item.frame_hold.is_some() || media_rate.frame_duration().0 <= 0 {
+    let slow_sampling = item.speed.abs() < 1.0 && item.time_interpolation == kition_film_project::TimeInterpolation::FrameSampling;
+    if (!item.reverse && !slow_sampling) || item.frame_hold.is_some() || media_rate.frame_duration().0 <= 0 {
         return ft;
     }
     media_rate.tick_of(media_rate.frame_at(ft)).clamp(item.source_in.min(ft), ft)
