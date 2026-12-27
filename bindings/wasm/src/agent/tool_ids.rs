@@ -178,11 +178,16 @@ mod tests {
         let clip = placed["clips"][0].as_u64().unwrap_or_default();
         let added = kition_kit::KitDocument::execute(&mut doc, "comment.add", json!({ "anchor": { "ids": [format!("clip:{clip}")] }, "body": "Hi" }))
             .unwrap_or_else(|error| panic!("{error}"));
-        let (thread, comment) = (added["thread"].clone(), added["comment"].clone());
+        let thread = added["id"].clone();
+        let listed = kition_kit::KitDocument::execute(&mut doc, "comment.list", json!({})).unwrap_or_else(|error| panic!("{error}"));
+        let comment = listed["threads"][0]["comments"][0]["id"].clone();
         for (command, params) in [
             ("comment.reply", json!({ "id": thread, "body": "Yes" })),
-            ("comment.edit", json!({ "id": thread, "comment": comment, "body": "Hello" })),
+            ("comment.edit", json!({ "id": comment, "body": "Hello" })),
             ("comment.resolve", json!({ "id": thread })),
+            ("comment.move", json!({ "id": thread, "anchor": { "ids": [format!("clip:{clip}")] } })),
+            ("comment.delete", json!({ "id": comment })),
+            ("comment.delete", json!({ "id": thread })),
         ] {
             let under =
                 kition_kit::premise::under(&doc, command, &params, &kition_kit::PremiseStep::default()).unwrap_or_else(|error| panic!("{error}"));

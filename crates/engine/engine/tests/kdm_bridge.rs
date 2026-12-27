@@ -6,7 +6,6 @@
 //! over keeps the history in step with it, and a KDM state the write depth limit refuses is left (a
 //! visible reset) and rebuilt by the next edit that fits.
 
-use kdm_model::kition_kit::comments::Role;
 use kdm_model::kition_kit::kdm::live_port::LiveRequest;
 use kition_film_engine::comments::Caller;
 use kition_film_engine::{Event, Origin, Session, UndoScope, Version};
@@ -674,7 +673,7 @@ fn what_a_host_reads_of_the_state_leaves_the_playing_trim_unwritten() {
     assert_eq!(s.state_hash().unwrap(), state);
     assert!(!s.snapshot().unwrap().is_empty());
     assert!(!s.export_changes(&Version::empty()).unwrap().is_empty());
-    let caller = Caller { principal: "person:local", local: true, now: "2026-12-26T00:00:00Z", role: Role::Edit, name: None };
+    let caller = Caller::at(&person, "2026-12-26T00:00:00Z");
     s.comment("comment.list", &json!({}), &person, &caller).unwrap();
     assert_eq!(s.kdm().unwrap().version(), version, "the trim is not written before it ends");
 

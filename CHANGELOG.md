@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The comment commands are the ones of every kit: `comment.add` and `comment.reply` answer `{id}`, the id of the
+  thread or of the comment; `comment.edit` and `comment.delete` take the comment's own id (`comment:…`), the
+  latter also a thread's, to delete it whole. An agent can move and delete threads and comments too.
+- A comment at a time of a sequence is anchored by `time` (`{page: "sequence:<n>", time}`), as every other time of
+  Film is written. A thread on clips shows at the start of the earliest of them.
 - File > Export and the parameters an agent reads no longer list HEVC (H.265): Film has no encoder for it, so every
   such export failed.
 - Undo leaves a sub-bin where it is among the items of a bin when the undone step has nothing to do with that bin.

@@ -245,6 +245,8 @@ pub(crate) const AGENT_SHARED: &[&str] = &[
     "comment.reply",
     "comment.edit",
     "comment.resolve",
+    "comment.move",
+    "comment.delete",
 ];
 
 /// Whether the call of `command` by `origin` is in the form `film_commands` lists where that is not

@@ -251,7 +251,7 @@ fn a_lent_font_comes_before_the_kits_own_and_is_offered() {
     assert!(named(doc.command_fonts("clip.trim", &json!({"text": "A"}))).is_empty());
 
     // The font menu offers what the host has, before any of it is lent.
-    FilmDocument::set_font_families(&[FontFamilyEntry { font_family: "Host Sans".into(), local_name: None }]);
+    FilmDocument::set_font_families(&[FontFamilyEntry { font_family: "Host Sans".into(), local_names: Vec::new() }]);
     let offered = |doc: &mut FilmDocument| {
         let rows = doc.execute("font.list", json!({"system": false})).unwrap();
         rows.as_array().unwrap().iter().filter(|row| row["fontFamily"] == "Host Sans").cloned().collect::<Vec<_>>()

@@ -338,6 +338,10 @@ impl FilmDocument {
         if command == "file.export" && params.get("quality").is_some_and(|q| !q.as_u64().is_some_and(|n| (1..=100).contains(&n))) {
             return Err(params_failure("file.export quality must be an integer from 1 to 100"));
         }
+        // The shared comment commands say themselves what they do not take, and how an id is spelled.
+        if comments::is_comment(command) {
+            return Ok(());
+        }
         static SCHEMAS: std::sync::OnceLock<HashMap<String, Value>> = std::sync::OnceLock::new();
         let schemas = SCHEMAS.get_or_init(|| self.engine_commands().into_iter().filter_map(|command| Some((command.id, command.schema?))).collect());
         schemas.get(command).map_or(Ok(()), |schema| kition_kit::schema::refuse_unknown(command, schema, params).map_err(params_failure))
@@ -1179,7 +1183,7 @@ impl KitDocument for FilmDocument {
 
     /// The families the host can lend: the font menu and `font.list` offer them (E9b).
     fn set_font_families(families: &[kition_kit::fonts::FontFamilyEntry]) {
-        fonts::set_lendable(families.iter().map(|entry| (entry.font_family.clone(), entry.local_name.clone())).collect());
+        fonts::set_lendable(families.iter().map(|entry| (entry.font_family.clone(), entry.local_names.clone())).collect());
     }
 
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
@@ -1237,6 +1241,12 @@ impl KitDocument for FilmDocument {
             kdm_model::file::embedded_kdm_state,
             kdm_model::file::replace_kdm_state,
         )
+    }
+
+    /// The file does not hold what [`KitDocument::save`] gave: undone back to the last save, the project
+    /// has nothing unsaved.
+    fn save_dropped(&mut self) {
+        self.writing.set(None);
     }
 
     fn mark_saved(&mut self) {

@@ -210,7 +210,10 @@ so.
 
 People's comment threads are not markers. `comment.list` reads them, each with its `anchor` as
 `comment.add` takes it (`clip:<n>`, `sequence:<n>`) and the `time` it shows at; `comment.add {anchor, body}`
-opens one on clips (`anchor: {ids: ["clip:<n>", "clip:<m>"]}`, one or more clips of one sequence) and
-`comment.reply`, `comment.resolve` answer and close one. A thread on clips shows at the earliest start
-of those still there and loses its place only when all of them are gone. A thread you have dealt with
-is resolved, not moved or deleted.
+opens one on clips (`anchor: {ids: ["clip:<n>", "clip:<m>"]}`, one or more clips of one sequence) or at
+a time (`anchor: {page: "sequence:<n>", time: 4.5}`, in seconds) and answers its `id`;
+`comment.reply {id, body}`, `comment.resolve {id}` and `comment.move {id, anchor}` take the thread's id,
+`comment.edit {id, body}` your comment's. `comment.delete {id}` takes a comment's id, or a thread's to
+delete it with all of its comments. A comment is written as you, dated now. A thread on clips shows at
+the earliest start of those still there and loses its place only when all of them are gone. Resolve a
+thread you have dealt with; delete one only when you are asked to.

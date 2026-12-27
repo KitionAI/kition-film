@@ -264,12 +264,11 @@ impl FilmDocument {
     /// nothing of the project. `Err` when the trial run fails: what the edit would change cannot
     /// be told, so the editor refuses it (L4, owner 2026-12-04) rather than run it unleased.
     pub fn lease_scopes(&self, command: &str, params: Value) -> Result<Vec<String>, String> {
-        // A new thread is new: no lease. A thread's commands hold the thread (`thread:<id>`, taken
-        // with the comment permission), never the project's content.
+        // A new thread is new: no lease. A thread's commands, and those of a comment in it, hold the
+        // thread (`thread:<id>`, taken with the comment permission), never the project's content.
         if crate::comments::is_comment(command) {
-            let on_thread = !matches!(command, "comment.list" | "comment.add") && !kition_kit::comments::NAVIGATION.contains(&command);
-            // A thread's id is its lease's scope (`thread:<id>`, as comment.list gives it).
-            return Ok(params.get("id").and_then(Value::as_str).filter(|_| on_thread).map(|id| vec![id.to_owned()]).unwrap_or_default());
+            let id = params.get("id").and_then(Value::as_str);
+            return Ok(id.and_then(|id| self.leased_thread(command, id)).into_iter().collect());
         }
         let text_only = match command {
             "graphics.setText" | "caption.setText" => true,
