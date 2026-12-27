@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-disabled-clip-fades
+feature: film.clip.properties
+intent: >-
+  Turning off a clip with Enable keeps it silent during a fade or on either
+  side of a crossfade. The enabled side still follows its gain curve, even
+  when a mixer request starts partway through the transition.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/render/render/src/mixer_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-render, filter: disabled_clip_fades_ }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"

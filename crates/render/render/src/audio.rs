@@ -116,8 +116,8 @@ pub(crate) fn track_input_at(
             continue;
         }
         // Re-mix: recompute the covered samples with crossfade gains.
-        let from = tr.from.and_then(|id| track.item(id));
-        let to = tr.to.and_then(|id| track.item(id));
+        let from = tr.from.and_then(|id| track.item(id)).filter(|i| i.enabled);
+        let to = tr.to.and_then(|id| track.item(id)).filter(|i| i.enabled);
         let s0 = tr.start.to_units_floor(sr as i64).max(start);
         let s1 = tr.end().to_units_floor(sr as i64).min(start + frames as i64);
         if s1 <= s0 {

@@ -670,6 +670,77 @@ fn thread_cpu_secs() -> Option<f64> {
 }
 
 #[test]
+fn disabled_clip_fades_stay_silent_at_both_ends() {
+    use kition_film_project::{Transition, TransitionAlign, TransitionId, find_effect};
+
+    let mut r = Rig::new(&[dc]);
+    let clip = r.track(0).items[0].id;
+    for incoming in [true, false] {
+        let start = if incoming { 0 } else { 10 * SR - 4000 };
+        r.track(0).transitions = vec![Transition {
+            id: TransitionId(999),
+            effect: find_effect("constantGain").unwrap().instance(),
+            start: Tick::from_units(start, SR),
+            duration: Tick::from_units(4000, SR),
+            from: (!incoming).then_some(clip),
+            to: incoming.then_some(clip),
+            align: if incoming { TransitionAlign::StartAtCut } else { TransitionAlign::EndAtCut },
+            reverse: false,
+        }];
+        r.track(0).items[0].enabled = false;
+        // A graph can skip a whole silent track. Also check its input before that shortcut.
+        let track = &r.p.sequence(r.seq).unwrap().audio_tracks[0];
+        let input = crate::audio::track_input(&r.p, track, start, 4000, SR as u32, &r.map);
+        assert!(input.channels.iter().flatten().all(|&x| x == 0.0), "a fade played a disabled clip");
+        assert!(r.mix(start, 4000).iter().flatten().all(|&x| x == 0.0), "a fade played a disabled clip");
+        r.track(0).items[0].enabled = true;
+        assert!(close(r.mix(start, 4000)[0][2000], 0.25, 1e-6));
+    }
+}
+
+#[test]
+fn disabled_clip_fades_leave_the_other_side_of_a_crossfade_audible() {
+    use kition_film_project::{Transition, TransitionId, find_effect};
+
+    let mut r = Rig::new(&[dc1, dc2]);
+    let mut right = r.track(1).items.remove(0);
+    let track = r.track(0);
+    let cut = Tick::from_units(SR, SR);
+    track.items[0].duration = cut;
+    right.start = cut;
+    right.duration = cut;
+    track.transitions.push(Transition {
+        id: TransitionId(999),
+        effect: find_effect("constantPower").unwrap().instance(),
+        start: Tick::from_units(SR - 2000, SR),
+        duration: Tick::from_units(4000, SR),
+        from: Some(track.items[0].id),
+        to: Some(right.id),
+        align: Default::default(),
+        reverse: false,
+    });
+    track.items.push(right);
+
+    let start = SR - 2200;
+    let both = r.mix(start, 4400);
+    // Outside the crossfade, and a quarter of the way into it from either end.
+    assert!(close(both[0][0], 0.1, 1e-6) && close(both[0][4399], 0.2, 1e-6));
+    assert!(close(both[0][1200], 0.092388, 1e-6) && close(both[0][3200], 0.184776, 1e-6));
+    for (left, right) in [(false, true), (true, false), (false, false), (true, true)] {
+        r.track(0).items[0].enabled = left;
+        r.track(0).items[1].enabled = right;
+        let mixed = r.mix_cut(start, 4400, &[193, 503, 1024], None);
+        for (channel, reference) in mixed.iter().zip(&both) {
+            for (i, &sample) in channel.iter().enumerate() {
+                let enabled = if i < 2200 { left } else { right };
+                let expected = if enabled { reference[i] } else { 0.0 };
+                assert!(close(sample, expected, 1e-6), "unexpected crossfade sample {i}: {sample} instead of {expected}");
+            }
+        }
+    }
+}
+
+#[test]
 fn audio_transition_curves() {
     use crate::transitions::audio_gains;
     for i in 0..=20 {

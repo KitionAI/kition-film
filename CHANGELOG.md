@@ -73,6 +73,8 @@
   use an old preview and play a track that had been muted inside the nest.
 - Moving a clip or nested sequence past a mute or fade now plays the mix at its new position.
   Render Audio could reuse the earlier sound even when mixer automation made it silent.
+- A disabled clip stays silent through fades and crossfades. Its sound could come back for the duration
+  of the transition.
 - An import counts captions files and cuts, and names what it had to leave out of them.
 - A file over 1 GB dropped on the editor is refused with a message that names File > Import, which reads the
   file where it is. A dropped file is passed on whole, and a long recording filled the page's memory.
