@@ -143,3 +143,34 @@ async fn explicit_field_patches_follow_the_clip_across_sequences_and_track_moves
 async fn labelling_the_selection_is_refused_for_an_agent() {
     field_pairs(&["edit.label", "edit.label.violet", "edit.label.blue"], false).await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clip_moved_to_a_new_locked_track_keeps_its_name_label_and_enabled_state() {
+    for locked in [false, true] {
+        let f = Fixture::from_bytes(&project(1), Default::default());
+        let (q, basis) = f.inspect().await;
+        let clip = ClipId(v1(&q)[0]);
+        // Somebody moves the clip to a track that was not there when the agent looked.
+        rewrite(&f.file(), |p| {
+            let sequence = p.sequences().next().unwrap().id;
+            let item = p.sequence_mut(sequence).unwrap().video_tracks[0].items.remove(0);
+            let mut track = Track::new(TrackId(p.alloc_id()), TrackKind::Video, "Colleague lane".into());
+            track.items.push(item);
+            track.locked = locked;
+            p.sequence_mut(sequence).unwrap().video_tracks.push(track);
+        });
+        let before = std::fs::read(f.file()).unwrap();
+        let params = json!({"ids":[clip_id(clip.0)],"name":"Agent","label":"violet","enabled":false});
+        let result = f.call("run", json!({"basis":basis,"steps":[{"command":"clip.set","params":params}]})).await;
+        if locked {
+            assert!(result.is_err(), "a locked track accepted the edit");
+            assert_eq!(std::fs::read(f.file()).unwrap(), before);
+        } else {
+            result.unwrap();
+            let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap().project;
+            let (_, target) = saved.sequences().find_map(|item| item.as_sequence()?.find_item(clip)).unwrap();
+            assert_eq!((target.name.as_str(), target.label, target.enabled), ("Agent", Label::Violet, false));
+        }
+        f.shutdown().await;
+    }
+}
