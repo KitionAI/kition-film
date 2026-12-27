@@ -51,7 +51,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 ## Commands
 
-39 commands, by menu.
+41 commands, by menu.
 
 ### File > New
 
@@ -126,8 +126,8 @@ Defaults the engine states in its schemas (other defaults are named in the param
 - `timeline.razor` (writes): Cuts at `time` (on the nearest frame): the clip `id` names, or every clip under that time on the track `id` names. A clip linked to the one named is cut too; on a locked track it stays whole and is named in `uncut`. What `id` names must not be locked. Answers the clips that start at the cut.
   - `id` string, required, A clip, or a video or audio track.
   - `time` number, seconds, required, Where it cuts, on the sequence.
-- `timeline.setTrack` (writes): Changes tracks: name, locked, enabled (shown or heard), and for an audio track muted, solo, volume (dB, -96 to 15) and pan (-1 left to 1 right). What it leaves out stays.
-  - `enabled` boolean, Shown (video) or heard (audio).
+- `timeline.setTrack` (writes): Changes tracks, caption tracks too: name, locked, enabled (shown or heard), and for an audio track muted, solo, volume (dB, -96 to 15) and pan (-1 left to 1 right). What it leaves out stays.
+  - `enabled` boolean, Shown (video, captions) or heard (audio); what is not is in no export either.
   - `ids` string[], required, The tracks.
   - `locked` boolean, Locked: no edit changes it.
   - `muted` boolean, Muted (audio).
@@ -194,28 +194,30 @@ Defaults the engine states in its schemas (other defaults are named in the param
   - `level` number, Its level in dB.
   - `sequence` string, required, The sequence.
   - `start` number, seconds, Where it starts.
-- `comment.list` (reads): Lists the comment threads: each with its anchor as comment.add takes it (`ids`, those of its clips still there; `page`, its sequence; `point`), whether it is resolved, its comments (id, author, name, body, created, mentions) in order, and where it shows now (`sequence`, and `time` on it, the earliest start of its clips; `clips` and `clip`, the first, are the numbers of the ids in `anchor`), or `orphaned` when all its clips or its sequence are gone. Changes nothing.
-  - `author` string, Only threads with a comment by this principal.
-  - `resolved` boolean
+- `comment.list` (reads): Lists the comment threads with their anchors, resolved state and comments (with the people each mentions), oldest first: the `thread:…` and `comment:…` ids the other comment commands take. Changes nothing. Each says where it shows now (`sequence`, and `time` on it: for a thread on clips the earliest start of those still there, `clips`, the first of them `clip`), or is `orphaned` when all its clips or its sequence are gone.
+  - `author` string, Only threads with a comment by this principal
+  - `resolved` boolean, Only resolved threads (true) or only open ones (false)
   - `sequence` string, Only threads on this sequence.
-- `comment.add` (writes): Opens a comment thread with its first comment, on clips or at a time of a sequence (`anchor`). Comments are not markers and change nothing of the edit; written as the caller.
-  - `anchor` object, required, Where the thread is: on clips of one sequence `{ids: ["clip:<n>", ...], point?: {x: seconds into the clip}}`, or at a time of a sequence `{page: "sequence:<n>", point: {x: seconds on the sequence}}`.
-  - `body` string, required, The comment's text.
+- `comment.add` (writes): Starts a comment thread at `anchor` with its first comment and answers the thread's id, `{id: "thread:…"}`.
+  - `anchor` object, its times in seconds, required, Where the thread is: { ids: ["clip:<n>", ...], label? } on clips of one sequence, or { page: "sequence:<n>", time, label? } at a time of a sequence. A thread on clips follows them and shows at the earliest start of those still there; one at a time stays there whatever happens to the clips around it.
+  - `body` string, required, The comment's text
   - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
-  - `name` string, The writer's display name.
-- `comment.reply` (writes): Adds a comment to thread `id`, written as the caller.
-  - `body` string, required, The comment's text.
-  - `id` string, required, The thread's id.
+- `comment.reply` (writes): Adds a comment at the end of the thread `id` and answers its id, `{id: "comment:…"}`.
+  - `body` string, required, The reply's text
+  - `id` string, required, The thread's id, `thread:…` as comment.list gives it
   - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
-  - `name` string, The writer's display name.
-- `comment.edit` (writes): Changes the text of one of the caller's own comments; its mentions become `mentions` (none when left out).
-  - `body` string, required, The new text.
-  - `comment` string, required, The comment's id.
-  - `id` string, required, The thread's id.
+- `comment.edit` (writes): Changes the text of the comment `id` (`comment:…`) and the people it mentions (none when `mentions` is left out); only its author changes it.
+  - `body` string, required, The comment's new text
+  - `id` string, required, The comment's id, `comment:…` as comment.list gives it
   - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
-- `comment.resolve` (writes): Marks thread `id` resolved (or open again with `resolved: false`).
-  - `id` string, required, The thread's id.
-  - `resolved` boolean
+- `comment.resolve` (writes): Marks the thread `id` resolved, or open again with `resolved: false`.
+  - `id` string, required, The thread's id, `thread:…` as comment.list gives it
+  - `resolved` boolean, false opens the thread again (true by default)
+- `comment.move` (writes): Anchors the thread `id` at another place. One who may only comment moves only a thread whose every comment is their own.
+  - `anchor` object, its times in seconds, required, Where the thread is: { ids: ["clip:<n>", ...], label? } on clips of one sequence, or { page: "sequence:<n>", time, label? } at a time of a sequence. A thread on clips follows them and shows at the earliest start of those still there; one at a time stays there whatever happens to the clips around it.
+  - `id` string, required, The thread's id, `thread:…` as comment.list gives it
+- `comment.delete` (writes): Deletes the comment `id` (`comment:…`; deleting a thread's last comment deletes the thread) or the whole thread (`thread:…`). One who may edit the document deletes any; one who may only comment deletes their own comments, and a thread only when its every comment is their own.
+  - `id` string, required, A comment's id (`comment:…`), or a thread's (`thread:…`) to delete it whole
 - `clip.set` (writes): Changes clips: name, enabled (shown or heard), label (a colour word), speed (a ratio, 1 normal, 0.5 half) and reverse; a speed change keeps the clips' starts and changes their lengths. `item` has them play another item from the same source In, as after a new version of a song: their places, lengths, effects and levels stay, and the channels they play where the item has them, the item's name and label come with it, and the answer's `short` lists the clips ({id, duration}) whose last `duration` the item does not reach (`sourceInClamped`: the clips whose source In lay outside the subclip `item` and went to its nearest frame). `item`, speed and reverse change the clips linked to these too, whatever Linked Selection a person has set, and nothing changes when one of them is on a locked track or cannot play the item; name, enabled and label change the clips named alone. What it leaves out stays.
   - `enabled` boolean, Shown or heard.
   - `ids` string[], required, The clips.
