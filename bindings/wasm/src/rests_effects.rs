@@ -77,6 +77,7 @@ fn replacement(session: &Session, command: &str, params: &Value) -> Option<Under
                 Some(["item", "sourceIn", "props.name", "props.label", "props.frameHold", "props.multicam", "speed"].map(str::to_owned).to_vec());
             need.positions.get_or_insert_with(Vec::new).push("duration".to_owned());
             if match_frame {
+                need.fields.get_or_insert_with(Vec::new).push("reverse".to_owned());
                 need.positions.get_or_insert_with(Vec::new).push("start".to_owned());
             }
             if track.kind == kition_film_engine::project::TrackKind::Audio {

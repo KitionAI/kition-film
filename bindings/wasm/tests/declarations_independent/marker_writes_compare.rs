@@ -37,7 +37,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0xbe23ba5096b79c45
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_tools.rs")) == 0x77b66bc442158eee
         && hash(include_str!("../../../../crates/engine/engine/src/source_monitor.rs")) == 0x0fc4940fc3c89936
-        && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xb821ec673c2064d8
+        && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0xbf790b85dd869e89
 }
 
 pub fn more(command: &str, path: &str) -> Vec<&'static str> {
