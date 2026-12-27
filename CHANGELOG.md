@@ -19,6 +19,8 @@
   memory only, so the clips were offline once the project was opened again. Where they cannot be written, as
   for a script's `file.importAaf`, or are not the ones the document has by then, it is not imported and the
   message says why and what to do.
+- Render Audio picks up changes to the sound of a nested sequence. Playing the parent could still
+  use an old preview and play a track that had been muted inside the nest.
 - An import counts captions files and cuts, and names what it had to leave out of them.
 - A file over 1 GB dropped on the editor is refused with a message that names File > Import, which reads the
   file where it is. A dropped file is passed on whole, and a long recording filled the page's memory.
