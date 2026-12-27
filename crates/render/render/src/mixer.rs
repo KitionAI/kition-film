@@ -552,6 +552,32 @@ impl<'a> Plan<'a> {
     }
 }
 
+/// Tracks whose output can change when the same content plays at another sequence time.
+/// Follow the mixer's routes so an unrelated automated bus leaves static previews reusable.
+pub(crate) fn time_sensitive_tracks(seq: &Sequence) -> HashSet<TrackId> {
+    let plan = Plan::build(seq, &HashMap::new());
+    let mut timed: Vec<_> = plan
+        .strips
+        .iter()
+        .map(|s| {
+            let mixer = &s.track.mixer;
+            let mut inserts = s.pre.iter().chain(&s.post);
+            mixer.mode.reads() && (mixer.lanes.values().any(Param::is_animated) || inserts.any(|i| i.effect.is_animated()))
+        })
+        .collect();
+    // Routes are emitted in strip order and can only feed later strips, ending at the Mix.
+    for route in plan.routes.iter().rev() {
+        let src = &plan.strips[route.src];
+        if plan.strips[route.target].silent || route.send.is_some_and(|i| src.track.mixer.sends[i].muted) {
+            continue;
+        }
+        if timed[route.target] {
+            timed[route.src] = true;
+        }
+    }
+    seq.audio_tracks.iter().zip(timed).filter_map(|(t, uses_time)| uses_time.then_some(t.id)).collect()
+}
+
 // ------------------------------------------------------------------------------------- state
 
 struct DelayLine {

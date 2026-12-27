@@ -226,6 +226,7 @@ pub struct AudioSegment {
 /// effects) and, per track, the clip or transition heard, relative to the segment start. Effect
 /// tails (delay, reverb) carried across a cut from the previous segment are not part of the hash.
 /// A nest contributes the audio of its source sequence, including its mixer and routing.
+/// When a contributing track feeds automation in sequence time, the start sample matters too.
 pub fn audio_segments(project: &Project, seq_id: ItemId) -> Vec<AudioSegment> {
     let Some(seq) = project.sequence(seq_id) else { return Vec::new() };
     let sr = seq.settings.sample_rate.max(1) as i64;
@@ -254,6 +255,7 @@ pub fn audio_segments(project: &Project, seq_id: ItemId) -> Vec<AudioSegment> {
     }
     // submixes (routing, inserts, automation) affect every segment
     global.json(&seq.submix_tracks);
+    let timed = crate::mixer::time_sensitive_tracks(seq);
     let mut nests = AudioNests::new();
     let mut out = Vec::new();
     for w in cuts.windows(2) {
@@ -262,6 +264,7 @@ pub fn audio_segments(project: &Project, seq_id: ItemId) -> Vec<AudioSegment> {
             continue;
         }
         let t = Tick::from_units(a, sr);
+        let mut uses_time = false;
         let mut h = Fnv128(global.0);
         h.json(&(b - a));
         let mut heard = false;
@@ -281,6 +284,7 @@ pub fn audio_segments(project: &Project, seq_id: ItemId) -> Vec<AudioSegment> {
                         Some(it) => {
                             hash_audio_item(&mut h, project, it, t, 0, &mut nests);
                             heard = true;
+                            uses_time |= timed.contains(&tr.id);
                         }
                         None => h.json(&"none"),
                     }
@@ -289,9 +293,13 @@ pub fn audio_segments(project: &Project, seq_id: ItemId) -> Vec<AudioSegment> {
                 h.json(&("item", ti));
                 hash_audio_item(&mut h, project, it, t, 0, &mut nests);
                 heard = true;
+                uses_time |= timed.contains(&tr.id);
             }
         }
         if heard {
+            if uses_time {
+                h.json(&("automation", a));
+            }
             out.push(AudioSegment { first_sample: a, samples: b - a, hash: h.hex() });
         }
     }
