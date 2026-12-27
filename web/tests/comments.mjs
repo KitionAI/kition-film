@@ -65,7 +65,7 @@ try {
   step('a new thread asks for its text', await newThread('Hold this shot longer?'))
   step('the engine holds the thread', await until(async () => (await threads()).length === 1))
   let [thread] = await threads()
-  step('on the clip', thread.clip === 10 && thread.anchor.ids?.length === 1 && !thread.orphaned, JSON.stringify(thread))
+  step('on the clip', thread.clip === 'clip:10' && thread.anchor.ids?.length === 1 && thread.anchor.ids[0] === 'clip:10' && !thread.orphaned, JSON.stringify(thread))
   step('with its text', thread.comments[0]?.body === 'Hold this shot longer?', JSON.stringify(thread.comments))
   const pin = () => kit.getByTestId(`film-comment-pin-${thread.id}`)
   step('its pin is on the ruler', await until(async () => (await pin().count()) === 1))
