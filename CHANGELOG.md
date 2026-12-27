@@ -10,7 +10,6 @@
 - Trims, rolls, slides and speed changes keep audio and video fades on the new clip edges. If both
   fades no longer fit, they shorten in proportion. A dissolve that moves with the cut now stops at the
   edges of the two clips it joins, keeping the next shot clear.
-
 - Moving a karaoke caption with `caption.setTimes` now moves its word highlights and WebVTT
   timestamps with it. Changing just the In or Out point keeps the words at their original times.
   Extracting time inside a caption also moves the later word highlights with the audio.
@@ -29,7 +28,6 @@
   agent a fix only when the track is unlocked.
 - With Ripple Sequence Markers on, Q and W now remove markers in the trimmed range and move
   later markers with the clips. Undo restores the markers and clips together.
-
 - Mark Clip and Mark Selection clear earlier video and audio split points on the sequence.
   Go to Split could still take the playhead outside the newly marked range.
 - Insert and Overwrite from the Source monitor now start at the sequence In point or playhead when only
