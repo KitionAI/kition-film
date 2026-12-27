@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-reversed-media-ends
+feature: film.timeline.by-hand
+intent: >-
+  The Timeline marks the end of a clip that has no more media on the side where a trim stops. On a
+  reversed clip that is the other side, as the drag limits already have it.
+layer: gate
+source:
+  kind: synthetic
+  from: web/src/timeline/gestures.test.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec: { cmd: [node, --test, web/src/timeline/gestures.test.mjs] }
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-27"

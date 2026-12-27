@@ -2,7 +2,7 @@
 // what a press grabs, and the one engine command each gesture sends. Pure, on a synthetic layout.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DRAG_THRESHOLD, begin, hitTest, isDrag, moveDrag, placeCommand, preview, release, selectionTrimKind, snapAt } from './gestures.ts'
+import { DRAG_THRESHOLD, atMediaEnds, begin, hitTest, isDrag, moveDrag, placeCommand, preview, release, selectionTrimKind, snapAt } from './gestures.ts'
 import { SNAP_PX, snapTo } from './snap.ts'
 
 const TPS = 254_016_000_000
@@ -371,4 +371,16 @@ test('a drop on the empty Timeline makes a sequence from the item (upstream `emp
   const { emptyDropCommand } = await import('./gestures.ts')
   assert.deepEqual(emptyDropCommand({ item: 9 }), { id: 'sequence.new', params: { fromItem: 9 } })
   assert.deepEqual(emptyDropCommand({ item: 9, sourceIn: at(1), duration: at(2), video: true, audio: true }), { id: 'sequence.new', params: { fromItem: 9 } })
+})
+
+test('a clip is marked where it has no more media, a reversed one at the other end', () => {
+  const frame = 1 / 24
+  const ends = (sourceIn, sourceOut, reverse, media = 4) => atMediaEnds({ sourceIn, sourceOut, reverse }, media, frame)
+  assert.deepEqual(ends(0, 1, false), { head: true, tail: false })
+  assert.deepEqual(ends(0, 1, true), { head: false, tail: true })
+  assert.deepEqual(ends(1, 4, false), { head: false, tail: true })
+  assert.deepEqual(ends(1, 4, true), { head: true, tail: false })
+  assert.deepEqual(ends(1, 2, true), { head: false, tail: false })
+  // A picture that lasts as long as it is shown has no end.
+  assert.deepEqual(ends(1, 400, false, null), { head: false, tail: false })
 })

@@ -146,6 +146,7 @@
 - Trimming, rolling or cutting a held clip can no longer give it a time that cannot be stored, which made the
   project impossible to save. A held clip can be lengthened to the left past the start of its media, and once
   released it plays from inside its media. A slow reversed clip keeps its last frame through a roll.
+- The Timeline marks the exhausted end of a reversed clip on the side where a trim stops. It marked the other end.
 - A dissolve goes when a trim or a speed change separates its clips; it played over the gap. Two dissolves
   on a clip that got shorter share its time in whole frames, and each keeps at least one.
 - Join Through Edits keeps the dissolve to the next clip. Joining the clip before it deleted it.
