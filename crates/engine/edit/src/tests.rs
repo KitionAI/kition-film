@@ -106,6 +106,68 @@ fn insert_ripples_sync_locked_tracks() {
     assert_eq!(fx.spans(v2), vec![(60, 10)], "not sync-locked: untouched");
 }
 
+fn insert_at_dissolve(at: i64, start: i64, align: kition_film_project::TransitionAlign) -> Fx {
+    let mut fx = Fx::new();
+    let v = fx.v(0);
+    for (track, effect) in [(v, "crossDissolve"), (fx.a(0), "constantPower")] {
+        let a = fx.put(track, 0, 10, 10);
+        let b = fx.put(track, 10, 10, 10);
+        let c = fx.put(track, 20, 10, 10);
+        let cross = |id, start, from, to, align| Transition {
+            id: TransitionId(id),
+            effect: kition_film_project::find_effect(effect).unwrap().instance(),
+            start: f(start),
+            duration: f(4),
+            from: Some(from),
+            to: Some(to),
+            align,
+            reverse: false,
+        };
+        let first = if track == v { 1 } else { 3 };
+        fx.seq.track_mut(track).unwrap().transitions = vec![cross(first, start, a, b, align), cross(first + 1, 18, b, c, Default::default())];
+    }
+    let it = fx.item(at, 5, 0);
+    fx.next += 1; // The split pieces need fresh ids after the placed clip.
+    insert(&mut fx.seq, vec![(v, it)], &mut Fx::ctx(&mut fx.next)).unwrap();
+    fx.seq.check().unwrap();
+    fx
+}
+
+#[test]
+fn insert_transition_separates_the_clips_at_the_cut() {
+    use kition_film_project::TransitionAlign::{CenterAtCut, EndAtCut, StartAtCut};
+    for (start, align) in [(8, CenterAtCut), (10, StartAtCut), (6, EndAtCut)] {
+        let fx = insert_at_dissolve(10, start, align);
+        assert_eq!(fx.spans(fx.v(0)), [(0, 10), (10, 5), (15, 10), (25, 10)]);
+        assert_eq!(fx.spans(fx.a(0)), [(0, 10), (15, 10), (25, 10)]);
+        for tid in [fx.v(0), fx.a(0)] {
+            let tr = &fx.seq.track(tid).unwrap().transitions;
+            assert_eq!(tr.len(), 1, "transition still joins separated clips at {align:?}");
+            assert_eq!(tr[0].start, f(23), "the later crossfade follows its cut");
+        }
+    }
+}
+
+#[test]
+fn insert_transition_keeps_the_new_frames_clear() {
+    for at in [9, 11, 8, 12] {
+        let fx = insert_at_dissolve(at, 8, Default::default());
+        for tid in [fx.v(0), fx.a(0)] {
+            let track = fx.seq.track(tid).unwrap();
+            let gap = TimeRange::new(f(at), f(5));
+            assert!(!track.transitions.iter().any(|tr| tr.range().overlaps(&gap)), "old transition covers inserted frames at {at}");
+            // Touching only the outside edge of the dissolve keeps it on the original cut.
+            if at == 8 || at == 12 {
+                let tr = &track.transitions[0];
+                let cut = if at == 8 { f(15) } else { f(10) };
+                assert_eq!(tr.start + f(2), cut);
+                assert_eq!(track.item(tr.from.unwrap()).unwrap().end(), cut);
+                assert_eq!(track.item(tr.to.unwrap()).unwrap().start, cut);
+            }
+        }
+    }
+}
+
 #[test]
 fn razor_keeps_content_continuous() {
     let mut fx = Fx::new();

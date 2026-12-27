@@ -225,7 +225,7 @@ features:
     commands: [sequence.applyVideoTransition, sequence.applyAudioTransition]
     paths: [bindings/wasm/tests/round_trip.rs]
     target: "Premiere Pro"
-    cases: [film.transitions.basics/save-reopen, regressions/issue-4, regressions/issue-16]
+    cases: [film.transitions.basics/save-reopen, regressions/issue-4, regressions/issue-16, regressions/issue-insert-through-transition]
     since: "2026-11-17"
   - id: film.graphics.text-basics
     title: "A title with CJK text, its fill, scale and rotation survives saving and reopening"
