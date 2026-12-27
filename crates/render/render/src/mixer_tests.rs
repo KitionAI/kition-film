@@ -215,6 +215,22 @@ fn trimmed_signal(rig: &Rig, start: i64, frames: usize) -> Vec<f32> {
 }
 
 #[test]
+fn audio_between_samples_keeps_the_selected_range() {
+    let mut rig = trimmed_ramp(1.0, false);
+    // The second NTSC frame starts 1601.6 samples into a 48 kHz sequence.
+    let at = FrameRate::FPS_29_97.tick_of(1);
+    rig.track(0).items[0].start = at;
+    let first = at.to_units_floor(SR);
+    assert_eq!(first, 1601);
+    let expected = [0.0, 4.0, 5.0, 6.0, 7.0, 0.0].map(|v| v / 16.0);
+    assert_eq!(trimmed_signal(&rig, first - 1, 6), expected, "the sample before the In leaked into the clip");
+    assert_eq!(trimmed_signal(&rig, first + 2, 2), expected[3..5]);
+    let reference = trimmed_ramp(1.0, false).mix(10, 6);
+    assert_eq!(rig.mix(first - 1, 6), reference);
+    assert_eq!(rig.mix_cut(first - 1, 6, &[2, 1, 3], None), reference);
+}
+
+#[test]
 fn retimed_audio_respects_both_cuts_in_reverse() {
     let rig = trimmed_ramp(1.0, true);
     let expected = [0.0, 7.0, 6.0, 5.0, 4.0, 0.0].map(|v| v / 16.0);
