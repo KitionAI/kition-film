@@ -1,6 +1,8 @@
 //! captions.rs and edit/captions.rs: a caption is a `Caption` in its sequence's `captions` list,
 //! named by its stable id. A whole move shifts word timestamps in the target's text.
-//! Peer captions supply timing alone. Trims leave the target's word times in place.
+//! For a move, peers supply timing alone. A trim leaves word times in place. Ripple
+//! deletion checks track locks, then reads and retimes the surviving captions' text.
+//! Its collection premises include the survivors as well as the selected captions.
 use super::sync_compare::normalized;
 use kition_film_kit::FilmDocument;
 use kition_kit::{EditorState, KitDocument, Premise, Under};
@@ -29,7 +31,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/captions.rs")) == 0x94720a7b9a4e2337
-        && hash(include_str!("../../../../crates/engine/edit/src/captions.rs")) == 0x266c6b5d01b803a7
+        && hash(include_str!("../../../../crates/engine/edit/src/captions.rs")) == 0x76c7dc85e53d9482
 }
 
 pub fn more(command: &str, path: &str) -> Vec<&'static str> {

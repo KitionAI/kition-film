@@ -5,6 +5,8 @@
 //! whole edit. Locked caption tracks refuse edits. Sync-locked caption tracks follow insert and
 //! extract edits on the media tracks (see [`crate::insert`] / [`crate::extract`]).
 
+use std::collections::HashMap;
+
 use kition_film_project::{Caption, CaptionTrack, ClipId, Sequence, TrackId};
 use kition_media_time::{Tick, TimeRange};
 
@@ -223,28 +225,38 @@ pub fn move_captions(seq: &mut Sequence, ids: &[ClipId], delta: Tick) -> Result<
 
 /// Delete captions. With `ripple`, later captions on the same track move left to close each gap.
 pub fn delete_captions(seq: &mut Sequence, ids: &[ClipId], ripple: bool) -> Result<usize> {
-    let mut n = 0;
-    for id in ids {
-        let tid = owner(seq, *id)?;
-        if seq.caption_track(tid).is_some_and(|t| t.locked) {
-            return Err(EditError::Locked);
-        }
-    }
-    for tr in seq.caption_tracks.iter_mut().filter(|t| !t.locked) {
-        let mut removed: Vec<TimeRange> = tr.captions.iter().filter(|c| ids.contains(&c.id)).map(Caption::range).collect();
-        if removed.is_empty() {
-            continue;
-        }
-        n += removed.len();
-        tr.captions.retain(|c| !ids.contains(&c.id));
-        if ripple {
-            removed.sort_by_key(|r| std::cmp::Reverse(r.start));
-            for r in removed {
-                shift_from(tr, r.end(), -r.duration);
+    // Validate the entire selection in request order before editing any track.
+    let mut selected: HashMap<_, _> = ids.iter().map(|&id| (id, None)).collect();
+    for tr in &seq.caption_tracks {
+        for c in &tr.captions {
+            if let Some(locked) = selected.get_mut(&c.id) {
+                *locked = Some(tr.locked);
             }
         }
     }
-    Ok(n)
+    for id in ids {
+        if selected[id].ok_or(EditError::NoItem(*id))? {
+            return Err(EditError::Locked);
+        }
+    }
+    // Cues are sorted and never overlap. Shift each survivor once by the exact time
+    // removed before it on its own track, even for a long list of disjoint cuts.
+    for tr in seq.caption_tracks.iter_mut().filter(|t| !t.locked) {
+        let mut delta = Tick::ZERO;
+        tr.captions.retain_mut(|c| {
+            if selected.contains_key(&c.id) {
+                if ripple {
+                    delta -= c.duration;
+                }
+                return false;
+            }
+            if delta != Tick::ZERO {
+                c.shift(delta);
+            }
+            true
+        });
+    }
+    Ok(selected.len())
 }
 
 /// Shift every caption starting at or after `at` by `delta`.
