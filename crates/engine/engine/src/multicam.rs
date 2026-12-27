@@ -505,14 +505,15 @@ fn synchronize(s: &mut Session, p: &Value) -> Result<Value> {
             placements.push((tid, it));
         }
     }
-    // The reference clip: its picture, the clip that lines it up, and the one asked for by name or by its
-    // track. Sound that is only linked to it is written over like that of any other clip.
+    // The reference clip: its picture, or its sound when it has none, and the one asked for by name or by
+    // its track. Sound that is only linked to it is written over like that of any other clip.
     let unit = &units[reference];
     let (named, on) = (u64_p(p, "reference").map(ClipId), track_p(s, p, "track", cmd)?);
-    let is_reference = |id: &ClipId, track: TrackId| {
-        *id == unit.rep.id || named == Some(*id) || on == Some(track) || q.track(track).is_some_and(|t| t.kind == TrackKind::Video)
-    };
-    let kept: Vec<ClipId> = unit.members.iter().copied().filter(|id| q.find_item(*id).is_some_and(|(track, _)| is_reference(id, track))).collect();
+    let placed = || unit.members.iter().filter_map(|id| q.find_item(*id).map(|(track, _)| (*id, track)));
+    let is_picture = |track: TrackId| q.track(track).is_some_and(|t| t.kind == TrackKind::Video);
+    let sound_only = !placed().any(|(_, track)| is_picture(track));
+    let kept: Vec<ClipId> =
+        placed().filter(|(id, track)| is_picture(*track) || sound_only || named == Some(*id) || on == Some(*track)).map(|(id, _)| id).collect();
     keeps_reference(&q, &kept, &unit.members, &placements, cmd)?;
     let rep = sync::report(&clips, &anchors, &starts);
     if moved > 0 {

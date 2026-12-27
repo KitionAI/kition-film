@@ -474,6 +474,12 @@ fn synchronize_does_not_cover_the_clip_it_lines_up_with() {
     let picture = |track: usize| s.active_sequence().unwrap().video_tracks[track].items.iter().map(|it| (it.start, it.duration)).collect::<Vec<_>>();
     assert_eq!(picture(0), [(rate.tick_of(96), rate.tick_of(48))]);
     assert_eq!(picture(1), [(rate.tick_of(120), rate.tick_of(96))]);
+    // the sounds alone: the first is the reference, and stays whole
+    let (mut s, ..) = same_track_pair(true, "V2");
+    s.state.linked_selection = false;
+    let sounds: Vec<u64> = s.active_sequence().unwrap().audio_tracks[0].items.iter().map(|it| it.id.0).collect();
+    let refused = s.execute("clip.synchronize", json!({"method": "in", "clips": sounds})).unwrap_err().to_string();
+    assert!(refused.contains("\"Close\" would cover \"Wide\"") && refused.contains("on A1:"), "{refused}");
 
     let (mut s, target, reference) = same_track_pair(false, "V1");
     let rate = s.sequence_rate();
