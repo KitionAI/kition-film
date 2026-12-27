@@ -97,6 +97,9 @@ fn expected(project: &Project, sequence: u64, command: &str, selected: &[u64], l
         }
         return want;
     }
+    if command == "edit.rippleDelete" {
+        super::placement_compare::caption_inputs(q, sequence, &mut want);
+    }
     let ids = if paste { selected.to_vec() } else { operands(q, selected, linked, &mut want) };
     let first = q.all_tracks().flat_map(|track| &track.items).filter(|clip| ids.contains(&clip.id.0)).map(|clip| clip.start).min();
     if copy || paste {

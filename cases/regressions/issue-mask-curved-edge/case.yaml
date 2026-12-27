@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-mask-curved-edge
+feature: film.effects.keyframes
+intent: >-
+  Add a corner to an animated ellipse at a new or existing keyframe. Earlier
+  frames keep the original Bézier edge, including the segment that closes the
+  path. The new corner is at the requested point on the edited keyframe.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/masks_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: masks_tests::curved_mask_edge_
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"

@@ -168,6 +168,8 @@ pub struct Exporter {
     brand: Brand,
     venc: Box<dyn VideoEncoder>,
     aenc: Option<Box<dyn AudioEncoder>>,
+    /// Priming and input samples still to be accounted for in the AAC track.
+    aac_pending: u64,
     audio: Option<AudioOut>,
     /// The loudness pass ran (or is not needed).
     measured: bool,
@@ -210,6 +212,20 @@ fn make_venc(settings: &ExportSettings, w: u32, h: u32, rate: FrameRate) -> Resu
         .iter()
         .find_map(|fac| fac(settings.video_format(), w, h, rate, settings))
         .ok_or_else(|| ExportError::Unsupported(format!("{} encoder not available yet", settings.video_format().label())))?
+}
+
+/// Keep each packet intact, but leave the encoder's final zero padding out of the sample table.
+fn write_aac(mux: &mut Mp4Writer<Out>, at: usize, pending: &mut u64, size: u32, packets: Vec<Vec<u8>>) -> Result<()> {
+    for packet in packets {
+        let duration = (*pending).min(u64::from(size)) as u32;
+        if duration == 0 {
+            break;
+        }
+        mux.write_sample(at, WriteSample { data: &packet, duration, composition_offset: 0, is_sync: true })
+            .map_err(|e| ExportError::Io(e.to_string()))?;
+        *pending -= u64::from(duration);
+    }
+    Ok(())
 }
 
 impl Exporter {
@@ -277,6 +293,7 @@ impl Exporter {
             overlapped_steps: 0,
             brand,
             venc,
+            aac_pending: aenc.as_ref().map_or(0, |a| u64::from(a.priming())),
             aenc,
             audio,
             measured,
@@ -358,10 +375,8 @@ impl Exporter {
         let mux = self.mux.as_mut().ok_or_else(|| ExportError::Encode("internal: the container writer was not created".into()))?;
         match self.aenc.as_mut() {
             Some(a) => {
-                for au in a.encode(&buf)? {
-                    mux.write_sample(at, WriteSample { data: &au, duration: a.frame_size(), composition_offset: 0, is_sync: true })
-                        .map_err(|e| ExportError::Io(e.to_string()))?;
-                }
+                self.aac_pending += n as u64;
+                write_aac(mux, at, &mut self.aac_pending, a.frame_size(), a.encode(&buf)?)?;
             }
             None => {
                 use kition_media_source::pcm::{AudioFormat, planar_bytes};
@@ -480,12 +495,8 @@ impl Exporter {
         self.write_video(tail)?;
         self.write_audio(mixed)?;
         if let (Some(at), Some(a)) = (self.at, self.aenc.as_mut()) {
-            let fs = a.frame_size();
             let mux = self.mux.as_mut().ok_or_else(|| ExportError::Encode("internal: the container writer was not created".into()))?;
-            for au in a.flush()? {
-                mux.write_sample(at, WriteSample { data: &au, duration: fs, composition_offset: 0, is_sync: true })
-                    .map_err(|e| ExportError::Io(e.to_string()))?;
-            }
+            write_aac(mux, at, &mut self.aac_pending, a.frame_size(), a.flush()?)?;
         }
         let (bytes, extra_files) = match self.mxf.take() {
             Some(m) => m.finish(&self.settings)?,

@@ -96,6 +96,57 @@ fn motion_scale_and_position() {
     assert_eq!(img.get(200, 120)[3], 0.0, "rest transparent");
 }
 
+fn check_disabled_video_dips(planned: bool) {
+    use kition_film_project::{Transition, TransitionAlign, TransitionId, find_effect};
+
+    let rate = FrameRate::FPS_24;
+    for single in [false, true] {
+        let (mut p, red, _, seq, map) = setup();
+        let lower = place(&mut p, seq, 0, red, 0, 48);
+        let start = if single { 24 } else { 18 };
+        let middle = start + 6;
+        let frame = |p: &Project| {
+            let opts = RenderOptions { scale: 0.5, ..Default::default() };
+            let t = rate.tick_of(middle);
+            if planned { plan::execute_cpu(&plan::plan_frame(p, seq, t, opts, &map)) } else { render_sequence(p, seq, t, opts, &map) }
+        };
+        let background = frame(&p);
+        assert!(background.get(80, 45)[0] > 0.99 && background.get(80, 45)[1] < 0.01);
+        let from = (!single).then(|| place(&mut p, seq, 1, red, 0, 24));
+        let to = place(&mut p, seq, 1, red, 24, 24);
+        let upper = &mut p.sequence_mut(seq).unwrap().video_tracks[1];
+        upper.transitions.push(Transition {
+            id: TransitionId(999),
+            effect: find_effect("dipToWhite").unwrap().instance(),
+            start: rate.tick_of(start),
+            duration: rate.tick_of(12),
+            from,
+            to: Some(to),
+            align: if single { TransitionAlign::StartAtCut } else { Default::default() },
+            reverse: false,
+        });
+        for item in &mut upper.items {
+            item.enabled = false;
+        }
+        let segments = preview::video_segments(&p, seq);
+        assert_eq!(preview::segment_at(&segments, middle).unwrap().clips, [lower]);
+        assert!(frame(&p).px == background.px, "a disabled dip covered the lower track, planned={planned}, single={single}");
+        // A dip with an enabled input must still reach white at its midpoint.
+        p.sequence_mut(seq).unwrap().find_item_mut(to).unwrap().1.enabled = true;
+        assert!(frame(&p).get(80, 45).iter().all(|&x| x > 0.99));
+    }
+}
+
+#[test]
+fn disabled_video_dips_leave_the_rendered_picture_alone() {
+    check_disabled_video_dips(false);
+}
+
+#[test]
+fn disabled_video_dips_leave_the_frame_plan_alone() {
+    check_disabled_video_dips(true);
+}
+
 #[test]
 fn cross_dissolve_midpoint() {
     let (mut p, red, _o, seq, map) = setup();
@@ -419,12 +470,28 @@ fn a_multicam_clip_showing_itself_plans_and_renders_to_an_end() {
     assert!(img.w > 0 && img.h > 0);
 }
 
-/// A 24 fps source that picks frames like the MP4 reader: the requested time is converted to the
+/// A source that picks frames like the MP4 reader: the requested time is converted to the
 /// track timescale rounding to the nearest unit, then the frame at or before it is shown. It
 /// records the frames it was asked for.
 struct NearestUnitSource {
     inner: GeneratorSource,
+    units_per_frame: i64,
     asked: std::sync::Mutex<Vec<i64>>,
+}
+
+impl NearestUnitSource {
+    fn shown(&self, p: &Project, seq: ItemId, t: Tick, map: &SourceMap, planned: bool) -> Vec<i64> {
+        let opts = RenderOptions { scale: 1.0, ..Default::default() };
+        self.asked.lock().unwrap().clear();
+        if planned {
+            plan::execute_cpu(&plan::plan_frame(p, seq, t, opts, map));
+        } else {
+            render_sequence(p, seq, t, opts, map);
+        }
+        let mut asked = self.asked.lock().unwrap().clone();
+        asked.dedup();
+        asked
+    }
 }
 
 impl MediaSource for NearestUnitSource {
@@ -432,9 +499,9 @@ impl MediaSource for NearestUnitSource {
         self.inner.info()
     }
     fn video_frame(&self, req: FrameRequest) -> kition_media_source::Result<Arc<kition_media_frame::VideoFrame>> {
-        // 12288 units a second: 512 a frame at 24 fps
-        let units = req.time.to_rational_round(1, 12_288);
-        self.asked.lock().unwrap().push(units.div_euclid(512));
+        let rate = self.info().frame_rate();
+        let units = req.time.to_rational_round(rate.den, rate.num * self.units_per_frame);
+        self.asked.lock().unwrap().push(units.div_euclid(self.units_per_frame));
         self.inner.video_frame(req)
     }
     fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> kition_media_source::Result<kition_media_frame::AudioBuffer> {
@@ -442,12 +509,7 @@ impl MediaSource for NearestUnitSource {
     }
 }
 
-/// A trimmed clip (source frames 10–29) played in reverse shows 29 down to 10. Its source
-/// time is the instant just before the mirrored position; a reader that rounds to the nearest
-/// timescale unit used to land on the next frame, showing frame 30 (outside the clip) and never 10.
-#[test]
-fn a_reversed_clip_shows_exactly_its_source_range() {
-    let r = FrameRate::FPS_24;
+fn sampling_setup(r: FrameRate, units_per_frame: i64) -> (Project, ItemId, ItemId, SourceMap, Arc<NearestUnitSource>) {
     let mut p = Project::new("r");
     let g = GeneratorSource::new(Generator::ColorMatte { color: [0.2, 0.4, 0.6, 1.0] }, 64, 64, r, Tick(4 * TICKS_PER_SECOND));
     let info = g.info().clone();
@@ -467,25 +529,24 @@ fn a_reversed_clip_shows_exactly_its_source_range() {
         }),
         None,
     );
-    let src = Arc::new(NearestUnitSource { inner: g, asked: Default::default() });
+    let src = Arc::new(NearestUnitSource { inner: g, units_per_frame, asked: Default::default() });
     let mut map = SourceMap::default();
     map.0.insert(item, src.clone() as SharedSource);
     let seq = p.new_sequence("s", SequenceSettings { width: 64, height: 64, frame_rate: r, ..Default::default() }, 1, 0, None);
+    (p, item, seq, map, src)
+}
+
+/// A trimmed clip (source frames 10–29) played in reverse shows 29 down to 10. Its source
+/// time is the instant just before the mirrored position; a reader that rounds to the nearest
+/// timescale unit used to land on the next frame, showing frame 30 (outside the clip) and never 10.
+#[test]
+fn a_reversed_clip_shows_exactly_its_source_range() {
+    let r = FrameRate::FPS_24;
+    let (mut p, item, seq, map, src) = sampling_setup(r, 512);
     let ti = p.make_track_item(item, TrackKind::Video, Tick::ZERO, TimeRange::new(r.tick_of(10), r.tick_of(20)), r).unwrap();
     let id = ti.id;
     p.sequence_mut(seq).unwrap().video_tracks[0].items.push(ti);
-    let opts = RenderOptions { scale: 1.0, ..Default::default() };
-    let shown = |p: &Project, f: i64, planned: bool| -> Vec<i64> {
-        src.asked.lock().unwrap().clear();
-        if planned {
-            plan::execute_cpu(&plan::plan_frame(p, seq, r.tick_of(f), opts, &map));
-        } else {
-            render_sequence(p, seq, r.tick_of(f), opts, &map);
-        }
-        let mut asked = src.asked.lock().unwrap().clone();
-        asked.dedup();
-        asked
-    };
+    let shown = |p: &Project, f: i64, planned: bool| src.shown(p, seq, r.tick_of(f), &map, planned);
     // forward control: 10, 17, 29
     for (f, want) in [(0, 10), (7, 17), (19, 29)] {
         for planned in [false, true] {
@@ -501,4 +562,23 @@ fn a_reversed_clip_shows_exactly_its_source_range() {
     // every timeline frame stays inside the clip's source range, each source frame shown once
     let all: Vec<i64> = (0..20).flat_map(|f| shown(&p, f, false)).collect();
     assert_eq!(all, (10..=29).rev().collect::<Vec<_>>());
+}
+
+/// The MP4 in #10 has just one timescale unit per frame. A request at 8.5 rounds to
+/// frame 9, the first frame of the next shot.
+#[test]
+fn a_slow_clip_repeats_only_the_selected_source_frames() {
+    let r = FrameRate::FPS_30;
+    for repeats in [2, 4] {
+        let (mut p, item, seq, map, src) = sampling_setup(r, 1);
+        let mut clip = p.make_track_item(item, TrackKind::Video, Tick::ZERO, TimeRange::new(r.tick_of(3), r.tick_of(6)), r).unwrap();
+        clip.speed = 1.0 / repeats as f64;
+        clip.duration = r.tick_of(6 * repeats);
+        p.sequence_mut(seq).unwrap().video_tracks[0].items.push(clip);
+        for planned in [false, true] {
+            let frames: Vec<_> = (0..6 * repeats).flat_map(|f| src.shown(&p, seq, r.tick_of(f), &map, planned)).collect();
+            let expected: Vec<_> = (0..6 * repeats).map(|f| 3 + f / repeats).collect();
+            assert_eq!(frames, expected, "slow sampling, repeats {repeats}, planned {planned}");
+        }
+    }
 }

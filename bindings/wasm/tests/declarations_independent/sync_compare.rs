@@ -1,6 +1,8 @@
 //! Full sync scopes from multicam.rs (synchronize to multicam_clip_at) and sync.rs (media_of to report).
 //! Sync methods consume source ranges, marks, timecode, markers or audio.
 //! The declaration retains a common source superset for these methods.
+//! Synchronize now adds the delay in sequence ticks. The speed used for the reported
+//! anchor was already read for placement, and each selected clip is held whole.
 use std::collections::{BTreeMap, BTreeSet};
 
 use kition_film_engine::project::{ItemId, ItemKind, Project};
@@ -15,7 +17,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     COMMANDS.contains(&command)
         && METHODS.contains(&path)
-        && hash(include_str!("../../../../crates/engine/engine/src/multicam.rs")) == 0x6a5956e9b1e56453
+        && hash(include_str!("../../../../crates/engine/engine/src/multicam.rs")) == 0xa4414dcfef7cddd3
         && hash(include_str!("../../../../crates/engine/engine/src/sync.rs")) == 0x9bba37dd58165bc7
 }
 

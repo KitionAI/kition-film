@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-nested-audio-preview
+feature: film.sequence.manage
+intent: >-
+  Render Audio must stop reusing a parent preview when a nested sequence
+  goes silent or its mix changes. Changing only the picture leaves the
+  audio preview available.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: crates/render/render/src/mixer_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-render
+      filter: nested_audio_preview_
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"

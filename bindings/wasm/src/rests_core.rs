@@ -25,7 +25,15 @@ pub fn complete(session: &Session, command: &str, params: &Value, under: Option<
             }
             answer.premises.push(
                 Premise::on(json!(sequence.0))
-                    .fields(["sequence.settings.markIn", "sequence.settings.markOut", "sequence.settings.settings.frameRate"])
+                    .fields([
+                        "sequence.settings.markIn",
+                        "sequence.settings.markOut",
+                        "sequence.settings.settings.frameRate",
+                        "sequence.settings.split.videoIn",
+                        "sequence.settings.split.videoOut",
+                        "sequence.settings.split.audioIn",
+                        "sequence.settings.split.audioOut",
+                    ])
                     .positions(Vec::<String>::new()),
             );
         }

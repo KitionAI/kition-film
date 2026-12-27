@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-synchronize-offset
+feature: film.clip.properties
+intent: >-
+  Synchronizing a timeline clip at half or double speed keeps the requested
+  offset in sequence time. The aligned In or Out points have that separation
+  after undo and redo, and the report gives the corresponding media anchor.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/multicam_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: synchronize_offset_ }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

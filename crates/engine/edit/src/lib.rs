@@ -24,7 +24,7 @@ pub mod through;
 pub mod transcript;
 pub mod transitions;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use kition_film_project::{ClipId, ItemId, Sequence, Track, TrackId, TrackItem, Transition, TransitionId};
 use kition_media_time::{Tick, TimeRange};
@@ -104,9 +104,10 @@ pub fn split_track_at(track: &mut Track, t: Tick, ctx: &mut EditCtx, links: &mut
     right.id = new_id;
     right.start = t;
     right.duration -= cut;
-    if !right.reverse && right.frame_hold.is_none() {
-        right.source_in += Tick((cut.0 as f64 * right.speed.abs()).round() as i64);
-    } else if right.reverse {
+    // A frame hold pins the picture separately. Keep the moving media clock for effects.
+    if !right.reverse {
+        right.source_in += src_of(cut, right.speed);
+    } else {
         // reversed: the left piece now shows the later media; keep content continuous
         let left_ref = &mut track.items[idx];
         let consumed = Tick((cut.0 as f64 * left_ref.speed.abs()).round() as i64);
@@ -169,6 +170,15 @@ pub fn shift_track_from(track: &mut Track, at: Tick, delta: Tick) {
 
 /// Open a gap of `dur` at `at` (splitting an item that spans `at`).
 pub fn insert_track_gap(track: &mut Track, at: Tick, dur: Tick, ctx: &mut EditCtx, links: &mut HashMap<u64, u64>) {
+    if dur > Tick::ZERO && !track.transitions.is_empty() {
+        // A transition would play the old clips over the insert. Even a transition
+        // starting or ending exactly at the cut loses its partner across the gap.
+        let incoming = track.item_at(at).filter(|i| i.start == at).map(|i| i.id);
+        track.transitions.retain(|tr| {
+            let separates = tr.from.is_some() && tr.to.is_some() && tr.to == incoming;
+            !(separates || tr.start < at && at < tr.end())
+        });
+    }
     split_track_at(track, at, ctx, links);
     shift_track_from(track, at, dur);
 }
@@ -188,31 +198,70 @@ pub fn remove_orphan_transitions(track: &mut Track) {
     });
 }
 
-/// Where a transition sits: the incoming clip's start, or the outgoing clip's end for a fade to nothing.
-fn transition_anchor(track: &Track, tr: &Transition) -> Option<Tick> {
-    match (tr.from, tr.to) {
-        (_, Some(to)) => track.item(to).map(|i| i.start),
-        (Some(from), None) => track.item(from).map(|i| i.end()),
-        (None, None) => None,
-    }
-}
-
-/// Keep transitions on their edit points after an edit moved cuts (ripple trim, roll, slide, ripple
-/// speed change): each transition shifts by as much as its anchor clip edge moved.
+/// Keep transitions on their edit points after a ripple trim, roll, slide or ripple speed change.
 fn transitions_follow_cuts(before: &Sequence, after: &mut Sequence) {
     for track in after.all_tracks_mut() {
         let Some(old) = before.track(track.id) else { continue };
-        let shifts: Vec<Tick> = track
-            .transitions
-            .iter()
-            .map(|tr| match (transition_anchor(old, tr), transition_anchor(track, tr)) {
-                (Some(a), Some(b)) => b - a,
-                _ => Tick::ZERO,
-            })
-            .collect();
-        for (tr, d) in track.transitions.iter_mut().zip(shifts) {
-            tr.start += d;
+        let mut shortened = HashSet::new();
+        let span = |tr: &Transition| {
+            let prior = transitions::bounds(old, tr)?;
+            let (lo, cut, hi) = transitions::bounds(track, tr)?;
+            if prior == (lo, cut, hi) {
+                return None;
+            }
+            let shifted = TimeRange::new(tr.start + (cut - prior.1), tr.duration);
+            if let Some(clip) = tr.from.xor(tr.to) {
+                // A shorter clip may need to share its remaining time between its two fades.
+                if hi - lo < prior.2 - prior.0 {
+                    shortened.insert(clip);
+                    return None;
+                }
+                return Some(shifted);
+            }
+            // A roll or slide can shorten a neighbouring clip even when this cut stays still.
+            let start = shifted.start.max(lo);
+            let end = shifted.end().min(hi);
+            (start < end).then(|| TimeRange::from_bounds(start, end))
+        };
+        let spans: Vec<_> = track.transitions.iter().map(span).collect();
+        for (tr, span) in track.transitions.iter_mut().zip(spans) {
+            if let Some(span) = span {
+                tr.start = span.start;
+                tr.duration = span.duration;
+            }
         }
+        for clip in shortened {
+            fit_clip_fades(track, clip);
+        }
+    }
+}
+
+/// Keep a clip's own fades at its edges, leaving other cuts in place.
+/// If the fades no longer fit, share the clip between them as for a sound cue.
+fn fit_clip_fades(track: &mut Track, clip: ClipId) {
+    let Some(range) = track.item(clip).map(TrackItem::range) else { return };
+    let (mut fade_in, mut fade_out) = (None, None);
+    for tr in &mut track.transitions {
+        match (tr.from, tr.to) {
+            (None, Some(id)) if id == clip => fade_in = Some(tr),
+            (Some(id), None) if id == clip => fade_out = Some(tr),
+            _ => {}
+        }
+    }
+    let mut head = fade_in.as_ref().map_or(Tick::ZERO, |tr| tr.duration);
+    let mut tail = fade_out.as_ref().map_or(Tick::ZERO, |tr| tr.duration);
+    let total = head + tail;
+    if total > range.duration && total > Tick::ZERO {
+        head = range.duration.mul_ratio(head.0, total.0);
+        tail = range.duration - head;
+    }
+    if let Some(tr) = fade_in {
+        tr.start = range.start;
+        tr.duration = head;
+    }
+    if let Some(tr) = fade_out {
+        tr.start = range.end() - tail;
+        tr.duration = tail;
     }
 }
 
@@ -437,6 +486,31 @@ fn merged(mut ranges: Vec<TimeRange>) -> Vec<TimeRange> {
     out
 }
 
+/// Shift the captions on the working copy once per cut, regardless of how many media tracks
+/// move. As on a sync-locked audio track, closing time occupied by a cue would lose material.
+fn ripple_captions(seq: &mut Sequence, from: Tick, shift: Tick) -> Result<()> {
+    for (i, track) in seq.caption_tracks.iter_mut().enumerate() {
+        if track.locked || !track.sync_lock {
+            continue;
+        }
+        if shift < Tick::ZERO && track.captions.iter().any(|c| c.start < from && c.end() > from + shift) {
+            return Err(EditError::SyncLockConflict(format!("C{}", i + 1)));
+        }
+        captions::shift_from(track, from, shift);
+    }
+    Ok(())
+}
+
+/// A shorter head closes the time just after the old In. Extending it opens time at the In.
+/// The media shift skips the first tick to exclude the clip itself. Captions start at the cut.
+fn ripple_trim_captions(seq: &mut Sequence, edge: Edge, media_from: Tick, shift: Tick) -> Result<()> {
+    let from = match edge {
+        Edge::In => media_from - Tick(1) - shift.min(Tick::ZERO),
+        Edge::Out => media_from,
+    };
+    ripple_captions(seq, from, shift)
+}
+
 /// Ripple delete track items: remove them and close the resulting gaps. Returns the stretches
 /// that were closed, in time order. Refused when no gap can close (what stays on the items'
 /// tracks covers all of their time): that would be a plain delete.
@@ -473,6 +547,7 @@ pub fn ripple_delete_items(seq: &mut Sequence, items: &[ClipId]) -> Result<Vec<T
             }
             shift_track_from(tr, span.end(), -span.duration);
         }
+        ripple_captions(&mut work, span.end(), -span.duration)?;
     }
     *seq = work;
     Ok(spans)
@@ -502,6 +577,7 @@ pub fn close_gap(seq: &mut Sequence, track: TrackId, t: Tick) -> Result<()> {
         }
         shift_track_from(tr, gap.end(), -gap.duration);
     }
+    ripple_captions(&mut work, gap.end(), -gap.duration)?;
     *seq = work;
     Ok(())
 }
@@ -594,17 +670,23 @@ fn media_len(ctx: &EditCtx, item: &TrackItem) -> Option<Tick> {
 /// Media available before a clip's source In (its head handle, media ticks).
 fn head(ctx: &EditCtx, item: &TrackItem) -> Tick {
     if item.frame_hold.is_some() {
-        return item.source_in;
+        // Extending a hold can put the moving clock before zero, leaving no head handle.
+        return item.source_in.max(Tick::ZERO);
     }
     (item.source_in - (ctx.media_start)(item.item)).max(Tick::ZERO)
 }
 
-/// How much longer a clip can get at its Out before its media ends (None: no end). A clip may
-/// already run a little past it (its length is in sequence frames, its media's is not): it cannot
-/// grow, and an edit that would lengthen it leaves it as it is.
-fn tail(ctx: &EditCtx, item: &TrackItem) -> Option<Tick> {
+/// Available extension in timeline ticks. Extending the In of a reversed clip consumes
+/// media after its source Out, and extending its Out consumes media before its source In.
+/// A held picture has its own fixed sample, independent of playback direction.
+fn extension(ctx: &EditCtx, item: &TrackItem, edge: Edge) -> Tick {
     let speed = item.speed.abs().max(1e-9);
-    media_len(ctx, item).map(|m| Tick(((m - item.source_out()).0 as f64 / speed).floor() as i64).max(Tick::ZERO))
+    let reversed = item.reverse && item.frame_hold.is_none();
+    if (edge == Edge::In) != reversed {
+        return Tick((head(ctx, item).0 as f64 / speed).floor() as i64);
+    }
+    // A clip rounded past its media end cannot grow, but need not shrink.
+    media_len(ctx, item).map_or(Tick::MAX, |end| Tick(((end - item.source_out()).0 as f64 / speed).floor() as i64).max(Tick::ZERO))
 }
 
 fn src_of(dur: Tick, speed: f64) -> Tick {
@@ -624,22 +706,17 @@ pub fn clamp_trim(seq: &Sequence, clip: ClipId, edge: Edge, mode: TrimMode, delt
     let (tid, it) = seq.find_item(clip).ok_or(EditError::NoItem(clip))?;
     let tr = seq.track(tid).ok_or(EditError::NoTrack(tid))?;
     let (prev_end, next_start) = neighbours(tr, clip);
-    let speed = it.speed.abs().max(1e-9);
+    let max_ext = extension(ctx, it, edge);
     let mut d = delta;
     match edge {
         Edge::In => {
-            // extending left (d<0) needs media before source_in; shortening needs min duration
-            let max_ext = Tick((head(ctx, it).0 as f64 / speed).floor() as i64);
             let lo = if mode == TrimMode::Regular { (-(it.start - prev_end)).max(-max_ext) } else { -max_ext };
             let hi = it.duration - ctx.min_duration;
             d = d.clamp(if it.frame_hold.is_some() { Tick::MIN } else { lo }, hi);
         }
         Edge::Out => {
             let lo = -(it.duration - ctx.min_duration);
-            let mut hi = if mode == TrimMode::Regular { next_start - it.end() } else { Tick::MAX };
-            if let Some(remain) = tail(ctx, it) {
-                hi = hi.min(remain);
-            }
+            let hi = if mode == TrimMode::Regular { (next_start - it.end()).min(max_ext) } else { max_ext };
             d = d.clamp(lo, hi.max(lo));
         }
     }
@@ -663,7 +740,7 @@ pub fn trim(seq: &mut Sequence, clip: ClipId, edge: Edge, mode: TrimMode, delta:
         let (_, it) = work.find_item_mut(clip).ok_or(EditError::NoItem(clip))?;
         match edge {
             Edge::In => {
-                if !it.reverse && it.frame_hold.is_none() {
+                if !it.reverse {
                     it.source_in += src_of(d, speed);
                 }
                 it.duration -= d;
@@ -706,7 +783,10 @@ pub fn trim(seq: &mut Sequence, clip: ClipId, edge: Edge, mode: TrimMode, delta:
                 tr.sort();
             }
         }
+        ripple_trim_captions(&mut work, edge, at, shift)?;
         transitions_follow_cuts(seq, &mut work);
+    } else {
+        fit_clip_fades(track_mut(&mut work, tid)?, clip);
     }
     work.check().map_err(EditError::Other)?;
     *seq = work;
@@ -742,7 +822,7 @@ pub fn ripple_trim_group(seq: &mut Sequence, clips: &[ClipId], edge: Edge, delta
         };
         match edge {
             Edge::In => {
-                if !it.reverse && it.frame_hold.is_none() {
+                if !it.reverse {
                     it.source_in += src_of(d, speed);
                 }
                 it.duration -= d;
@@ -835,6 +915,7 @@ pub fn ripple_trim_group(seq: &mut Sequence, clips: &[ClipId], edge: Edge, delta
             return Err(EditError::SyncLockConflict(track_label(seq, tr.id)));
         }
     }
+    ripple_trim_captions(&mut work, edge, main_from, shift)?;
     transitions_follow_cuts(seq, &mut work);
     work.check().map_err(EditError::Other)?;
     *seq = work;
@@ -852,10 +933,26 @@ pub fn clamp_roll(seq: &Sequence, left: ClipId, right: ClipId, delta: Tick, ctx:
     let mut d = delta;
     // left out-point limits
     d = d.max(-(l.duration - ctx.min_duration)).min(r.duration - ctx.min_duration);
-    if let Some(remain) = tail(ctx, l) {
-        d = d.min(remain);
+    Ok(d.min(extension(ctx, l, Edge::Out)).max(-extension(ctx, r, Edge::In)))
+}
+
+/// Trim a neighbour during a roll or slide, keeping the media at its opposite edge fixed.
+fn trim_neighbour(item: &mut TrackItem, edge: Edge, d: Tick) {
+    match edge {
+        Edge::In => {
+            item.start += d;
+            item.duration -= d;
+            if !item.reverse {
+                item.source_in += src_of(d, item.speed);
+            }
+        }
+        Edge::Out => {
+            item.duration += d;
+            if item.reverse {
+                item.source_in -= src_of(d, item.speed);
+            }
+        }
     }
-    Ok(d.max(-Tick((head(ctx, r).0 as f64 / r.speed.abs()).floor() as i64)))
 }
 
 /// Rolling edit between two adjacent items on one track: moves the cut by `delta`.
@@ -864,19 +961,11 @@ pub fn roll(seq: &mut Sequence, left: ClipId, right: ClipId, delta: Tick, ctx: &
     if d == Tick::ZERO {
         return Ok(d);
     }
-    let (_, r) = seq.find_item(right).ok_or(EditError::NoItem(right))?;
-    let rs = r.speed.abs();
     let before = seq.clone();
-    {
-        let (_, l) = seq.find_item_mut(left).ok_or(EditError::NoItem(left))?;
-        l.duration += d;
-    }
-    {
-        let (_, r) = seq.find_item_mut(right).ok_or(EditError::NoItem(right))?;
-        r.start += d;
-        r.duration -= d;
-        r.source_in += src_of(d, rs);
-    }
+    let (_, l) = seq.find_item_mut(left).ok_or(EditError::NoItem(left))?;
+    trim_neighbour(l, Edge::Out, d);
+    let (_, r) = seq.find_item_mut(right).ok_or(EditError::NoItem(right))?;
+    trim_neighbour(r, Edge::In, d);
     transitions_follow_cuts(&before, seq);
     Ok(d)
 }
@@ -887,7 +976,7 @@ pub fn clamp_slip(seq: &Sequence, clip: ClipId, delta_media: Tick, ctx: &EditCtx
     let used = src_of(it.duration, it.speed);
     // A clip that already runs past its media's end stays where it is rather than being pulled back.
     let max_in = media_len(ctx, it).map(|m| (m - used).max(it.source_in)).unwrap_or(Tick::MAX);
-    let lo = if it.frame_hold.is_some() { Tick::ZERO } else { (ctx.media_start)(it.item) };
+    let lo = if it.frame_hold.is_some() { it.source_in.min(Tick::ZERO) } else { (ctx.media_start)(it.item) };
     Ok((it.source_in + delta_media).clamp(lo, max_in.max(lo)) - it.source_in)
 }
 
@@ -917,15 +1006,13 @@ pub fn clamp_slide(seq: &Sequence, clip: ClipId, delta: Tick, ctx: &EditCtx) -> 
     let mut d = delta;
     if let Some(p) = prev {
         d = d.max(-(p.duration - ctx.min_duration));
-        if let Some(remain) = tail(ctx, p) {
-            d = d.min(remain);
-        }
+        d = d.min(extension(ctx, p, Edge::Out));
     } else {
         d = d.max(-(it.start - neighbours(tr, clip).0));
     }
     if let Some(n) = next {
         d = d.min(n.duration - ctx.min_duration);
-        d = d.max(-Tick((head(ctx, n).0 as f64 / n.speed.abs()).floor() as i64));
+        d = d.max(-extension(ctx, n, Edge::In));
     } else {
         d = d.min(neighbours(tr, clip).1 - it.end());
     }
@@ -945,13 +1032,11 @@ pub fn slide(seq: &mut Sequence, clip: ClipId, delta: Tick, ctx: &mut EditCtx) -
     let t = seq.track_mut(tid).ok_or(EditError::NoTrack(tid))?;
     if let Some(p) = prev {
         let pi = t.item_mut(p.id).ok_or(EditError::NoItem(p.id))?;
-        pi.duration += d;
+        trim_neighbour(pi, Edge::Out, d);
     }
     if let Some(n) = next {
         let ni = t.item_mut(n.id).ok_or(EditError::NoItem(n.id))?;
-        ni.start += d;
-        ni.duration -= d;
-        ni.source_in += src_of(d, n.speed);
+        trim_neighbour(ni, Edge::In, d);
     }
     let me = t.item_mut(clip).ok_or(EditError::NoItem(clip))?;
     me.start += d;
@@ -980,12 +1065,15 @@ pub fn rate_stretch(seq: &mut Sequence, clip: ClipId, edge: Edge, delta: Tick, c
         Edge::In => it.duration - d,
     };
     let speed = src_len.0 as f64 / new_dur.0 as f64;
-    let (_, it) = seq.find_item_mut(clip).ok_or(EditError::NoItem(clip))?;
+    let (tid, it) = seq.find_item_mut(clip).ok_or(EditError::NoItem(clip))?;
     if edge == Edge::In {
         it.start += d;
     }
     it.duration = new_dur;
     it.speed = speed;
+    if d != Tick::ZERO {
+        fit_clip_fades(track_mut(seq, tid)?, clip);
+    }
     Ok(speed)
 }
 
@@ -1027,6 +1115,9 @@ pub fn set_speed_group(seq: &mut Sequence, clips: &[ClipId], speed: f64, reverse
         it.speed = speed;
         it.reverse = reverse;
         it.duration = new_dur;
+        if !ripple && delta != Tick::ZERO {
+            fit_clip_fades(track_mut(&mut work, tid)?, *clip);
+        }
         origins.push((tid, old_end, delta));
     }
     let main_from = origins.first().map(|o| o.1).unwrap_or_default();

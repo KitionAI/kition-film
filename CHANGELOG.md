@@ -33,11 +33,53 @@
   cannot be read, no auto-save is written without them: the editor says so and tries again.
 - A recording with several sounds placed on a track you choose overwrites that track only: its further sounds go
   on the next tracks below that have room for them, or on new ones. They overwrote what was on the tracks below.
+- Adding a vertex to make a second Mask Path keyframe moves it smoothly from the original edge.
+  The mask used to hold its first shape and jump to the new one at the second keyframe.
+  Adding a corner also keeps curved edges intact at the other keyframes.
+- Join Through Edits removes the fade-out and fade-in on the cut it heals. They used to play in
+  the middle of the joined clip. Fades at the outer edges stay in place.
+- Trims, rolls, slides and speed changes keep audio and video fades on the new clip edges. If both
+  fades no longer fit, they shorten in proportion. A dissolve that moves with the cut now stops at the
+  edges of the two clips it joins, keeping the next shot clear.
+- Moving a karaoke caption with `caption.setTimes` now moves its word highlights and WebVTT
+  timestamps with it. Changing just the In or Out point keeps the words at their original times.
+  Extracting time inside a caption also moves the later word highlights with the audio.
+  Repeated frame moves and ripple deletes now keep each word at its offset from the cue.
+  Removing 150 one-frame captions at 30 fps could make later words light up 100 ms early.
+- Imported TTML and DFXP captions now include the start time of the body and stop when the body or
+  enclosing division ends. They could appear early or stay on screen too long, even after export.
+- Multi-camera previews now respect the clip's Opacity masks. An untransformed camera angle could
+  cover the whole frame even when the mask hid part of it.
+- Cross Dissolve and Morph Cut previews now fade out the first clip where the next clip is transparent
+  or covers only part of the frame. Lower tracks show through the transition inside a nest too.
+- Without a duration, an agent's `timeline.place` refuses a source In at or past the item's end,
+  or outside a subclip's range. An empty source range could overwrite a frame or insert one.
+- A locked track now protects titles from an agent's `graphics.set` and clips from changes to
+  their names, labels and enabled state through `clip.set`. The disabled clip check offers the
+  agent a fix only when the track is unlocked.
+- With Ripple Sequence Markers on, Q and W now remove markers in the trimmed range and move
+  later markers with the clips. Undo restores the markers and clips together.
+- Mark Clip and Mark Selection clear earlier video and audio split points on the sequence.
+  Go to Split could still take the playhead outside the newly marked range.
+- Insert and Overwrite from the Source monitor now start at the sequence In point or playhead when only
+  picture or sound is placed. Split points on the unused channel could move the cut and advance the
+  playhead beyond the clip.
+- Synchronize keeps its offset in sequence time. A 12-frame delay used to become 6 frames
+  on a clip at double speed or 24 frames at half speed.
+- An MP4 or MOV export with AAC audio ends at the requested sample. Padding in the last audio packet
+  could extend the soundtrack past the picture.
 - Undoing more than 100 steps keeps a project's comments and its document id: the next save wrote a new
   document without them. An undo that could only go back past somebody else's later change is refused, and so
   is the undo of a comment once more than 100 steps came after it: the message says to delete the comment itself.
 - When an open project's file changes on disk and is read again, its comments come with it. The project kept
   the ones it had, and its next save took the new ones out of the file.
+- Replace With Clip from the Source monitor with Match Frame lines up the chosen frame on a reversed clip.
+  It refuses a match that would need media before a trim-restricted subclip starts.
+  It counted from the wrong end and could refuse a match even at the last frame.
+- Inserting a clip at a cut or inside a transition removes the transition it interrupts. The old
+  dissolve could hide the inserted frames and a crossfade could play over the new gap.
+- A video transition with all its clips disabled leaves lower tracks visible. A dip could still cover them
+  with a solid colour.
 - A recording with several sounds, or a sequence that edits in as its clips, placed without a track named goes
   where all of its tracks have room. Only the first track was looked at, and the others overwrote what was on
   the tracks after it.
@@ -46,9 +88,23 @@
 - An agent's `timeline.place` without `sourceIn` starts at the item's own start. It started at the In point a
   person had marked on the item, which an agent does not see. Without `duration` it goes to the item's end,
   past a marked Out point too.
+- Reversed audio starts on the last selected sample. Slowing a clip keeps sound from outside the cut out
+  of the mix, and playback and export use the same samples even when they read in different block sizes.
+  At normal speed a clip starting between audio samples, as at 29.97 fps, no longer plays the sample
+  before the In and cuts off the last selected sample.
 - The sounds an AAF or OMF carries are written beside the project when it is imported. They were kept in
   memory only, so the clips were offline once the project was opened again. Where they cannot be written, as
   for a script's `file.importAaf`, it is not imported and the message says why and what to do.
+  for a script's `file.importAaf`, or are not the ones the document has by then, it is not imported and the
+  message says why and what to do.
+- Trimming a reversed clip stops at the correct end of its media, including on a restricted subclip.
+  Rolling or sliding a cut keeps the surviving frames of reversed clips in place.
+- Render Audio picks up changes to the sound of a nested sequence. Playing the parent could still
+  use an old preview and play a track that had been muted inside the nest.
+- Moving a clip or nested sequence past a mute or fade now plays the mix at its new position.
+  Render Audio could reuse the earlier sound even when mixer automation made it silent.
+- A disabled clip stays silent through fades and crossfades. Its sound could come back for the duration
+  of the transition.
 - An import counts captions files and cuts, and names what it had to leave out of them.
 - A file over 1 GB dropped on the editor is refused with a message that names File > Import, which reads the
   file where it is. A dropped file is passed on whole, and a long recording filled the page's memory.
@@ -59,6 +115,8 @@
   was two, and the export was refused.
 - A custom export span in frames or timecodes is read at the rate and in the drop-frame counting of the
   sequence that is exported. It was read at the open sequence's.
+- Closing gaps in Simplify Sequence moves karaoke highlights with their captions. The words in the copy
+  kept lighting up at their original times.
 - The caption file beside an export of part of a sequence has no captions from after that part, and a caption
   that crosses its start or its end is cut there. One that crossed the end lasted longer than the movie. A
   caption whose start and end are then the same millisecond after rounding is left out. The word timestamps
@@ -67,11 +125,15 @@
   linked sound, which cannot name a stream, a clip on another one is refused with what to choose. A sound
   with a damaged number of channels is refused before memory is taken for it.
 - Consolidate Duplicates leaves offline files alone. Two of them with the default file name were made one.
+- Flattening a multi-camera clip keeps the same frames from a reversed camera. It also keeps Motion
+  in time when the camera holds a frame with Hold Filters off.
 - Cut and Paste, and Copy and Paste, keep the transitions between the clips and the fades at their free ends.
   One too short for a frame of the sequence it is pasted into keeps one frame there.
 - A matte, bars, leader or offline picture has the frame size limits of a sequence. One of 100000 x 100000 pixels
   could be made, and the editor ran out of memory when it was drawn. A project that has a larger one opens as
   before, and it is drawn at a size that fits.
+- A razor cut or a trim at the start of a held picture keeps its effects in time. Motion used to
+  restart at the cut with Hold Filters off.
 - Playback asks for the sample rate at each start. After another sequence was opened, or its sample rate
   changed, the sound played at the wrong pitch until the editor was opened again.
 - A host's steps through the tools (`origin: "system"`) take the parameters and ids `film_commands` lists, on a file
@@ -89,6 +151,20 @@
 - A project undone back to what was saved has nothing unsaved. It stayed unsaved, and after a run of an agent that
   failed the project was read from its file again, which lost the undo steps of the runs before.
 - `NOTICE` names the sound decoders the kit is built with. It named two that were gone and left out three.
+- A slowed clip using Frame Sampling repeats the last selected frame through the end of the cut.
+  Some MP4 files showed the first frame of the next shot in both preview and export.
+- Ripple Delete, Close Gap and ripple trims keep later captions and their word timestamps in
+  sync with the picture. A caption on a sync-locked track blocks closing time it occupies.
+- Disabling an audio track with `timeline.setTrack` now silences it in previews and exports,
+  including its pre-fader sends. A disabled track could still be heard in WAV and MP4 files.
+  Render Audio also picks up clip edits heard through a pre-fader send, a solo-safe
+  submix or mute automation. It could keep playing the previous mix.
+- Muting a track now keeps its clips from triggering ducking when the mixer silences the track.
+  A muted dialogue track no longer stops `audio.bed` from finding an untyped voice on another track.
+- An agent can remove an effect from a freshly inspected clip. If someone edits the effects
+  after inspection, the removal reports a conflict and preserves that edit.
+- Editing the text on either half of a split title with `graphics.set` now preserves the
+  original animation when its keys are returned unchanged from `film_inspect`.
 
 ## 0.2.2026122601
 

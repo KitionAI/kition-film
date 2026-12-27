@@ -380,10 +380,14 @@ fn place(s: &mut Session, p: &Value) -> Res {
     let insert = bool_of(C, p, "insert")?.unwrap_or(false);
     // The In and Out points a person marked on the item are theirs, for what they place: here it plays
     // from its own start (a subclip's in its media) to its own end.
-    let (own_start, marked) = match s.project.item(it).map(|item| &item.kind) {
-        Some(ItemKind::Subclip { range, .. }) => (range.start, false),
-        Some(ItemKind::Media(media)) => (Tick::ZERO, media.mark_out.is_some()),
-        _ => (Tick::ZERO, false),
+    let (own_start, own_end, marked) = match s.project.item(it).map(|item| &item.kind) {
+        Some(ItemKind::Subclip { range, .. }) => (range.start, Some(range.end()), false),
+        Some(ItemKind::Media(media)) => {
+            // Stills and generators without a length use the editor's default duration.
+            let finite = !matches!(media.info.kind, kition_media_source::MediaKind::Still) && media.duration() > Tick::ZERO;
+            (Tick::ZERO, finite.then_some(media.duration()), media.mark_out.is_some())
+        }
+        _ => (Tick::ZERO, None, false),
     };
     let source_in = match p.get("sourceIn").filter(|v| !v.is_null()) {
         Some(v) => time_of(v, "sourceIn").map_err(|why| bad(C, why))?,
@@ -392,6 +396,12 @@ fn place(s: &mut Session, p: &Value) -> Res {
     let mut engine = json!({ "item": it.0, "track": tid.0, "time": on_frame(rate, start).0, "insert": insert, "sourceIn": source_in.0 });
     if let Some(d) = frame_length(C, p, "duration", rate, start)? {
         engine["duration"] = json!(d.0);
+    } else if let Some(end) = own_end
+        && (source_in < own_start || source_in >= end)
+    {
+        // The editor gives even an empty source range a frame, replacing what is there.
+        let range = format!("at least {} and less than {}", time_text(own_start), time_text(end));
+        return Err(bad(C, format!("without a `duration`, `sourceIn` must be {range}. Got {}", time_text(source_in))));
     }
     let (picture, sounds) = plays(&s.project, it).ok_or_else(|| bad(C, format!("the media {} is a part of is missing", p["item"])))?;
     if kind == TrackKind::Video && !picture {
@@ -733,6 +743,7 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
             None => by_sequence.push((seq, vec![id])),
         }
     }
+    let simple = name.is_some() || enabled.is_some() || label.is_some();
     if new_item.is_some() || speed.is_some() || reverse.is_some() {
         for (seq, clips) in &by_sequence {
             focus(s, *seq);
@@ -740,6 +751,11 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
             if let Some(new_item) = new_item {
                 take_item(s, *seq, clips, new_item).map_err(|why| bad(C, why))?;
             }
+        }
+    } else if simple {
+        // Rename, Enable and Label touch only the named clips, never their linked clips.
+        for (seq, clips) in &by_sequence {
+            unlocked(s, C, *seq, clips, clips)?;
         }
     }
     let (mut short, mut clamped) = (Vec::new(), Vec::new());
@@ -767,7 +783,6 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
             );
             clamped.extend(typed_clips(&numbers(&answer["sourceInClamped"])));
         }
-        let simple = name.is_some() || enabled.is_some() || label.is_some();
         if simple {
             // What the editor's Rename, Enable and Label rest on, for each clip (written below in one edit).
             focus(s, seq);
@@ -1148,7 +1163,7 @@ fn effect_apply(s: &mut Session, p: &Value) -> Res {
     let index = edit_clip(s, "Apply Effect", seq, id, |it, rate| {
         let at = it.effects.iter().rposition(|e| e.effect == kind_word).ok_or_else(|| EngineError::Other("the effect was not applied".into()))?;
         let snapshot = it.clone();
-        write_members(C, &snapshot, rate, &mut it.effects[at], &effect)?;
+        write_members(C, &snapshot, rate, &mut it.effects[at], &effect, None)?;
         Ok(it.effects[..at].iter().filter(|e| !graphic::is_layer(e)).count())
     })?;
     Ok(json!({ "effect": index }))
@@ -1262,6 +1277,7 @@ fn build_layers(command: &str, it: &TrackItem, rate: FrameRate, frame: (u32, u32
         .filter(|l| !l.is_empty())
         .ok_or_else(|| bad(command, "`layers` is the title's whole list of layers, back to front, at least one"))?;
     let mut out = Vec::new();
+    let mut existing = it.effects.iter().filter(|e| graphic::is_layer(e));
     for (index, layer) in list.iter().enumerate() {
         let members = layer.as_object().ok_or_else(|| bad(command, format!("layer {index} is an object {{kind, …}}")))?;
         let effect = match members.get("kind").and_then(Value::as_str) {
@@ -1278,7 +1294,8 @@ fn build_layers(command: &str, it: &TrackItem, rate: FrameRate, frame: (u32, u32
                 kition_film_engine::project::Param::new(kition_film_engine::project::ParamValue::Color([0.85, 0.2, 0.25, 1.0])),
             );
         }
-        write_members(command, it, rate, &mut e, members).map_err(|error| match error {
+        let previous = existing.next().filter(|old| old.effect == effect);
+        write_members(command, it, rate, &mut e, members, previous).map_err(|error| match error {
             EngineError::BadParams { cmd, msg } => EngineError::BadParams { cmd, msg: format!("layer {index}: {msg}") },
             other => other,
         })?;
@@ -1331,6 +1348,7 @@ fn title_set(s: &mut Session, p: &Value) -> Res {
     const C: &str = "graphics.set";
     let (seq, _, id, _) = clip(s, C, need(C, p, "id")?, "id")?;
     let layers = need(C, p, "layers")?.clone();
+    unlocked(s, C, seq, &[id], &[id])?;
     let frame = s.project.sequence(seq).map(|q| (q.settings.width, q.settings.height)).ok_or(EngineError::NoSequence)?;
     edit_clip(s, "Set Title", seq, id, |it, rate| {
         let first = it.effects.iter().position(graphic::is_layer).ok_or_else(|| bad(C, "the clip is no title: graphics.add makes one"))?;

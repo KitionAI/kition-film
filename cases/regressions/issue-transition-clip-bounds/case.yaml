@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-transition-clip-bounds
+feature: film.timeline.transitions
+intent: >-
+  A roll or slide keeps a two-sided transition inside the clips it joins.
+  Only the overhanging part is trimmed, even when the transition's cut
+  stays still and the other end of a clip moves. Ripple trims and ripple speed
+  changes keep both fades inside the shorter clip.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-edit, filter: transition_clip_bounds_ }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"

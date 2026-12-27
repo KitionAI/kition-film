@@ -468,6 +468,54 @@ async fn a_split_edit_keeps_both_its_cuts() {
 // Linked clips and locked tracks.
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_locked_track_keeps_the_title_and_its_clip_properties() {
+    let f = film(24, 1).await;
+    let (v1, v2) = (f.track("V1").await, f.track("V2").await);
+    let add = json!({ "track": v1, "start": 0, "duration": 2, "layers": [{ "kind": "text", "text": "A" }] });
+    let title = step(&f, "graphics.add", add).await["id"].clone();
+    let other = place(&f, &matte(&f).await, &v2, 0.0, 2.0, 0.0).await;
+    let edit = json!({ "id": title, "layers": [{ "kind": "text", "text": "B" }] });
+    lock(&f, &v1, true).await;
+    let before = std::fs::read(f.file()).unwrap();
+    for (command, params) in [
+        ("graphics.set", edit.clone()),
+        ("clip.set", json!({ "ids": [title], "enabled": false })),
+        ("clip.set", json!({ "ids": [title], "label": "rose" })),
+        ("clip.set", json!({ "ids": [other, title], "name": "Both" })),
+    ] {
+        let (_, basis) = f.read().await;
+        let result = f.call("run", json!({ "basis": basis, "steps": [{ "command": command, "params": params }] })).await;
+        let error = result.expect_err("a locked title accepted an edit");
+        let why = error["error"]["message"].as_str().unwrap();
+        assert!(why.contains(&title.to_string()) && why.contains(&v1) && why.contains("locked: false"), "{command}: {why}");
+        assert_eq!(std::fs::read(f.file()).unwrap(), before, "{command}");
+    }
+
+    lock(&f, &v1, false).await;
+    step(&f, "graphics.set", edit).await;
+    step(&f, "clip.set", json!({ "ids": [title], "name": "Mine", "label": "rose", "enabled": false })).await;
+    let (seen, _) = f.read().await;
+    let tracks = seen["sequences"][0]["tracks"].as_array().unwrap();
+    let saved = &tracks.iter().find(|t| t["id"] == v1).unwrap()["clips"][0];
+    assert_eq!(saved["layers"][0]["text"], "B");
+    assert_eq!(saved["name"], "Mine");
+    assert_eq!(saved["label"], "rose");
+    assert_eq!(saved["enabled"], false);
+
+    for locked in [true, false] {
+        lock(&f, &v1, locked).await;
+        let checks = f.ok("check", json!({})).await;
+        let disabled = checks["diagnostics"].as_array().unwrap().iter().find(|d| d["code"] == "film.disabled-clip").unwrap();
+        assert_eq!(has_fix(disabled), !locked, "{disabled}");
+        if !locked {
+            fix(&f, disabled).await;
+            assert!(sequence(&f).video_tracks[0].items[0].enabled);
+        }
+    }
+    f.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_change_of_what_is_on_a_locked_track_is_refused() {
     let f = film(24, 1).await;
     let (v1, a1) = (f.track("V1").await, f.track("A1").await);

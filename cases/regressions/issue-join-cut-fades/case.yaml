@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-join-cut-fades
+feature: film.sequence.manage
+intent: >-
+  Join Through Edits removes the fade-out and fade-in on the cut it heals.
+  The outer fades remain on the new clip edges and a neighbouring clip keeps
+  its own fade. The join guards the fade-out it removes on the surviving piece.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/transitions.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-edit, filter: joining_a_cut_removes_its_fades_and_keeps_the_outer_edges }
+  - cargo-test: { package: kition-film-kit, test: declarations_independent, filter: joining_a_cut_holds_the_fade_out_on_the_surviving_piece }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

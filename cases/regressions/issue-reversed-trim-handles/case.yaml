@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-reversed-trim-handles
+feature: film.timeline.basics
+intent: >-
+  Extending a reversed clip at either timeline edge respects the corresponding
+  end of its restricted source range, including linked ripple trims. Rolls and
+  slides preserve the frames still visible on either side of the edit.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-edit, filter: reversed_handles_ }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"

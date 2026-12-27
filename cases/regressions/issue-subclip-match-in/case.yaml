@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-subclip-match-in
+feature: film.clip.properties
+intent: >-
+  Match Frame on a forward or reversed clip refuses to borrow a sample before
+  a restricted subclip starts. The first permitted frame and the extra media
+  of an unrestricted subclip remain available.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/clip_ops_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: match_frame_respects_a_restricted_subclip_in }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-27"
+timeout_s: 300

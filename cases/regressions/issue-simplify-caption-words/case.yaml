@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-simplify-caption-words
+feature: film.sequence.manage
+intent: >-
+  Closing gaps in a simplified copy moves a caption's karaoke word times by the total
+  removed before it. Three one-frame gaps at 24 fps move the words by exactly 125 ms.
+  Inline styling, duration and the source sequence stay intact.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/sequence_extras_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "sequence_extras::tests::simplify_closes_gaps_before_karaoke_words"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"

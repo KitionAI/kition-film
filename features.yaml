@@ -26,7 +26,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [film.agent.act/trim-frames, film.agent.act/written-beats, film.agent.act/new-song-version, film.agent.act/new-item-whole, regressions/issue-beats-tempo-at-speed, regressions/issue-touching-shots-touch-in-frames, regressions/issue-insert-names-what-it-cut, regressions/issue-roll-moves-one-track, regressions/issue-refused-ripple-for-agents, regressions/issue-effect-list-unknown, regressions/issue-locked-track-for-agents, regressions/issue-caption-track-for-agents, regressions/issue-linked-clips-follow-agents, regressions/issue-insert-keeps-linked-sound, regressions/issue-new-item-keeps-heard-channels, regressions/issue-clips-deleted-together, regressions/issue-half-frame-one-way, regressions/issue-placed-sounds-as-they-are, regressions/issue-added-caption-as-stored, regressions/issue-agent-state-refresh, regressions/issue-schema-additional-properties, regressions/issue-delete-on-locked-track, regressions/issue-delete-unknown-clip, regressions/issue-ripple-gap-left-open, regressions/issue-razor-locked-track, regressions/issue-agent-place-own-start, regressions/issue-host-steps-refused]
+    cases: [film.agent.act/trim-frames, film.agent.act/written-beats, film.agent.act/new-song-version, film.agent.act/new-item-whole, regressions/issue-beats-tempo-at-speed, regressions/issue-touching-shots-touch-in-frames, regressions/issue-insert-names-what-it-cut, regressions/issue-roll-moves-one-track, regressions/issue-refused-ripple-for-agents, regressions/issue-effect-list-unknown, regressions/issue-locked-track-for-agents, regressions/issue-caption-track-for-agents, regressions/issue-linked-clips-follow-agents, regressions/issue-insert-keeps-linked-sound, regressions/issue-new-item-keeps-heard-channels, regressions/issue-clips-deleted-together, regressions/issue-half-frame-one-way, regressions/issue-placed-sounds-as-they-are, regressions/issue-added-caption-as-stored, regressions/issue-agent-state-refresh, regressions/issue-schema-additional-properties, regressions/issue-delete-on-locked-track, regressions/issue-delete-unknown-clip, regressions/issue-ripple-gap-left-open, regressions/issue-razor-locked-track, regressions/issue-agent-place-own-start, regressions/issue-host-steps-refused, regressions/issue-empty-placement-range, regressions/issue-locked-title-edits, regressions/issue-guard-effect-removal]
     since: "2026-11-17"
   - id: film.agent.recover
     title: An agent fixes what the check reports
@@ -205,7 +205,7 @@ features:
     paths: [bindings/wasm/tests/round_trip.rs]
     target: "Premiere Pro"
     gap: "The playhead is not saved: a reopened project starts at 0."
-    cases: [film.timeline.basics/save-reopen, regressions/issue-6]
+    cases: [film.timeline.basics/save-reopen, regressions/issue-6, regressions/issue-reversed-trim-handles]
     since: "2026-11-17"
   - id: film.markers.basics
     title: "Sequence markers with names, comments, colours and durations, and In/Out points survive saving and reopening"
@@ -225,7 +225,7 @@ features:
     commands: [sequence.applyVideoTransition, sequence.applyAudioTransition]
     paths: [bindings/wasm/tests/round_trip.rs]
     target: "Premiere Pro"
-    cases: [film.transitions.basics/save-reopen, regressions/issue-4, regressions/issue-16]
+    cases: [film.transitions.basics/save-reopen, regressions/issue-4, regressions/issue-16, regressions/issue-insert-through-transition, regressions/issue-disabled-video-dips]
     since: "2026-11-17"
   - id: film.graphics.text-basics
     title: "A title with CJK text, its fill, scale and rotation survives saving and reopening"
@@ -297,7 +297,7 @@ features:
     paths: [crates/engine/engine/src/clip_ops.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/lib.rs, bindings/wasm/src/panels.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-item-frame-size, regressions/issue-offline-sound-no-frame]
+    cases: [regressions/issue-item-frame-size, regressions/issue-offline-sound-no-frame, film.file.new-items/save-reopen]
     since: "2026-11-17"
   - id: film.export.presets
     title: "Export presets"
@@ -318,7 +318,7 @@ features:
     paths: [crates/engine/engine/src/export_tools.rs, bindings/wasm/src/files.rs, bindings/wasm/src/lib.rs, crates/engine/engine/src/graphic_presets.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-picture-export-past-memory, regressions/issue-export-span-own-frames, regressions/issue-queued-export-gives-memory-back]
+    cases: [regressions/issue-picture-export-past-memory, regressions/issue-export-span-own-frames, regressions/issue-queued-export-gives-memory-back, regressions/issue-aac-track-duration]
     since: "2026-11-17"
   - id: film.file.import
     title: "Import, replace and other File menu commands"
@@ -351,6 +351,7 @@ features:
     paths: [crates/engine/engine/src/clip_ops.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.edit.labels/save-reopen]
     since: "2026-11-17"
   - id: film.edit.select-find
     title: "Select, find, remove unused, consolidate duplicates and edit original"
@@ -371,7 +372,7 @@ features:
     paths: [crates/engine/engine/src/keyboard.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/panels.rs, crates/engine/engine/src/trim.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-place-several-sounds, regressions/issue-auto-place-keeps-clips, regressions/issue-several-sounds-keep-tracks-below, regressions/issue-editor-insert-names-what-it-cut]
+    cases: [regressions/issue-place-several-sounds, regressions/issue-auto-place-keeps-clips, regressions/issue-several-sounds-keep-tracks-below, regressions/issue-editor-insert-names-what-it-cut, film.timeline.edit/save-reopen, regressions/issue-held-motion-trims]
     since: "2026-11-17"
   - id: film.trim.mode
     title: "Trim mode and edit points"
@@ -382,6 +383,7 @@ features:
     paths: [crates/engine/engine/src/lib.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/shortcuts.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.trim.mode/save-reopen, regressions/issue-playhead-ripple-markers]
     since: "2026-11-17"
   - id: film.sequence.manage
     title: "Sequences: tabs, settings, render, match frame, transitions, gaps, tracks, nesting and through edits"
@@ -392,7 +394,7 @@ features:
     paths: [crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/sequence_tools.rs, crates/engine/engine/src/sequence_extras.rs, bindings/wasm/src/dialogs.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-14]
+    cases: [regressions/issue-14, film.sequence.manage/save-reopen, regressions/issue-join-cut-fades, regressions/issue-simplify-caption-words, regressions/issue-dissolve-alpha, regressions/issue-nested-audio-preview, regressions/issue-moved-audio-preview]
     since: "2026-11-17"
   - id: film.source.playhead
     title: "Source monitor and playhead navigation"
@@ -401,7 +403,7 @@ features:
     status: partial
     commands: [playhead.set, playhead.step, playhead.stepForward, playhead.stepBack, playhead.stepForward5, playhead.stepBack5, playhead.nextEdit, playhead.prevEdit, playhead.start, playhead.end, source.open, source.setPlayhead, source.inspect, source.insert, source.overwrite, playhead.nextEditAnyTrack, playhead.prevEditAnyTrack, playhead.selectedClipStart, playhead.selectedClipEnd]
     paths: [crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/source_monitor.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/lib.rs, web/src/session/reads.ts, web/src/session/useFilmSession.ts]
-    cases: [regressions/issue-source-inspect-refresh]
+    cases: [regressions/issue-source-inspect-refresh, regressions/issue-single-patch-split]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
@@ -414,6 +416,7 @@ features:
     paths: [crates/engine/engine/src/sequence_tools.rs, crates/engine/engine/src/source_monitor.rs, bindings/wasm/src/panels.rs, crates/engine/engine/src/project_tools.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.markers.in-out/save-reopen, regressions/issue-marked-range-splits]
     since: "2026-11-17"
   - id: film.clip.properties
     title: "Clip properties, subclips, speed, frame hold, audio gain, linking, nesting and multicam clips"
@@ -424,6 +427,7 @@ features:
     paths: [crates/engine/engine/src/clip_ops.rs, bindings/wasm/src/dialogs.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/project_tools.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.clip.properties/save-reopen, regressions/issue-slow-frame-sampling, regressions/issue-match-frame-reverse, regressions/issue-subclip-match-in, regressions/issue-synchronize-offset, regressions/issue-disabled-clip-fades]
     since: "2026-11-17"
   - id: film.multicam.edit
     title: "Multi-camera editing"
@@ -434,7 +438,7 @@ features:
     paths: [crates/engine/engine/src/multicam.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-9]
+    cases: [regressions/issue-9, film.multicam.edit/save-reopen, regressions/issue-flatten-reversed-camera, regressions/issue-multicam-opacity-mask]
     since: "2026-11-17"
   - id: film.captions.edit
     title: "Caption tracks, captions, styles, import and export"
@@ -445,7 +449,7 @@ features:
     paths: [crates/engine/engine/src/captions.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/sequence_extras.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-8, regressions/issue-caption-file-range, regressions/issue-caption-cut-at-range]
+    cases: [regressions/issue-8, regressions/issue-caption-file-range, regressions/issue-caption-cut-at-range, film.captions.edit/save-reopen, regressions/issue-caption-word-times, regressions/issue-extract-caption-words, regressions/issue-caption-ripple-words, regressions/issue-ripple-caption-sync, regressions/issue-ttml-nested-time]
     since: "2026-11-17"
   - id: film.transcript.edit
     title: "Transcripts, text-based editing and captions from transcripts"
@@ -456,6 +460,7 @@ features:
     paths: [crates/engine/engine/src/transcript.rs, web/src/commandIcons.ts, crates/engine/engine/src/media_pool.rs, crates/engine/engine/src/sequence_extras.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.transcript.edit/save-reopen]
     since: "2026-11-17"
   - id: film.graphics.preset
     title: "Graphics presets"
@@ -466,6 +471,7 @@ features:
     paths: [crates/engine/engine/src/graphic_presets.rs, bindings/wasm/src/files.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [film.graphics.preset/save-reopen]
     since: "2026-11-17"
   - id: film.graphics.titles
     title: "Graphics and titles: text, shapes, layers, alignment and fonts"
@@ -476,7 +482,7 @@ features:
     paths: [crates/engine/engine/src/graphics.rs, crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/graphic_presets.rs, bindings/wasm/src/panels.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-2, regressions/issue-3]
+    cases: [regressions/issue-2, regressions/issue-3, film.graphics.titles/save-reopen, regressions/issue-split-title-keys]
     since: "2026-11-17"
   - id: film.effects.keyframes
     title: "Effects, keyframes, transitions and masks"
@@ -487,7 +493,7 @@ features:
     paths: [crates/engine/engine/src/masks.rs, bindings/wasm/src/panels.rs, bindings/wasm/src/files.rs, bindings/wasm/src/sound.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-13, regressions/issue-19]
+    cases: [regressions/issue-13, regressions/issue-19, film.effects.keyframes/save-reopen, regressions/issue-mask-second-key, regressions/issue-mask-curved-edge]
     since: "2026-11-17"
   - id: film.color.grade
     title: "Colour grading, LUTs, colour spaces and scopes"
@@ -498,7 +504,7 @@ features:
     paths: [crates/engine/engine/src/color.rs, bindings/wasm/src/files.rs, web/src/commandIcons.ts, bindings/wasm/src/picture.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-12]
+    cases: [regressions/issue-12, film.color.grade/save-reopen]
     since: "2026-11-17"
   - id: film.audio.mixing
     title: "Audio track and clip mixers, the Audio Mixing panel, scrubbing and voice-over"
@@ -509,7 +515,7 @@ features:
     paths: [crates/engine/engine/src/mixer.rs, crates/engine/engine/src/audio_mixing.rs, crates/engine/engine/src/voiceover.rs, crates/engine/engine/src/promo.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen. No host installs an audio input yet, so a voice-over cannot be recorded."
-    cases: [regressions/issue-music-bed-ducks, regressions/issue-voiceover-without-input]
+    cases: [regressions/issue-music-bed-ducks, regressions/issue-voiceover-without-input, film.audio.mixing/save-reopen, regressions/issue-kition-film-12, regressions/issue-audio-preview-routing, regressions/issue-muted-ducking-triggers, regressions/issue-retimed-audio-samples, regressions/issue-audio-between-samples]
     since: "2026-11-17"
   - id: film.project.panel
     title: "Project panel: bins, views, columns, freeform layout, metadata and the media browser"
@@ -603,7 +609,7 @@ features:
     status: partial
     paths: [web/src/timeline/transitions.ts, web/src/timeline/useGestures.ts, web/src/timeline/TransitionControls.tsx, web/src/timeline/TimelinePanel.tsx, web/src/App.tsx, crates/engine/edit/src/transitions.rs, crates/engine/engine/src/commands.rs, web/tests/effects.mjs, web/tests/transitions.mjs]
     gap: "Effect Controls does not show a transition's settings or its A/B timeline. Selection of a transition is the editor's own (not timeline.select), so an agent names transitions by id. A transition may cover at most the clips it joins: media handles beyond the clips are not checked, as upstream."
-    cases: [film.timeline.transitions/by-hand, film.timeline.transitions/move-align-clear]
+    cases: [film.timeline.transitions/by-hand, film.timeline.transitions/move-align-clear, regressions/issue-resize-clip-fades, regressions/issue-transition-clip-bounds]
     since: "2026-11-24"
   - id: film.timeline.by-hand
     title: "The Timeline by hand: a short Timeline shows every video track whole (heights fitted when a sequence is shown); the playhead's line through the tracks is dragged like the ruler; an audio clip's Volume line dragged up or down sets its level with the level shown at the pointer, Cmd/Ctrl-click (or the Pen) adds a keyframe, a keyframe dragged moves freely, its level up or down and its time sideways at once (one undo step), the line between two keyframes moves both, Delete removes a chosen keyframe; fade handles at a free clip end's top corner drag a fade in or out (a transition from or to nothing) shown as a ramp, longer, shorter or cleared; the ruler's In and Out marks are dragged, a marker is dragged along the ruler to a new time and double-clicked for its dialog; an Option/Alt-drag of a clip copies it where it is dropped (drawn as a copy, the copy cursor), the original staying; right-click menus on the ruler (Mark In, Mark Out, Add Marker where it was opened, Clear In and Out; on a marker Edit Marker… and Clear Selected Marker) and on empty track space (Paste there, Close Gap, select this track's clips from there, Add Track); a trim, roll, slip, slide or rate stretch is held at the media and the clips that stop it while it is dragged, as its release is, its waveform showing the sound it leaves; Escape during a drag drops it, putting back what it had already changed (the playhead, a level); a clip dropped above the top video track or below the bottom audio track goes on a new track, shown while it is held, in the move's one undo step; a click or a marquee is drawn selected at once, before the engine has answered, and taken back if it refuses; each gesture one undo step"

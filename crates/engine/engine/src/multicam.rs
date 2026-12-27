@@ -423,11 +423,21 @@ fn synchronize(s: &mut Session, p: &Value) -> Result<Value> {
         (0..units.len()).min_by_key(|&i| (if units[i].rep_track.0 == TrackKind::Video { 0 } else { 1 }, units[i].rep_track.1)).unwrap_or(0)
     };
     let clips: Vec<SyncClip> = units.iter().map(|u| sync::timeline_clip(&s.project, &u.rep)).collect();
-    let anchors = sync::anchors(s, &clips, reference, &method, offset_p(p, cmd)?)?;
+    let offset = offset_p(p, cmd)?;
+    let mut anchors = sync::anchors(s, &clips, reference, &method, Tick::ZERO)?;
     // timeline time of each unit's anchor must equal the reference's
     let at = |u: &Unit, a: Tick| u.rep.start + Tick(((a - u.rep.source_in).0 as f64 / u.rep.speed.abs().max(1e-9)).round() as i64);
     let t_ref = at(&units[reference], anchors[reference].anchor);
-    let mut deltas: Vec<Tick> = units.iter().zip(&anchors).map(|(u, a)| t_ref - at(u, a.anchor)).collect();
+    let mut deltas = Vec::with_capacity(units.len());
+    for (i, (unit, anchor)) in units.iter().zip(&mut anchors).enumerate() {
+        let mut delta = t_ref - at(unit, anchor.anchor);
+        if i != reference && offset != Tick::ZERO {
+            // The delay is in sequence ticks. Only the reported media anchor scales with speed.
+            delta += offset;
+            anchor.anchor -= Tick((offset.0 as f64 * unit.rep.speed.abs()).round() as i64);
+        }
+        deltas.push(delta);
+    }
     // nothing may move before the sequence start: shift everything (reference too) right
     let min_start = units
         .iter()

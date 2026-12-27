@@ -3,7 +3,7 @@
 //! Placement consumes source profiles and a destination layout, including free
 //! lane searches, stream expansion, overwritten material and insert suffixes.
 use super::sync_compare::normalized;
-use kition_film_engine::project::{ItemId, ItemKind, Project};
+use kition_film_engine::project::{ItemId, ItemKind, Project, Sequence};
 use kition_film_kit::FilmDocument;
 use kition_kit::{KitDocument, Premise, TimeSpan, Under, Within};
 use kition_media_time::Tick;
@@ -31,6 +31,17 @@ pub fn more(_: &str) -> Vec<&'static str> {
 }
 fn leaf(id: Value, fields: &[&str]) -> Premise {
     Premise::on(id).fields(fields.iter().copied()).positions(Vec::<String>::new())
+}
+pub(super) fn caption_inputs(q: &Sequence, seq: u64, want: &mut Under) {
+    want.premises.push(leaf(json!(seq), &["~captionTrackOrder"]));
+    for track in &q.caption_tracks {
+        let path = format!("sequence.captionTracks[id={}]", track.id.0);
+        let mut fields = vec![format!("{path}.locked"), format!("{path}.syncLock")];
+        if !track.locked && track.sync_lock {
+            fields.push(format!("sequence.captions[track={}]", track.id.0));
+        }
+        want.premises.push(Premise::on(json!(seq)).fields(fields).positions(Vec::<String>::new()));
+    }
 }
 fn source(project: &Project, id: ItemId, explicit_length: bool, want: &mut Under) {
     let mut next = Some(id);
@@ -127,15 +138,7 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
     // edit/src/lib.rs (insert): edit::insert shifts every unlocked sync-locked caption track;
     // Automate's sequential insert overwrites into a gap opened on the clip tracks alone.
     if insert && (!automated || p["placement"] == "unnumberedMarkers") {
-        want.premises.push(leaf(json!(seq), &["~captionTrackOrder"]));
-        for track in &q.caption_tracks {
-            let path = format!("sequence.captionTracks[id={}]", track.id.0);
-            let mut fields = vec![format!("{path}.locked"), format!("{path}.syncLock")];
-            if !track.locked && track.sync_lock {
-                fields.push(format!("sequence.captions[track={}]", track.id.0));
-            }
-            want.premises.push(Premise::on(json!(seq)).fields(fields).positions(Vec::<String>::new()));
-        }
+        caption_inputs(q, seq, &mut want);
     }
     // snap.rs: the targets are every marker's start (and a range marker's end) and the beats
     // of the enabled audio clips; the tolerance is in frames of the sequence rate.

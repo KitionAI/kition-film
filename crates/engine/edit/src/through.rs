@@ -172,13 +172,12 @@ pub fn join_through_edits(seq: &mut Sequence, only: &[ClipId]) -> usize {
                 left.source_in = b_source_in;
             }
             tr.items.remove(i + 1);
-            tr.transitions.retain(|t| !(t.from == Some(aid) && t.to == Some(bid)));
+            // The cut can have two separate fades instead of a single transition.
+            // Keep the outer edges, including the right piece's fade-out remapped below.
+            tr.transitions.retain(|t| t.from != Some(aid) && t.to != Some(bid));
             for t in &mut tr.transitions {
                 if t.from == Some(bid) {
                     t.from = Some(aid);
-                }
-                if t.to == Some(bid) {
-                    t.to = Some(aid);
                 }
             }
             n += 1;
@@ -228,7 +227,8 @@ pub fn clip_item_to(it: &TrackItem, range: TimeRange) -> Option<TrackItem> {
     let tail = it.end() - b;
     let speed = it.speed.abs();
     let src = |d: Tick| Tick((d.0 as f64 * speed).round() as i64);
-    if it.frame_hold.is_none() {
+    // A held picture still uses moving media time for effects unless Hold Filters is on.
+    if it.frame_hold.is_none() || !it.hold_filters {
         if it.reverse {
             c.source_in += src(tail);
         } else {

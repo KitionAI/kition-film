@@ -8,7 +8,7 @@
 //! |---|---|---|---|
 //! | `effect.setParam` by `clip`, no `time`/`frame`/`seconds`/`timecode`, no `mask`, on a clip with no keyframe | the clip | `effects` | none |
 //! | `effect.setKeyframe`, `effect.deleteKeyframe`, `effect.moveKeyframe`, `effect.setInterpolation` with `mediaTime` | the clip | `effects` | none |
-//! | `effect.toggleEnabled` | the clip | `effects` | none |
+//! | `effect.toggleEnabled`, `effect.remove` | the clip | `effects` | none |
 //! | `clip.enable` | each clip and, with Linked Selection, its linked clips | `props.enabled`, `link` | none |
 //! | `clip.rename` | the clip, or the project item `id` | `props.name` (`name` for an item) | none |
 //! | `caption.setTrack`, `.deleteTrack`, `.setStyle` | the open sequence's item | `sequence.captionTracks[id=<id>]` (`.deleteTrack` also its captions, `sequence.captions[track=<id>]`); an ordinal also holds its indexed id | none |
@@ -499,7 +499,8 @@ impl Session {
                             for caption in &track.captions {
                                 let path = format!("sequence.captions[id={}]", caption.id.0);
                                 if caption.start >= end {
-                                    fields.push(format!("{path}.start"));
+                                    // Closing the gap shifts word timestamps in the cue as well.
+                                    fields.extend([format!("{path}.start"), format!("{path}.text")]);
                                 } else if caption.end() > start {
                                     fields.push(path);
                                 }
@@ -786,7 +787,7 @@ impl Session {
                     out.push(Premise::content(clip, &["effects"]));
                 }
             }
-            "effect.toggleEnabled" => out.extend(whole(params, "clip").map(|clip| Premise::content(clip, &["effects"]))),
+            "effect.toggleEnabled" | "effect.remove" => out.extend(whole(params, "clip").map(|clip| Premise::content(clip, &["effects"]))),
             "effect.move" => {
                 // It reorders the clip's effects (reading which are standard ones) and is refused on
                 // a locked track.
@@ -905,6 +906,20 @@ impl Session {
                         if command != "caption.move" || params.get("delta").is_none() {
                             fields.push("sequence.settings.settings.frameRate".to_owned());
                         }
+                        // setTimes acts on the first caption. Only a whole move after snapping
+                        // can rewrite its word timestamps. Either edge alone leaves them alone.
+                        if command == "caption.setTimes"
+                            && let Some(&id) = ids.first()
+                            && let Some((_, caption)) = sequence.find_caption(ClipId(id))
+                            && let Some(start) = crate::commands::time_p(self, params, "start")
+                            && let Some(end) = crate::commands::time_p(self, params, "end")
+                        {
+                            let rate = self.sequence_rate();
+                            let start = rate.snap_nearest(start);
+                            if start != caption.start && rate.snap_nearest(end) - start == caption.duration {
+                                fields.push(format!("sequence.captions[id={id}].text"));
+                            }
+                        }
                         let track = crate::captions::track_param(self, params);
                         for (index, tr) in sequence.caption_tracks.iter().enumerate() {
                             let chosen =
@@ -917,11 +932,14 @@ impl Session {
                             // The pinned SDK cannot replay time windows in a list by a member.
                             // Keep the track's membership (a caption added to it or taken out of
                             // it, `track` selects it) so newly inserted neighbours cannot escape
-                            // the guard; hold timing leaves so text remains independent.
+                            // the guard. Only moved captions need their text held as well.
                             fields.push(format!("sequence.captions[track={}].id", tr.id.0));
                             for caption in &tr.captions {
                                 fields.push(format!("sequence.captions[id={}].start", caption.id.0));
                                 fields.push(format!("sequence.captions[id={}].duration", caption.id.0));
+                                if command == "caption.move" && ids.contains(&caption.id.0) {
+                                    fields.push(format!("sequence.captions[id={}].text", caption.id.0));
+                                }
                             }
                             if command == "caption.add" && !params.get("track").is_some_and(Value::is_number) {
                                 fields.push(format!("sequence.captionTracks.{index}.id"));

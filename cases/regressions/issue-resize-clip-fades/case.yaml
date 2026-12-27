@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-resize-clip-fades
+feature: film.timeline.transitions
+intent: >-
+  A regular trim, a rate stretch or a speed change without ripple keeps each
+  one-sided fade on its clip's edge. A shorter clip that cannot fit both fades
+  shares its duration between them in proportion. Other clips keep their fades.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-edit, filter: resize_clip_fades_ }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"

@@ -353,7 +353,7 @@ struct Strip<'a> {
     width: usize,
     pre: Vec<Insert<'a>>,
     post: Vec<Insert<'a>>,
-    /// Silent (solo-muted, or muted with nothing tapping before the mute).
+    /// Silent (disabled, solo-muted, or muted with nothing tapping before the mute).
     silent: bool,
 }
 
@@ -369,6 +369,13 @@ struct RouteSpec {
 struct Plan<'a> {
     strips: Vec<Strip<'a>>,
     routes: Vec<RouteSpec>,
+}
+
+/// Audio tracks the mixer can read, including a muted track with a pre-fader send.
+/// The plan lists the sequence's audio tracks first, in timeline order.
+pub fn active_audio_tracks(seq: &Sequence) -> impl Iterator<Item = &Track> {
+    let plan = Plan::build(seq, &HashMap::new());
+    seq.audio_tracks.iter().zip(plan.strips).filter_map(|(track, strip)| (track.enabled && !strip.silent).then_some(track))
 }
 
 fn inserts<'a>(track: &'a Track, post: bool) -> Vec<Insert<'a>> {
@@ -405,7 +412,8 @@ impl<'a> Plan<'a> {
                 width: width_of(t.channels),
                 pre: inserts(t, false),
                 post: inserts(t, true),
-                silent: false,
+                // Track output gates the entire strip, including sends before the mute control.
+                silent: !t.enabled,
             });
         }
         for t in &seq.submix_tracks {
@@ -550,6 +558,32 @@ impl<'a> Plan<'a> {
         let s = self.strips.iter().flat_map(|s| s.pre.iter().chain(&s.post)).map(|i| (i.map.preroll)(&i.effect, t)).fold(0.0, f64::max);
         (s.min(MAX_PREROLL_S) * sr as f64).ceil() as usize
     }
+}
+
+/// Tracks whose output can change when the same content plays at another sequence time.
+/// Follow the mixer's routes so an unrelated automated bus leaves static previews reusable.
+pub(crate) fn time_sensitive_tracks(seq: &Sequence) -> HashSet<TrackId> {
+    let plan = Plan::build(seq, &HashMap::new());
+    let mut timed: Vec<_> = plan
+        .strips
+        .iter()
+        .map(|s| {
+            let mixer = &s.track.mixer;
+            let mut inserts = s.pre.iter().chain(&s.post);
+            mixer.mode.reads() && (mixer.lanes.values().any(Param::is_animated) || inserts.any(|i| i.effect.is_animated()))
+        })
+        .collect();
+    // Routes are emitted in strip order and can only feed later strips, ending at the Mix.
+    for route in plan.routes.iter().rev() {
+        let src = &plan.strips[route.src];
+        if plan.strips[route.target].silent || route.send.is_some_and(|i| src.track.mixer.sends[i].muted) {
+            continue;
+        }
+        if timed[route.target] {
+            timed[route.src] = true;
+        }
+    }
+    seq.audio_tracks.iter().zip(timed).filter_map(|(t, uses_time)| uses_time.then_some(t.id)).collect()
 }
 
 // ------------------------------------------------------------------------------------- state

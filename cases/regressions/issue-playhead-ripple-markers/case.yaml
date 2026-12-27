@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-playhead-ripple-markers
+feature: film.trim.mode
+intent: >-
+  With Ripple Sequence Markers on, Q and W remove sequence markers in the
+  extracted range and move later markers left in the same undo step.
+  Regular trims and ripple trims with the option off leave markers alone.
+  The edit guard holds the marker list only when the trim ripples it.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: playhead_markers_follow_ripple_ }
+  - cargo-test: { package: kition-film-kit, test: declarations_independent, filter: playhead_markers_are_guarded_ }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-27"
+timeout_s: 180

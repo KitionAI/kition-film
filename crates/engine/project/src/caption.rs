@@ -171,9 +171,15 @@ impl Caption {
     }
     /// Move the caption by `delta`, its karaoke word timestamps with it.
     pub fn shift(&mut self, delta: Tick) {
+        let old_start = self.start;
         self.start += delta;
         if self.text.contains('<') {
-            self.text = shift_timestamps(&self.text, delta);
+            // WebVTT stores whole milliseconds. Move each word by the difference between
+            // the two cue timestamps so fractional frames do not lose time on every edit.
+            let ms = self.start.to_units_floor(1000) - old_start.to_units_floor(1000);
+            if ms != 0 {
+                self.text = shift_timestamps(&self.text, Tick::from_units(ms, 1000));
+            }
         }
     }
 }

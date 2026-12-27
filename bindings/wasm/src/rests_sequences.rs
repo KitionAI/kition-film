@@ -1012,8 +1012,13 @@ fn join_through(session: &Session, params: &Value) -> Option<Under> {
         }
         answer.premises.push(Premise::on(json!(track.id.0)).fields(["props.locked"]).positions(Vec::<String>::new()));
         let mut facts = std::collections::BTreeMap::new();
+        let mut joined_ends = std::collections::BTreeSet::new();
         for pair in track.items.windows(2) {
             let [left, right] = pair else { continue };
+            if removed.contains(&right.id) {
+                // A fade-out at this cut is deleted even when its left piece survives.
+                joined_ends.insert(left.id);
+            }
             if only.is_empty() || only.contains(&left.id) || only.contains(&right.id) || removed.contains(&left.id) || removed.contains(&right.id) {
                 through_pair_facts(left, right, &mut facts);
             }
@@ -1044,7 +1049,9 @@ fn join_through(session: &Session, params: &Value) -> Option<Under> {
             answer.premises.push(premise);
         }
         for transition in &track.transitions {
-            if transition.from.is_some_and(|id| removed.contains(&id)) || transition.to.is_some_and(|id| removed.contains(&id)) {
+            if transition.from.is_some_and(|id| removed.contains(&id) || joined_ends.contains(&id))
+                || transition.to.is_some_and(|id| removed.contains(&id))
+            {
                 answer.premises.push(Premise::on(json!(transition.id.0)));
             }
         }

@@ -28,6 +28,7 @@ fn expected(project: &Project, seq: u64, command: &str, markers: bool, p: &Value
     let q = project.sequence(ItemId(seq)).unwrap();
     let mut want = Under::default();
     if command == "sequence.closeGap" {
+        super::placement_compare::caption_inputs(q, seq, &mut want);
         want.premises.push(leaf(seq, &["~videoTrackOrder", "~audioTrackOrder", "~submixTrackOrder"]));
         if p.get("frame").is_some() {
             want.premises.push(leaf(seq, &["sequence.settings.settings.frameRate"]));
@@ -66,6 +67,7 @@ fn expected(project: &Project, seq: u64, command: &str, markers: bool, p: &Value
                 let path = format!("sequence.captions[id={}]", caption.id.0);
                 if caption.start >= end {
                     fields.push(format!("{path}.start"));
+                    fields.push(format!("{path}.text"));
                 } else if caption.end() > at {
                     fields.push(path);
                 }
@@ -113,6 +115,8 @@ fn range_and_gap_compare_marks_boundary_material_transitions_sync_flags_and_mark
             doc.execute("timeline.place", json!({"item":item,"track":"V1","time":i64::from(at) * 254_016_000_000})).unwrap()["clips"][0].clone();
         doc.execute("sequence.applyVideoTransition", json!({"clip":clip,"edge":"in","duration":63_567_504_000i64})).unwrap();
     }
+    // A sync-locked cue beyond the cut shifts its word timestamps when the gap closes.
+    doc.execute("caption.add", json!({"time":1_016_064_000_000i64,"text":"<00:00:04.200>Later"})).unwrap();
     for markers in [false, true] {
         doc.execute("marker.rippleSequenceMarkers", json!({"on":markers})).unwrap();
         for locked in [false, true] {

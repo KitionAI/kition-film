@@ -1,6 +1,7 @@
 //! trim.rs (nudge to to_playhead) delegates each edit point to timeline trim or roll.
 //! edit/lib.rs (clamp_trim to slip) consumes source bounds and neighbours; a ripple also
 //! reads lock/sync switches, linked groups and every shifted suffix position.
+//! The effect.remove premise only holds the effect stack. Trim still uses the same inputs.
 use super::sync_compare::normalized;
 use kition_film_engine::project::{ItemId, ItemKind, Project};
 use kition_film_kit::FilmDocument;
@@ -13,9 +14,9 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     COMMANDS.contains(&command)
         && KINDS.contains(&path)
-        && hash(include_str!("../../../../crates/engine/engine/src/trim.rs")) == 0xe4f07a137abbe650
+        && hash(include_str!("../../../../crates/engine/engine/src/trim.rs")) == 0xc0770ed0bd07bf59
         && hash(include_str!("../../../../crates/engine/engine/src/place.rs")) == 0x2783906094da7fcd
-        && hash(include_str!("../../../../crates/engine/engine/src/premise.rs")) == 0x8c54f8e8071d6f43
+        && hash(include_str!("../../../../crates/engine/engine/src/premise.rs")) == 0xf05e482de586cb61
 }
 pub fn more(path: &str) -> Vec<&'static str> {
     let mut out = vec!["coarse-active-state", "coarse-mode-state", "whole-trim-lane-order", "clip-owner-position"];
@@ -115,6 +116,9 @@ fn expected(project: &Project, sequence: u64, point: u64, out: bool, kind: &str,
             }) {
                 want.premises.push(Premise::on(json!(transition.id.0)));
             }
+        }
+        if kind == "ripple" {
+            super::placement_compare::caption_inputs(q, sequence, &mut want);
         }
         if markers {
             want.premises.push(leaf(sequence, ["sequence.markers"]));

@@ -218,3 +218,28 @@ fn joins_compare_predicate_short_circuits_selection_links_chains_locks_and_fallb
         }
     }
 }
+
+#[test]
+fn joining_a_cut_holds_the_fade_out_on_the_surviving_piece() {
+    let mut doc = FilmDocument::create("Join.kfilm", 64, 36).unwrap();
+    let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
+    let initial = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    let span = initial.sequence(ItemId(seq)).unwrap().settings.frame_rate.tick_of(24).0;
+    let item = doc.execute("item.newColorMatte", json!({"duration": 6 * span})).unwrap()["item"].clone();
+    let placed = doc.execute("timeline.place", json!({"item": item, "track": "V1", "time": 0, "duration": 2 * span})).unwrap();
+    let first = &placed["clips"][0];
+    let fade = |edge| json!({"clip": first, "edge": edge, "duration": span / 2});
+    let outer = doc.execute("sequence.applyVideoTransition", fade("in")).unwrap()["transition"].clone();
+    let inner = doc.execute("sequence.applyVideoTransition", fade("out")).unwrap()["transition"].clone();
+    let next = json!({"item": item, "track": "V1", "time": 2 * span, "sourceIn": 2 * span, "duration": 2 * span});
+    doc.execute("timeline.place", next).unwrap();
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    let params = json!({"clips": [first]});
+    let mut want = expected(&project, seq, &[], true, &params);
+    want.premises.push(Premise::on(inner.clone()));
+    let guard = doc.under("sequence.joinThroughEdits", &params).unwrap().unwrap();
+    assert_eq!(doc.execute("sequence.joinThroughEdits", params).unwrap()["joined"], 1);
+    assert!(guard.premises.contains(&Premise::on(inner)), "the join deletes the left fade-out");
+    assert!(!guard.premises.iter().any(|p| p.id == outer), "the opening fade stays untouched");
+    assert_eq!(normalized(guard), normalized(want));
+}

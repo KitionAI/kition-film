@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-guard-effect-removal
+feature: film.agent.act
+intent: >-
+  An agent removing an effect by index with a fresh basis keeps the intrinsic effects
+  and clip timing. A concurrent effect edit conflicts, while a rename survives.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/read_effect_inputs_pin.rs
+  license: owned
+input: []
+steps:
+  - cargo-test: {package: kition-film, test: read_effect_inputs_pin, filter: effect_removal}
+expected:
+  - {actual: out:exit, compare: exit, value: 0}
+since: "2026-12-26"

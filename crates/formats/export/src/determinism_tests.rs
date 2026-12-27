@@ -30,6 +30,32 @@ fn export_stepped(batch: i64, settings: &ExportSettings) -> Vec<u8> {
 }
 
 #[test]
+fn aac_padding_does_not_extend_the_export() {
+    // At 25 fps and 48 kHz, 16 frames fill exactly 30 AAC packets. One more
+    // frame crosses the interleave boundary and leaves the last packet short.
+    let rate = FrameRate::FPS_25;
+    for (frames, last) in [(17, 896), (16, 1024)] {
+        let settings = ExportSettings {
+            format: Format::H264,
+            path: tmp(&format!("aac-duration-{frames}.mp4")),
+            range: Some(TimeRange::new(rate.tick_of(1), rate.tick_of(frames))),
+            frame_rate: Some(rate),
+            audio: AudioSettings { sample_rate: Some(48_000), ..Default::default() },
+            ..Default::default()
+        };
+        let bytes = export_stepped(7, &settings);
+        let file = kition_media_isobmff::open(bytes.as_slice()).unwrap();
+        let audio = &file.tracks[file.track_of_kind(kition_media_isobmff::TrackKind::Audio).unwrap()];
+        assert_eq!(audio.timescale, 48_000);
+        assert_eq!(audio.edit_offset, -1024, "skip the priming packet");
+        assert_eq!(audio.duration, 1024 + frames as u64 * 1920, "AAC padding extended the track");
+        assert_eq!(audio.samples.last().unwrap().duration, last);
+        assert_eq!(audio.tkhd_duration, frames as u64 * u64::from(file.timescale) / 25);
+        assert_eq!(file.duration, audio.tkhd_duration);
+    }
+}
+
+#[test]
 fn same_file_whatever_the_core_count() {
     // 24 frames: one full interleave group and a partial one
     for (format, ext) in [(Format::ProRes, "mov"), (Format::H264, "mp4"), (Format::Mjpeg, "mov")] {

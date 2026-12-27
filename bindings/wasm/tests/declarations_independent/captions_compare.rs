@@ -1,5 +1,8 @@
 //! captions.rs and edit/captions.rs: a caption is a `Caption` in its sequence's `captions` list,
-//! named by its stable id. Timing edits consume peer ranges, not peer text.
+//! named by its stable id. A whole move shifts word timestamps in the target's text.
+//! For a move, peers supply timing alone. A trim leaves word times in place. Ripple
+//! deletion checks track locks, then reads and retimes the surviving captions' text.
+//! Its collection premises include the survivors as well as the selected captions.
 use super::sync_compare::normalized;
 use kition_film_kit::FilmDocument;
 use kition_kit::{EditorState, KitDocument, Premise, Under};
@@ -28,7 +31,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/captions.rs")) == 0x94720a7b9a4e2337
-        && hash(include_str!("../../../../crates/engine/edit/src/captions.rs")) == 0x02384437a20acccf
+        && hash(include_str!("../../../../crates/engine/edit/src/captions.rs")) == 0x76c7dc85e53d9482
 }
 
 pub fn more(command: &str, path: &str) -> Vec<&'static str> {
@@ -159,6 +162,33 @@ fn caption_track_patches_compare_all_subsets_resets_and_native_track_addresses()
 }
 
 #[test]
+fn caption_word_moves_hold_only_the_text_they_can_retime() {
+    let (mut doc, sequence, _, captions) = fixture();
+    let target = captions[0][0];
+    let other = captions[1][0];
+    doc.execute("caption.setText", json!({"caption":target,"text":"<00:00:00.300>Word"})).unwrap();
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    let q = project.sequence(kition_film_engine::project::ItemId(sequence)).unwrap();
+    let frames = q.settings.frame_rate.frame_at(q.caption_tracks[0].captions[0].duration);
+    let text = |id| format!("sequence.captions[id={id}].text");
+    let held = |command: &str, params: Value| {
+        let under = normalized(doc.under(command, &params).unwrap().unwrap());
+        let fields = under.premises.iter().find(|p| p.id == json!(sequence)).unwrap().fields.as_ref().unwrap();
+        fields.iter().filter(|field| field.ends_with(".text")).cloned().collect::<Vec<_>>()
+    };
+
+    // setTimes uses just the first caption, even when the caller passes a list.
+    let shifted = json!({"captions":[target,other],"startFrame":1,"endFrame":frames+1});
+    assert_eq!(held("caption.setTimes", shifted), [text(target)], "a whole move left word timestamps unguarded");
+    assert!(held("caption.setTimes", json!({"caption":target,"startFrame":1})).is_empty());
+    assert!(held("caption.setTimes", json!({"caption":target,"startFrame":1,"endFrame":frames})).is_empty());
+    assert!(held("caption.setTimes", json!({"caption":target,"startFrame":0,"endFrame":frames})).is_empty());
+    let mut both = vec![text(target), text(other)];
+    both.sort();
+    assert_eq!(held("caption.move", json!({"captions":[target,other],"delta":1})), both);
+}
+
+#[test]
 fn caption_edits_compare_explicit_selection_and_point_targets_all_tracks_and_timing_peers() {
     let (mut doc, sequence, tracks, captions) = fixture();
     for selected in [vec![], vec![captions[1][1]], vec![captions[0][0], captions[1][1]]] {
@@ -264,6 +294,9 @@ fn caption_edits_compare_explicit_selection_and_point_targets_all_tracks_and_tim
                                             format!("sequence.captions[id={caption}].start"),
                                             format!("sequence.captions[id={caption}].duration"),
                                         ]);
+                                        if command == "caption.move" && ids.contains(caption) {
+                                            expected.push(format!("sequence.captions[id={caption}].text"));
+                                        }
                                     }
                                 }
                             }
@@ -305,4 +338,38 @@ fn caption_edits_compare_explicit_selection_and_point_targets_all_tracks_and_tim
             }
         }
     }
+}
+
+#[test]
+fn caption_delete_holds_the_tracks_and_surviving_words_through_a_ripple() {
+    let (mut doc, sequence, tracks, captions) = fixture();
+    let selected = &captions[0];
+    let words = "<00:00:04.500><i>sing</i>";
+    doc.execute("caption.setText", json!({"caption":selected[2],"text":words})).unwrap();
+    doc.execute("caption.setTrack", json!({"track":tracks[1],"locked":true})).unwrap();
+    let params = json!({"captions":[selected[1],selected[0]],"ripple":true});
+    let expected = leaf(sequence, vec!["sequence.captionTracks".into(), "sequence.captions".into()]);
+    assert_eq!(normalized(doc.under("caption.delete", &params).unwrap().unwrap()), normalized(expected));
+
+    let snapshot = |doc: &mut FilmDocument| {
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+        project.sequence(kition_film_engine::project::ItemId(sequence)).unwrap().caption_tracks.clone()
+    };
+    let before = snapshot(&mut doc);
+    let mixed = json!({"captions":[selected[0],captions[1][0]],"ripple":true});
+    assert!(doc.execute("caption.delete", mixed).is_err());
+    assert_eq!(snapshot(&mut doc), before);
+
+    assert_eq!(doc.execute("caption.delete", params).unwrap()["deleted"], 2);
+    let after = snapshot(&mut doc);
+    assert_eq!(after[1], before[1]);
+    assert_eq!(after[0].captions.len(), 1);
+    let cue = &after[0].captions[0];
+    let original = &before[0].captions;
+    assert_eq!(cue.id, original[2].id);
+    assert_eq!(cue.start, original[2].start - original[0].duration - original[1].duration);
+    let ms = 4500 + cue.start.to_units_floor(1000) - original[2].start.to_units_floor(1000);
+    assert_eq!(cue.text, format!("<00:00:{:02}.{:03}><i>sing</i>", ms / 1000, ms % 1000));
+    assert!(doc.undo().unwrap().0);
+    assert_eq!(snapshot(&mut doc), before);
 }

@@ -268,6 +268,52 @@ fn merge_clips_by_audio() {
     assert!(on_items(&mut s, "clip.mergeClips", &items[..1], json!({})).is_err(), "needs audio clips");
 }
 
+fn check_sync_offset(speed: f64, method: &str, delay: i64, anchor_frame: i64) {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 2, "audio": 1})).unwrap();
+    let rate = s.sequence_rate();
+    let mut place = |track: &str, frame: i64| {
+        let item = s.execute("item.newColorMatte", json!({"duration": rate.tick_of(96).0})).unwrap()["item"].clone();
+        let params = json!({"item": item, "track": track, "frame": frame, "duration": rate.tick_of(48).0});
+        s.execute("timeline.place", params).unwrap()["clips"][0].clone()
+    };
+    let reference = place("V1", 96);
+    let target = place("V2", 240);
+    s.execute("timeline.select", json!({"clips": [target]})).unwrap();
+    s.execute("clip.speedDuration", json!({"clips": [target], "speed": speed})).unwrap();
+    s.execute("timeline.select", json!({"clips": [target, reference]})).unwrap();
+
+    let offset = rate.tick_of(delay);
+    let params = json!({"method": method, "clips": [target, reference], "reference": reference, "offset": offset.0});
+    let report = s.execute("clip.synchronize", params).unwrap();
+    let check = |s: &Session| {
+        let tracks = &s.active_sequence().unwrap().video_tracks;
+        let (a, b) = (&tracks[0].items[0], &tracks[1].items[0]);
+        let separation = if method == "in" { b.start - a.start } else { b.end() - a.end() };
+        assert_eq!(a.start, rate.tick_of(96));
+        assert_eq!(separation, offset, "sync offset changed at speed {speed}");
+        assert_eq!(report["clips"][0]["start"], b.start.0);
+        assert_eq!(report["clips"][0]["anchor"], rate.tick_of(anchor_frame).0);
+    };
+    check(&s);
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.active_sequence().unwrap().video_tracks[1].items[0].start, rate.tick_of(240));
+    s.execute("edit.redo", json!({})).unwrap();
+    check(&s);
+}
+
+#[test]
+fn synchronize_offset_delays_the_in_point_in_sequence_frames() {
+    check_sync_offset(2.0, "in", 12, -24);
+    check_sync_offset(1.0, "in", 12, -12);
+}
+
+#[test]
+fn synchronize_offset_advances_the_out_point_in_sequence_frames() {
+    check_sync_offset(0.5, "out", -12, 54);
+    check_sync_offset(0.5, "out", 0, 48);
+}
+
 #[test]
 fn timeline_synchronize_by_audio_and_timecode() {
     let Some((a, b, rec)) = fixtures() else { return };

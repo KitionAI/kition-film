@@ -106,6 +106,68 @@ fn insert_ripples_sync_locked_tracks() {
     assert_eq!(fx.spans(v2), vec![(60, 10)], "not sync-locked: untouched");
 }
 
+fn insert_at_dissolve(at: i64, start: i64, align: kition_film_project::TransitionAlign) -> Fx {
+    let mut fx = Fx::new();
+    let v = fx.v(0);
+    for (track, effect) in [(v, "crossDissolve"), (fx.a(0), "constantPower")] {
+        let a = fx.put(track, 0, 10, 10);
+        let b = fx.put(track, 10, 10, 10);
+        let c = fx.put(track, 20, 10, 10);
+        let cross = |id, start, from, to, align| Transition {
+            id: TransitionId(id),
+            effect: kition_film_project::find_effect(effect).unwrap().instance(),
+            start: f(start),
+            duration: f(4),
+            from: Some(from),
+            to: Some(to),
+            align,
+            reverse: false,
+        };
+        let first = if track == v { 1 } else { 3 };
+        fx.seq.track_mut(track).unwrap().transitions = vec![cross(first, start, a, b, align), cross(first + 1, 18, b, c, Default::default())];
+    }
+    let it = fx.item(at, 5, 0);
+    fx.next += 1; // The split pieces need fresh ids after the placed clip.
+    insert(&mut fx.seq, vec![(v, it)], &mut Fx::ctx(&mut fx.next)).unwrap();
+    fx.seq.check().unwrap();
+    fx
+}
+
+#[test]
+fn insert_transition_separates_the_clips_at_the_cut() {
+    use kition_film_project::TransitionAlign::{CenterAtCut, EndAtCut, StartAtCut};
+    for (start, align) in [(8, CenterAtCut), (10, StartAtCut), (6, EndAtCut)] {
+        let fx = insert_at_dissolve(10, start, align);
+        assert_eq!(fx.spans(fx.v(0)), [(0, 10), (10, 5), (15, 10), (25, 10)]);
+        assert_eq!(fx.spans(fx.a(0)), [(0, 10), (15, 10), (25, 10)]);
+        for tid in [fx.v(0), fx.a(0)] {
+            let tr = &fx.seq.track(tid).unwrap().transitions;
+            assert_eq!(tr.len(), 1, "transition still joins separated clips at {align:?}");
+            assert_eq!(tr[0].start, f(23), "the later crossfade follows its cut");
+        }
+    }
+}
+
+#[test]
+fn insert_transition_keeps_the_new_frames_clear() {
+    for at in [9, 11, 8, 12] {
+        let fx = insert_at_dissolve(at, 8, Default::default());
+        for tid in [fx.v(0), fx.a(0)] {
+            let track = fx.seq.track(tid).unwrap();
+            let gap = TimeRange::new(f(at), f(5));
+            assert!(!track.transitions.iter().any(|tr| tr.range().overlaps(&gap)), "old transition covers inserted frames at {at}");
+            // Touching only the outside edge of the dissolve keeps it on the original cut.
+            if at == 8 || at == 12 {
+                let tr = &track.transitions[0];
+                let cut = if at == 8 { f(15) } else { f(10) };
+                assert_eq!(tr.start + f(2), cut);
+                assert_eq!(track.item(tr.from.unwrap()).unwrap().end(), cut);
+                assert_eq!(track.item(tr.to.unwrap()).unwrap().start, cut);
+            }
+        }
+    }
+}
+
 #[test]
 fn razor_keeps_content_continuous() {
     let mut fx = Fx::new();
@@ -120,6 +182,97 @@ fn razor_keeps_content_continuous() {
     assert_eq!(fx.spans(v1), vec![(10, 40), (50, 60)]);
 }
 
+// A 150% clip holds the picture halfway through a scale animation.
+fn held_picture(reverse: bool, hold_filters: bool) -> (Fx, TrackItem) {
+    use kition_film_project::{ParamValue, find_effect};
+
+    let mut fx = Fx::new();
+    let mut clip = fx.item(10, 80, 4);
+    // Fx::item assigns the current counter. EditCtx::alloc needs the next free ID.
+    fx.next += 1;
+    clip.speed = 1.5;
+    clip.reverse = reverse;
+    clip.frame_hold = Some(f(64));
+    clip.hold_filters = hold_filters;
+    let mut motion = find_effect("motion").unwrap().instance();
+    let scale = motion.param_mut("scale").unwrap();
+    scale.put_keyframe(f(4), ParamValue::Float(1.0));
+    scale.put_keyframe(f(124), ParamValue::Float(2.0));
+    clip.effects.push(motion);
+    fx.seq.video_tracks[0].items.push(clip.clone());
+    (fx, clip)
+}
+
+fn check_held_picture(before: &TrackItem, after: &TrackItem, shift: Tick, edit: &str) {
+    let scale = |clip: &TrackItem, t| clip.effect("motion").unwrap().f64_at("scale", clip.effect_time_at(t));
+    for t in [f(30), f(47), f(89)] {
+        assert_eq!(after.source_time_at(t + shift), f(64));
+        assert_eq!(scale(after, t + shift), scale(before, t), "{edit} shifted Motion on a held clip");
+        if before.hold_filters {
+            assert_eq!(scale(after, t + shift), 1.5);
+        }
+    }
+}
+
+#[test]
+fn held_motion_survives_a_razor_cut() {
+    for reverse in [false, true] {
+        for hold in [false, true] {
+            let (mut fx, before) = held_picture(reverse, hold);
+            let ids = razor(&mut fx.seq, &[], f(30), &mut Fx::ctx(&mut fx.next));
+            assert_eq!(ids.len(), 1);
+            assert_ne!(ids[0], before.id);
+            let right = fx.seq.find_item(ids[0]).unwrap().1;
+            assert_eq!(right.start, f(30));
+            check_held_picture(&before, right, Tick::ZERO, "razor");
+        }
+    }
+}
+
+#[test]
+fn held_motion_survives_regular_and_ripple_trims() {
+    for mode in [TrimMode::Regular, TrimMode::Ripple] {
+        for reverse in [false, true] {
+            for hold in [false, true] {
+                let (mut fx, before) = held_picture(reverse, hold);
+                let d = trim(&mut fx.seq, before.id, Edge::In, mode, f(20), &mut Fx::ctx(&mut fx.next)).unwrap();
+                assert_eq!(d, f(20));
+                let shift = if mode == TrimMode::Ripple { -d } else { Tick::ZERO };
+                check_held_picture(&before, fx.seq.find_item(before.id).unwrap().1, shift, "trim");
+            }
+        }
+    }
+}
+
+#[test]
+fn held_motion_follows_a_linked_ripple_trim() {
+    let (mut fx, before) = held_picture(false, false);
+    let sound = fx.put(fx.a(0), 10, 80, 4);
+    for id in [before.id, sound] {
+        fx.seq.find_item_mut(id).unwrap().1.link = Some(7);
+    }
+    let d = ripple_trim_group(&mut fx.seq, &[before.id, sound], Edge::In, f(20), &mut Fx::ctx(&mut fx.next)).unwrap();
+    assert_eq!(fx.seq.find_item(sound).unwrap().1.source_in, f(24));
+    check_held_picture(&before, fx.seq.find_item(before.id).unwrap().1, -d, "linked ripple");
+}
+
+#[test]
+fn held_motion_can_extend_past_the_media_start() {
+    let (mut fx, before) = held_picture(false, false);
+    let d = trim(&mut fx.seq, before.id, Edge::In, TrimMode::Regular, -f(8), &mut Fx::ctx(&mut fx.next)).unwrap();
+    assert_eq!(d, -f(8));
+    fx.seq.check().unwrap();
+    let after = fx.seq.find_item(before.id).unwrap().1;
+    assert_eq!(after.source_time_at(f(2)), f(64));
+    check_held_picture(&before, after, Tick::ZERO, "extension");
+
+    // The moving clock now starts before zero. This must not force a later edit to move.
+    let prev = fx.put(fx.v(0), 0, 2, 0);
+    let ctx = Fx::ctx(&mut fx.next);
+    assert_eq!(clamp_slip(&fx.seq, before.id, Tick::ZERO, &ctx).unwrap(), Tick::ZERO);
+    assert_eq!(clamp_roll(&fx.seq, prev, before.id, Tick::ZERO, &ctx).unwrap(), Tick::ZERO);
+}
+
 #[test]
 fn extract_and_lift() {
     let mut fx = Fx::new();
@@ -132,6 +285,76 @@ fn extract_and_lift() {
     extract(&mut fx.seq, &[v1], TimeRange::new(f(30), f(10)), &mut Fx::ctx(&mut n));
     assert_eq!(fx.spans(v1), vec![(0, 10), (20, 10), (30, 60)]);
     assert_eq!(fx.spans(a1), vec![(0, 30), (30, 60)]);
+}
+
+fn add_cue(fx: &mut Fx, start: i64, duration: i64, text: &str) -> ClipId {
+    use kition_film_project::{CaptionFormat, CaptionTrack};
+
+    let track = TrackId(900);
+    fx.seq.caption_tracks.push(CaptionTrack::new(track, "Subtitle".into(), CaptionFormat::Subtitle));
+    let mut n = 20_000;
+    captions::add_caption(&mut fx.seq, track, f(start), f(duration), text, &mut Fx::ctx(&mut n)).unwrap()
+}
+
+#[test]
+fn ripple_caption_insert_delete_round_trip() {
+    let mut fx = Fx::new();
+    let v = fx.v(0);
+    fx.put(v, 0, 48, 0);
+    let cue = add_cue(&mut fx, 5, 19, "SEA <00:00:00.500>foam");
+    let before = fx.seq.caption_tracks.clone();
+    let lead = fx.item(0, 24, 0);
+    let mut n = fx.next;
+    let ids = insert(&mut fx.seq, vec![(v, lead)], &mut Fx::ctx(&mut n)).unwrap();
+    assert_eq!(fx.seq.find_caption(cue).unwrap().1.start, f(29));
+    assert_eq!(fx.spans(v), vec![(0, 24), (24, 48)]);
+
+    ripple_delete_items(&mut fx.seq, &ids).unwrap();
+    assert_eq!(fx.spans(v), vec![(0, 48)]);
+    assert_eq!(fx.seq.find_caption(cue).unwrap().1.start, f(5), "caption stayed behind after ripple delete");
+    assert_eq!(fx.seq.caption_tracks, before, "restore the word timestamp too");
+}
+
+#[test]
+fn ripple_caption_trim_and_gap_follow_only_sync_locked_tracks() {
+    for (locked, sync_lock) in [(false, true), (true, true), (false, false)] {
+        let mut fx = Fx::new();
+        let v = fx.v(0);
+        let lead = fx.put(v, 0, 24, 0);
+        fx.put(v, 24, 48, 0);
+        let cue = add_cue(&mut fx, 29, 19, "SEA");
+        fx.seq.caption_tracks[0].locked = locked;
+        fx.seq.caption_tracks[0].sync_lock = sync_lock;
+        let check = |fx: &Fx, start| {
+            let want = if !locked && sync_lock { start + 5 } else { 29 };
+            assert_eq!(fx.spans(v).last(), Some(&(start, 48)));
+            assert_eq!(fx.seq.find_caption(cue).unwrap().1.start, f(want));
+        };
+        let mut n = fx.next;
+        ripple_trim_group(&mut fx.seq, &[lead], Edge::Out, -f(14), &mut Fx::ctx(&mut n)).unwrap();
+        check(&fx, 10);
+        ripple_trim_group(&mut fx.seq, &[lead], Edge::Out, f(2), &mut Fx::ctx(&mut n)).unwrap();
+        check(&fx, 12);
+        trim(&mut fx.seq, lead, Edge::In, TrimMode::Ripple, f(4), &mut Fx::ctx(&mut n)).unwrap();
+        check(&fx, 8);
+        delete_items(&mut fx.seq, &[lead]);
+        check(&fx, 8);
+        close_gap(&mut fx.seq, v, f(3)).unwrap();
+        check(&fx, 0);
+        fx.seq.check().unwrap();
+    }
+}
+
+#[test]
+fn ripple_caption_conflict_leaves_the_whole_edit_untouched() {
+    let mut fx = Fx::new();
+    let v = fx.v(0);
+    let first = fx.put(v, 0, 24, 0);
+    let last = fx.put(v, 48, 24, 0);
+    add_cue(&mut fx, 12, 24, "crossing");
+    let before = fx.seq.clone();
+    assert_eq!(ripple_delete_items(&mut fx.seq, &[first, last]), Err(EditError::SyncLockConflict("C1".into())));
+    assert_eq!(fx.seq, before);
 }
 
 #[test]
@@ -341,6 +564,82 @@ fn ripple_trim_group_takes_a_split_edit_along() {
     assert!(fx.seq.track(a1).unwrap().transitions.is_empty());
 }
 
+fn restricted(next: &mut u64) -> EditCtx<'_> {
+    EditCtx { next_id: next, media_duration: &|_| Some(f(100)), media_start: &|_| f(10), min_duration: f(1) }
+}
+
+#[test]
+fn reversed_handles_use_the_opposite_media_ends() {
+    // [16, 88) at double speed leaves six timeline frames at the In and three at the Out.
+    for mode in [TrimMode::Regular, TrimMode::Ripple] {
+        for (edge, request, limit, bounds) in [(Edge::In, -9, -6, (16, 100)), (Edge::Out, 9, 3, (10, 88))] {
+            let mut fx = Fx::new();
+            let id = fx.put(fx.v(0), 20, 36, 16);
+            let clip = fx.seq.find_item_mut(id).unwrap().1;
+            clip.speed = 2.0;
+            clip.reverse = true;
+            let mut ctx = restricted(&mut fx.next);
+            let preview = clamp_trim(&fx.seq, id, edge, mode, f(request), &ctx).unwrap();
+            assert_eq!(preview, f(limit), "reverse trim used the wrong handle");
+            assert_eq!(trim(&mut fx.seq, id, edge, mode, f(request), &mut ctx).unwrap(), preview);
+            let after = fx.seq.find_item(id).unwrap().1;
+            assert_eq!((after.source_in, after.source_out()), (f(bounds.0), f(bounds.1)));
+        }
+    }
+}
+
+#[test]
+fn reversed_handles_limit_a_linked_ripple() {
+    let mut fx = Fx::new();
+    let video = fx.put(fx.v(0), 0, 40, 12);
+    let audio = fx.put(fx.a(0), 0, 40, 10);
+    for id in [video, audio] {
+        fx.seq.find_item_mut(id).unwrap().1.link = Some(7);
+    }
+    fx.seq.find_item_mut(video).unwrap().1.reverse = true;
+    let d = ripple_trim_group(&mut fx.seq, &[audio, video], Edge::Out, f(8), &mut restricted(&mut fx.next)).unwrap();
+    assert_eq!(d, f(2), "linked ripple crossed the subclip In");
+    assert_eq!(fx.seq.find_item(video).unwrap().1.source_in, f(10));
+    assert_eq!(fx.seq.find_item(audio).unwrap().1.duration, f(42));
+    fx.seq.check().unwrap();
+}
+
+fn check_reversed_neighbours(sliding: bool) {
+    for (request, limit) in [(8, 2), (-12, -10)] {
+        let mut fx = Fx::new();
+        let track = fx.v(0);
+        let left = fx.put(track, 0, 40, 12);
+        let middle = sliding.then(|| fx.put(track, 40, 10, 20));
+        let right = fx.put(track, if sliding { 50 } else { 40 }, 40, 50);
+        for id in [left, right] {
+            fx.seq.find_item_mut(id).unwrap().1.reverse = true;
+        }
+        let before = fx.seq.clone();
+        let mut ctx = restricted(&mut fx.next);
+        let d = if let Some(clip) = middle {
+            slide(&mut fx.seq, clip, f(request), &mut ctx).unwrap()
+        } else {
+            roll(&mut fx.seq, left, right, f(request), &mut ctx).unwrap()
+        };
+        assert_eq!(d, f(limit), "wrong reversed neighbour limit for sliding={sliding}");
+        for (id, t) in [(left, f(20)), (right, f(70))] {
+            let source = |seq: &Sequence| seq.find_item(id).unwrap().1.source_time_at(t);
+            assert_eq!(source(&fx.seq), source(&before));
+        }
+        fx.seq.check().unwrap();
+    }
+}
+
+#[test]
+fn reversed_handles_keep_roll_media_in_place() {
+    check_reversed_neighbours(false);
+}
+
+#[test]
+fn reversed_handles_keep_slide_media_in_place() {
+    check_reversed_neighbours(true);
+}
+
 #[test]
 fn roll_slip_slide() {
     let mut fx = Fx::new();
@@ -404,6 +703,127 @@ fn transitions_stay_on_their_cuts() {
     set_speed(&mut fx.seq, b, 0.5, false, true, &mut Fx::ctx(&mut n)).unwrap();
     check(&fx, "ripple speed change");
     fx.seq.check().unwrap();
+}
+
+// The camera spans [10, 90). The selected angle shows [30, 54), cutting 20 frames
+// off the front and 36 off the back. The cut that moves the media In depends on direction.
+fn flatten_camera(reverse: bool, hold_filters: Option<bool>) -> (TrackItem, TrackItem, TrackItem) {
+    use kition_film_project::{ParamValue, find_effect};
+
+    let mut fx = Fx::new();
+    let mut outer = fx.item(200, 24, 30);
+    outer.multicam = Some(multicam::default_sel(0));
+    let mut camera = fx.item(10, 80, 100);
+    camera.speed = 1.5;
+    camera.reverse = reverse;
+    if let Some(hold) = hold_filters {
+        camera.frame_hold = Some(f(160));
+        camera.hold_filters = hold;
+    }
+    let mut motion = find_effect("motion").unwrap().instance();
+    let scale = motion.param_mut("scale").unwrap();
+    scale.put_keyframe(f(100), ParamValue::Float(1.0));
+    scale.put_keyframe(f(220), ParamValue::Float(2.0));
+    camera.effects.push(motion);
+    let track = &mut fx.seq.video_tracks[0];
+    track.items.push(camera.clone());
+    let mut pieces = multicam::flatten_items(&outer, track, &mut Fx::ctx(&mut fx.next), &mut HashMap::new()).unwrap();
+    assert_eq!(pieces.len(), 1);
+    let piece = pieces.pop().unwrap();
+    assert_eq!(piece.range(), outer.range());
+    (outer, camera, piece)
+}
+
+#[test]
+fn flatten_retimed_camera_keeps_the_visible_frames() {
+    for reverse in [false, true] {
+        let (outer, camera, piece) = flatten_camera(reverse, None);
+        for t in [f(200), f(212), f(223)] {
+            let nested = outer.source_time_at(t);
+            assert_eq!(piece.source_time_at(t), camera.source_time_at(nested), "flatten changed the visible camera frame");
+            assert_eq!(piece.effect_time_at(t), camera.effect_time_at(nested));
+        }
+    }
+}
+
+#[test]
+fn flatten_retimed_camera_keeps_motion_during_a_hold() {
+    let scale = |clip: &TrackItem, t| clip.effect("motion").unwrap().f64_at("scale", clip.effect_time_at(t));
+    for reverse in [false, true] {
+        for hold in [true, false] {
+            let (outer, camera, piece) = flatten_camera(reverse, Some(hold));
+            for t in [f(200), f(212), f(223)] {
+                assert_eq!(piece.source_time_at(t), f(160));
+                assert_eq!(scale(&piece, t), scale(&camera, outer.source_time_at(t)), "flatten moved Motion keys during a frame hold");
+            }
+        }
+    }
+}
+
+// A clip at frames 10..30 with a four-frame fade in and a six-frame fade out.
+fn faded_clip(fx: &mut Fx, track: TrackId, effect: &str) -> ClipId {
+    let clip = fx.put(track, 10, 20, 10);
+    let fade = |id, start, duration, from, to| Transition {
+        id: TransitionId(id),
+        effect: kition_film_project::find_effect(effect).unwrap().instance(),
+        start: f(start),
+        duration: f(duration),
+        from,
+        to,
+        align: Default::default(),
+        reverse: false,
+    };
+    fx.seq.track_mut(track).unwrap().transitions = vec![fade(clip.0, 10, 4, None, Some(clip)), fade(clip.0 + 1, 24, 6, Some(clip), None)];
+    fx.next += 1;
+    clip
+}
+
+fn fade_ranges(fx: &Fx, track: TrackId) -> Vec<(i64, i64)> {
+    fx.seq.track(track).unwrap().transitions.iter().map(|tr| (R.frame_at(tr.start), R.frame_at(tr.end()))).collect()
+}
+
+#[test]
+fn resize_clip_fades_regular_trim() {
+    let mut fx = Fx::new();
+    let a1 = fx.a(0);
+    let clip = faded_clip(&mut fx, a1, "constantGain");
+    let next = fx.put(a1, 40, 10, 0);
+    let track = fx.seq.track_mut(a1).unwrap();
+    let mut other = track.transitions[0].clone();
+    other.id = TransitionId(1);
+    other.to = Some(next);
+    other.start = f(40);
+    track.transitions.push(other.clone());
+    let mut n = fx.next;
+    trim(&mut fx.seq, clip, Edge::In, TrimMode::Regular, f(3), &mut Fx::ctx(&mut n)).unwrap();
+    trim(&mut fx.seq, clip, Edge::Out, TrimMode::Regular, -f(4), &mut Fx::ctx(&mut n)).unwrap();
+    assert_eq!(fade_ranges(&fx, a1), vec![(13, 17), (20, 26), (40, 44)], "trim both audio edges");
+    assert_eq!(fx.seq.track(a1).unwrap().transitions[2], other);
+}
+
+#[test]
+fn resize_clip_fades_rate_stretch() {
+    let mut fx = Fx::new();
+    let v1 = fx.v(0);
+    let clip = faded_clip(&mut fx, v1, "crossDissolve");
+    let mut n = fx.next;
+    rate_stretch(&mut fx.seq, clip, Edge::In, -f(3), &mut Fx::ctx(&mut n)).unwrap();
+    rate_stretch(&mut fx.seq, clip, Edge::Out, f(5), &mut Fx::ctx(&mut n)).unwrap();
+    assert_eq!(fade_ranges(&fx, v1), vec![(7, 11), (29, 35)], "stretch both video edges");
+}
+
+#[test]
+fn resize_clip_fades_speed_without_ripple() {
+    let mut fx = Fx::new();
+    let (a1, v1) = (fx.a(0), fx.v(0));
+    let audio = faded_clip(&mut fx, a1, "constantGain");
+    let video = faded_clip(&mut fx, v1, "crossDissolve");
+    let mut n = fx.next;
+    set_speed_group(&mut fx.seq, &[audio, video], 4.0, true, false, &mut Fx::ctx(&mut n)).unwrap();
+    for track in [a1, v1] {
+        assert_eq!(fx.spans(track), vec![(10, 5)]);
+        assert_eq!(fade_ranges(&fx, track), vec![(10, 12), (12, 15)], "fit both fades inside five frames");
+    }
 }
 
 #[test]
@@ -743,4 +1163,89 @@ fn shorter_head_closes_the_stretch_after_the_cut_on_sync_locked_tracks() {
         assert!(matches!(r, Err(EditError::SyncLockConflict(_))), "group {group}");
         assert_eq!(fx.spans(v1), vec![(0, 10), (10, 10), (20, 10)], "unchanged on failure");
     }
+}
+
+fn dissolve_at(fx: &mut Fx, track: TrackId, from: ClipId, to: ClipId, cut: i64) {
+    fx.next += 1;
+    fx.seq.track_mut(track).unwrap().transitions.push(Transition {
+        id: TransitionId(fx.next),
+        effect: kition_film_project::find_effect("crossDissolve").unwrap().instance(),
+        start: f(cut - 2),
+        duration: f(4),
+        from: Some(from),
+        to: Some(to),
+        align: Default::default(),
+        reverse: false,
+    });
+}
+
+#[test]
+fn transition_clip_bounds_roll_near_the_start() {
+    let mut fx = Fx::new();
+    let v = fx.v(0);
+    let a = fx.put(v, 0, 10, 10);
+    let b = fx.put(v, 10, 10, 10);
+    dissolve_at(&mut fx, v, a, b, 10);
+    let mut n = fx.next;
+    roll(&mut fx.seq, a, b, -f(9), &mut Fx::ctx(&mut n)).unwrap();
+    assert_eq!(fx.spans(v), vec![(0, 1), (1, 19)]);
+    let tr = &fx.seq.track(v).unwrap().transitions[0];
+    assert_eq!((tr.start, tr.end()), (f(0), f(3)), "roll must not start the dissolve before frame zero");
+    assert_eq!(tr.progress(f(0)), 0.0);
+}
+
+#[test]
+fn transition_clip_bounds_slide_before_another_shot() {
+    let mut fx = Fx::new();
+    let v = fx.v(0);
+    let a = fx.put(v, 0, 10, 10);
+    let b = fx.put(v, 10, 10, 10);
+    let c = fx.put(v, 20, 10, 10);
+    fx.put(v, 30, 10, 10);
+    dissolve_at(&mut fx, v, a, b, 10);
+    dissolve_at(&mut fx, v, b, c, 20);
+    let mut n = fx.next;
+    slide(&mut fx.seq, b, f(9), &mut Fx::ctx(&mut n)).unwrap();
+    assert_eq!(fx.spans(v), vec![(0, 19), (19, 10), (29, 1), (30, 10)]);
+    let transitions = &fx.seq.track(v).unwrap().transitions;
+    assert_eq!((transitions[0].start, transitions[0].end()), (f(17), f(21)));
+    assert_eq!((transitions[1].start, transitions[1].end()), (f(27), f(30)), "slide must leave the next shot clear");
+    assert!(!transitions[1].range().contains(f(30)));
+}
+
+#[test]
+fn transition_clip_bounds_neighbouring_roll() {
+    let mut fx = Fx::new();
+    let v = fx.v(0);
+    let a = fx.put(v, 0, 10, 10);
+    let b = fx.put(v, 10, 10, 10);
+    let c = fx.put(v, 20, 10, 10);
+    dissolve_at(&mut fx, v, b, c, 20);
+    let mut n = fx.next;
+    roll(&mut fx.seq, a, b, f(9), &mut Fx::ctx(&mut n)).unwrap();
+    let tr = &fx.seq.track(v).unwrap().transitions[0];
+    assert_eq!((tr.start, tr.end()), (f(19), f(22)), "stationary cut must respect the new clip start");
+    assert_eq!((tr.from, tr.to), (Some(b), Some(c)));
+}
+
+#[test]
+fn transition_clip_bounds_ripple_trim() {
+    let mut fx = Fx::new();
+    let track = fx.a(0);
+    let clip = faded_clip(&mut fx, track, "constantGain");
+    let mut n = fx.next;
+    trim(&mut fx.seq, clip, Edge::Out, TrimMode::Ripple, -f(15), &mut Fx::ctx(&mut n)).unwrap();
+    assert_eq!(fade_ranges(&fx, track), vec![(10, 12), (12, 15)], "fit fades after a ripple trim");
+}
+
+#[test]
+fn transition_clip_bounds_ripple_speed() {
+    let mut fx = Fx::new();
+    let track = fx.v(0);
+    let clip = faded_clip(&mut fx, track, "crossDissolve");
+    fx.put(track, 30, 10, 0);
+    let mut n = fx.next;
+    set_speed(&mut fx.seq, clip, 4.0, false, true, &mut Fx::ctx(&mut n)).unwrap();
+    assert_eq!(fx.spans(track), vec![(10, 5), (15, 10)]);
+    assert_eq!(fade_ranges(&fx, track), vec![(10, 12), (12, 15)], "fit fades after ripple speed change");
 }

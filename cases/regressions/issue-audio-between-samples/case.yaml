@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-audio-between-samples
+feature: film.audio.mixing
+intent: >-
+  A normal-speed clip starting on the second frame of a 29.97 fps timeline
+  plays the selected samples at 48 kHz. Mixing in blocks or seeking must not
+  bring back the sample before the In or drop the last one before the Out.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: crates/render/render/src/mixer_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-render
+      filter: audio_between_samples_
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"

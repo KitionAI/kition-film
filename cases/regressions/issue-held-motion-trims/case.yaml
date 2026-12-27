@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-held-motion-trims
+feature: film.timeline.edit
+intent: >-
+  A razor cut, a head trim or a linked ripple trim keeps Motion in time on a held
+  picture. Extending a hold beyond the media leaves existing animation in place.
+  Hold Filters still freezes Motion at the held frame.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-edit, filter: "held_motion_" }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"

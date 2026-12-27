@@ -77,6 +77,7 @@ fn replacement(session: &Session, command: &str, params: &Value) -> Option<Under
                 Some(["item", "sourceIn", "props.name", "props.label", "props.frameHold", "props.multicam", "speed"].map(str::to_owned).to_vec());
             need.positions.get_or_insert_with(Vec::new).push("duration".to_owned());
             if match_frame {
+                need.fields.get_or_insert_with(Vec::new).push("reverse".to_owned());
                 need.positions.get_or_insert_with(Vec::new).push("start".to_owned());
             }
             if track.kind == kition_film_engine::project::TrackKind::Audio {
@@ -168,7 +169,7 @@ fn audio(session: &Session, command: &str, params: &Value) -> Option<Under> {
         under.premises.push(content(session.state.active_sequence?.0, &["sequence.settings.settings.sampleRate"]));
     }
     if command == "audioMixing.generateDucking" {
-        under.premises.push(content(session.state.active_sequence?.0, &["~audioClipIds"]));
+        under.premises.push(content(session.state.active_sequence?.0, &["~audioClipIds", "~duckingSourceIds"]));
         // The trigger set is selected from every audio clip, not the clip targets.
         for track in &q.audio_tracks {
             for clip in &track.items {

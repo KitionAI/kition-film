@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-marked-range-splits
+feature: film.markers.in-out
+intent: >-
+  Mark Clip and Mark Selection set both sides of the program range. Clear
+  existing split In and Out points on both channels, protect those fields
+  against concurrent changes and restore the previous split on undo.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/sequence_tools_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: marked_range_replaces_ }
+  - cargo-test: { package: kition-film-kit, test: declarations_independent, filter: marked_range_holds_ }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-27"
+timeout_s: 180

@@ -943,6 +943,11 @@ fn free_tracks(
     (v, a, NewTracks { video: video && v.is_none(), audio: audio && a.is_none(), nest: true, own: &[] })
 }
 
+/// The streams available for placement, including those of a subclip's parent.
+fn placement_streams(project: &Project, item: &kition_film_project::ProjectItem) -> (bool, bool) {
+    project.resolve_media(item.id).map_or((item.has_video(), item.has_audio()), |(_, m, _)| (m.info.has_video(), m.info.has_audio()))
+}
+
 /// How many tracks the sound of `item` takes, from its destination down: one for each clip of it
 /// ([`audio_placement_specs`]).
 pub(crate) fn sound_lanes(s: &Session, item: ItemId) -> usize {
@@ -997,7 +1002,7 @@ pub(crate) fn place_item_on(
     if s.state.sequences_as_clips && pi.as_sequence().is_some_and(|q| q.multicam.is_none()) && !new.nest {
         return crate::sequence_tools::place_sequence_clips(s, item, range, at, vdest, adest, insert, label, audio_split);
     }
-    let (video, audio) = s.project.resolve_media(item).map_or((pi.has_video(), pi.has_audio()), |(_, m, _)| (m.info.has_video(), m.info.has_audio()));
+    let (video, audio) = placement_streams(&s.project, &pi);
     let has_v = video && (vdest.is_some() || new.video);
     let has_a = audio && (adest.is_some() || new.audio);
     if !has_v && !has_a {
@@ -1121,7 +1126,17 @@ fn edit_at_source(s: &mut Session, insert: bool) -> Result<Value> {
     let tg = s.targeting();
     let label = if insert { "Insert" } else { "Overwrite" };
     // split points: each channel takes its own range, offset by the difference of the In points
-    let (vr, ar) = crate::sequence_tools::split_source_ranges(s, item, range);
+    let (mut vr, mut ar) = crate::sequence_tools::split_source_ranges(s, item, range);
+    // Only streams being placed can offset the cut or advance the playhead.
+    if vr != ar {
+        let pi = s.project.item(item).ok_or_else(|| bad(label, "no such item"))?;
+        let (video, audio) = placement_streams(&s.project, pi);
+        if !video || tg.video_dest.is_none() {
+            vr = ar;
+        } else if !audio || tg.audio_dest.is_none() {
+            ar = vr;
+        }
+    }
     let base = vr.start.min(ar.start);
     let (vat, aat) = (at + (vr.start - base), at + (ar.start - base));
     let before = insert.then(|| s.project.clone());
@@ -2228,6 +2243,7 @@ fn build() -> Vec<CommandSpec> {
             s.edit_sequence("Mark Clip", |q, _, _| {
                 q.mark_in = Some(r.start);
                 q.mark_out = Some(r.end() - fd);
+                q.split = Default::default();
                 Ok(())
             })?;
             Ok(Value::Null)
@@ -2242,6 +2258,7 @@ fn build() -> Vec<CommandSpec> {
             s.edit_sequence("Mark Selection", |q, _, _| {
                 q.mark_in = Some(a);
                 q.mark_out = Some(b - fd);
+                q.split = Default::default();
                 Ok(())
             })?;
             Ok(Value::Null)
@@ -2530,8 +2547,7 @@ fn build() -> Vec<CommandSpec> {
                 let (at, snapped) = crate::snap::apply(snap.as_ref(), time_p(s, p, "").unwrap_or(s.playhead()));
                 let tg = s.targeting();
                 let pi = s.project.item(item).ok_or_else(|| bad("timeline.place", "no such item"))?;
-                let (has_video, has_audio) =
-                    s.project.resolve_media(item).map_or((pi.has_video(), pi.has_audio()), |(_, m, _)| (m.info.has_video(), m.info.has_audio()));
+                let (has_video, has_audio) = placement_streams(&s.project, pi);
                 let is_audio = |t: TrackId| s.active_sequence().is_some_and(|q| q.audio_tracks.iter().any(|x| x.id == t));
                 // "auto": the first tracks with room for the clips (new ones when none have), instead
                 // of overwriting what is on the destination track
