@@ -16,6 +16,8 @@
   Extracting time inside a caption also moves the later word highlights with the audio.
   Repeated frame moves and ripple deletes now keep each word at its offset from the cue.
   Removing 150 one-frame captions at 30 fps could make later words light up 100 ms early.
+- Imported TTML and DFXP captions now include the start time of the body and stop when the body or
+  enclosing division ends. They could appear early or stay on screen too long, even after export.
 - Undoing more than 100 steps keeps a project's comments and its document id: the next save wrote a new
   document without them. An undo that could only go back past somebody else's later change is refused, and so
   is the undo of a comment once more than 100 steps came after it: the message says to delete the comment itself.

@@ -260,3 +260,31 @@ fn srt_to_vtt_to_scc_keeps_text_and_frames() {
     assert_eq!(scc::frame_of(doc3.cues[0].start), 60);
     assert_eq!(scc::frame_of(doc3.cues[1].end), 210);
 }
+
+#[test]
+fn ttml_nested_offsets_survive_export() {
+    let src = br#"<tt xmlns="http://www.w3.org/ns/ttml"><body begin="10s"><div begin="2s">
+        <p begin="500ms" dur="1s">First</p>
+        <p><span begin="2s" end="3s">Second</span></p>
+    </div></body></tt>"#;
+    let doc = parse(src, Format::Ttml).unwrap();
+    let times: Vec<_> = doc.cues.iter().map(|c| (c.start, c.end)).collect();
+    assert_eq!(times, [(Tick(12_500 * MS), Tick(13_500 * MS)), (Tick(14_000 * MS), Tick(15_000 * MS))], "ignored the body offset");
+    let bytes = write(&doc, Format::Srt, WriteOptions::default());
+    assert_eq!(parse(&bytes, Format::Srt).unwrap().cues, doc.cues);
+}
+
+#[test]
+fn ttml_nested_limits_clip_cues() {
+    let src = br#"<tt xmlns="http://www.w3.org/2006/10/ttaf1"><body end="9s">
+        <div begin="2s" dur="3s">
+            <p begin="1s" end="7s">Cut</p>
+            <p begin="3s" dur="1s">Gone</p>
+        </div>
+        <div begin="6s"><p><span begin="1s" end="5s">Last</span></p></div>
+    </body></tt>"#;
+    let doc = parse(src, Format::Dfxp).unwrap();
+    let times: Vec<_> = doc.cues.iter().map(|c| (c.start, c.end, c.text.as_str())).collect();
+    let expected = [(Tick(3000 * MS), Tick(5000 * MS), "Cut"), (Tick(7000 * MS), Tick(9000 * MS), "Last")];
+    assert_eq!(times, expected, "captions escaped their time containers");
+}
