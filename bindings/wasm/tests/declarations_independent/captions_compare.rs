@@ -337,3 +337,37 @@ fn caption_edits_compare_explicit_selection_and_point_targets_all_tracks_and_tim
         }
     }
 }
+
+#[test]
+fn caption_delete_holds_the_tracks_and_surviving_words_through_a_ripple() {
+    let (mut doc, sequence, tracks, captions) = fixture();
+    let selected = &captions[0];
+    let words = "<00:00:04.500><i>sing</i>";
+    doc.execute("caption.setText", json!({"caption":selected[2],"text":words})).unwrap();
+    doc.execute("caption.setTrack", json!({"track":tracks[1],"locked":true})).unwrap();
+    let params = json!({"captions":[selected[1],selected[0]],"ripple":true});
+    let expected = leaf(sequence, vec!["sequence.captionTracks".into(), "sequence.captions".into()]);
+    assert_eq!(normalized(doc.under("caption.delete", &params).unwrap().unwrap()), normalized(expected));
+
+    let snapshot = |doc: &mut FilmDocument| {
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+        project.sequence(kition_film_engine::project::ItemId(sequence)).unwrap().caption_tracks.clone()
+    };
+    let before = snapshot(&mut doc);
+    let mixed = json!({"captions":[selected[0],captions[1][0]],"ripple":true});
+    assert!(doc.execute("caption.delete", mixed).is_err());
+    assert_eq!(snapshot(&mut doc), before);
+
+    assert_eq!(doc.execute("caption.delete", params).unwrap()["deleted"], 2);
+    let after = snapshot(&mut doc);
+    assert_eq!(after[1], before[1]);
+    assert_eq!(after[0].captions.len(), 1);
+    let cue = &after[0].captions[0];
+    let original = &before[0].captions;
+    assert_eq!(cue.id, original[2].id);
+    assert_eq!(cue.start, original[2].start - original[0].duration - original[1].duration);
+    let ms = 4500 + cue.start.to_units_floor(1000) - original[2].start.to_units_floor(1000);
+    assert_eq!(cue.text, format!("<00:00:{:02}.{:03}><i>sing</i>", ms / 1000, ms % 1000));
+    assert!(doc.undo().unwrap().0);
+    assert_eq!(snapshot(&mut doc), before);
+}
