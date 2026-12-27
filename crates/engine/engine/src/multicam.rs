@@ -371,6 +371,28 @@ struct Unit {
     rep_track: (TrackKind, usize),
 }
 
+/// Refuses `placements` that put a clip on the reference (`members`: its clip and the ones linked to
+/// it), which the others line up with: placed there, the clip would cut it or take its place.
+fn keeps_reference(q: &Sequence, members: &[ClipId], placements: &[(TrackId, TrackItem)], cmd: &str) -> Result<()> {
+    for id in members {
+        // where it is afterwards: it moves too when a clip would start before the sequence
+        let moved = placements.iter().find(|(_, it)| it.id == *id).map(|(track, it)| (*track, it));
+        let Some((track, kept)) = moved.or_else(|| q.find_item(*id)) else { continue };
+        let over = |(to, it): &&(TrackId, TrackItem)| *to == track && !members.contains(&it.id) && it.range().overlaps(&kept.range());
+        if let Some((_, it)) = placements.iter().find(over) {
+            let (clip, reference, track) = (&it.name, &kept.name, edit::track_label(q, track));
+            return Err(bad(
+                cmd,
+                format!(
+                    "\"{clip}\" would cover \"{reference}\", the clip it is synchronized to, on {track}: move one of them to another track \
+                     first, or give an `offset` that keeps them apart"
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn synchronize(s: &mut Session, p: &Value) -> Result<Value> {
     let cmd = "clip.synchronize";
     let method = method_p(p, cmd)?;
@@ -483,6 +505,7 @@ fn synchronize(s: &mut Session, p: &Value) -> Result<Value> {
             placements.push((tid, it));
         }
     }
+    keeps_reference(&q, &units[reference].members, &placements, cmd)?;
     let rep = sync::report(&clips, &anchors, &starts);
     if moved > 0 {
         let media = s.media.clone();

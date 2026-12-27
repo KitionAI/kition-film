@@ -181,6 +181,8 @@
 - Generate Ducking leaves a clip over which no dialogue is heard as it is, with the level keyframes written by
   hand, and its answer says that no trigger sound was found. It cleared them. Of several clips, each is ducked
   or left for itself.
+- Synchronize refuses to put a clip over the reference clip on the same track, and says which clip and track.
+  It cut the reference or replaced it. With an offset that keeps the two apart it works as before.
 
 ## 0.2.2026122601
 

@@ -48,14 +48,18 @@ const BAD_PARAMS = /^invalid parameters for `[^`]+`: ([\s\S]+)$/
 const EDIT = /^edit failed: ([\s\S]+)$/
 /** `EditError::SyncLockConflict`: the track whose clip a ripple would push out of sync. */
 const SYNC = /^this edit would break sync: (.+?) is sync-locked and has a clip in the way\b/
+/** `clip.synchronize`: the clip that would land on the reference clip, on which track. */
+const SYNC_COVERS = /^"([\s\S]+)" would cover "([\s\S]+)", the clip it is synchronized to, on ([^:]+): /
 /** `MediaError::Offline` (behind `EngineError::Media`'s `media: `). */
 const OFFLINE = /^(?:media: )?media offline: ([\s\S]+)$/
 
-/** One reason in the person's words: the sync-lock and offline patterns, else the catalog's translation (as it is when it has none). */
+/** One reason in the person's words: the sync-lock, Synchronize and offline patterns, else the catalog's translation (as it is when it has none). */
 function reasonText(reason: string, t: Strings, phrase: Phrases): string {
   const text = reason.trim()
   const sync = SYNC.exec(text)
   if (sync) return t('error.syncLock', { track: sync[1] })
+  const covers = SYNC_COVERS.exec(text)
+  if (covers) return t('error.syncCovers', { clip: covers[1], reference: covers[2], track: covers[3] })
   const offline = OFFLINE.exec(text)
   if (offline) return t('error.mediaOffline', { path: offline[1] })
   return phrase(text)

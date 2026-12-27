@@ -646,7 +646,8 @@ mod tests {
             "clip.setTimecode" => json!({ "timecode": "01:00:00:00" }),
             "clip.nest" => json!({ "name": "Nested Sequence 01" }),
             "clip.speedDuration" => json!({ "speed": 0.5 }),
-            "clip.synchronize" => json!({ "method": "in", "clips": [ids.red, ids.blue] }),
+            // Both are on V1, the first of them [0 s, 4 s): the other comes at 5 s, clear of it.
+            "clip.synchronize" => json!({ "method": "in", "clips": [ids.red, ids.blue], "offset": 1270080000000_i64 }),
             "project.find" => json!({ "text": "Color" }),
             "item.newColorMatte" => json!({ "color": {"rgb": "#00FF00"}, "duration": 1270080000000_i64 }),
             "bin.addSearch" => json!({ "column": "name", "operator": "contains", "text": "tone" }),

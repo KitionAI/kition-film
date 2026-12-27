@@ -607,7 +607,8 @@ frame (Y'CbCr/RGB + metadata) ─► source colour space: Interpret Footage over
 
 ```text
 clips ──sync (in | out | timecode[±hours] | marker | audio)──► anchors (media time ↔ common instant)
-  ├─ clip.synchronize        moves selected timeline clips (link groups together) onto the reference
+  ├─ clip.synchronize        lines selected timeline clips (link groups together) up with the reference;
+  │                          one that would cover it on its own track is refused
   ├─ clip.mergeClips         video + ≤16 audio clips → a merged-clip sequence
   └─ clip.addMulticam     cameras → a multi-camera source sequence (one video track per angle)
 multi-camera clip = nested source + TrackItem::multicam {enabled, angle}
