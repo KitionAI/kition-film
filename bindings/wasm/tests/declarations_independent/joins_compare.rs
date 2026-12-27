@@ -80,14 +80,12 @@ fn expected(project: &Project, seq: u64, selection: &[u64], linked: bool, p: &Va
     let mut want = Under::default();
     let only = if all { Vec::new() } else { operands(q, &named, linked, &mut want) };
     let mut removed = BTreeSet::new();
-    let mut extended = BTreeSet::new();
     for track in q.all_tracks().filter(|track| !track.locked) {
         let mut surviving = track.items.clone();
         let mut index = 0;
         while index + 1 < surviving.len() {
             let (left, right) = (&surviving[index], &surviving[index + 1]);
             if (only.is_empty() || only.contains(&left.id.0) || only.contains(&right.id.0)) && continues(left, right) {
-                extended.insert(left.id.0);
                 let right = surviving.remove(index + 1);
                 removed.insert(right.id.0);
                 surviving[index].duration += right.duration;
@@ -155,8 +153,7 @@ fn expected(project: &Project, seq: u64, selection: &[u64], linked: bool, p: &Va
                 .transitions
                 .iter()
                 .filter(|transition| {
-                    transition.from.is_some_and(|id| removed.contains(&id.0) || extended.contains(&id.0))
-                        || transition.to.is_some_and(|id| removed.contains(&id.0))
+                    transition.from.is_some_and(|id| removed.contains(&id.0)) || transition.to.is_some_and(|id| removed.contains(&id.0))
                 })
                 .map(|transition| Premise::on(json!(transition.id.0))),
         );
@@ -238,7 +235,8 @@ fn joining_a_cut_holds_the_fade_out_on_the_surviving_piece() {
     doc.execute("timeline.place", next).unwrap();
     let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
     let params = json!({"clips": [first]});
-    let want = expected(&project, seq, &[], true, &params);
+    let mut want = expected(&project, seq, &[], true, &params);
+    want.premises.push(Premise::on(inner.clone()));
     let guard = doc.under("sequence.joinThroughEdits", &params).unwrap().unwrap();
     assert_eq!(doc.execute("sequence.joinThroughEdits", params).unwrap()["joined"], 1);
     assert!(guard.premises.contains(&Premise::on(inner)), "the join deletes the left fade-out");

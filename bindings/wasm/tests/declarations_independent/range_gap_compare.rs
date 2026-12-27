@@ -66,7 +66,8 @@ fn expected(project: &Project, seq: u64, command: &str, markers: bool, p: &Value
             for caption in &track.captions {
                 let path = format!("sequence.captions[id={}]", caption.id.0);
                 if caption.start >= end {
-                    fields.extend([format!("{path}.start"), format!("{path}.text")]);
+                    fields.push(format!("{path}.start"));
+                    fields.push(format!("{path}.text"));
                 } else if caption.end() > at {
                     fields.push(path);
                 }

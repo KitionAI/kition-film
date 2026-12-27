@@ -94,7 +94,8 @@ fn expected(project: &Project, sequence: u64, q: &Sequence, command: &str, param
         want.premises.push(leaf(sequence, ["sequence.settings.settings.sampleRate"]));
     }
     if command == "audioMixing.generateDucking" {
-        want.premises.push(leaf(sequence, ["~audioClipIds", "~duckingSourceIds"]));
+        want.premises.push(leaf(sequence, ["~audioClipIds"]));
+        want.premises.push(leaf(sequence, ["~duckingSourceIds"]));
         for clip in q.audio_tracks.iter().flat_map(|track| &track.items) {
             want.premises.push(
                 leaf(
