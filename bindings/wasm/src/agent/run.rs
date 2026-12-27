@@ -736,8 +736,12 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
     let reverse = bool_of(C, p, "reverse")?;
     let new_item = p.get("item").filter(|v| !v.is_null()).map(|v| item(s, C, v, "item")).transpose()?;
     let mut by_sequence: Vec<(ItemId, Vec<ClipId>)> = Vec::new();
+    let mut on_locked = Vec::new();
     for v in &ids {
-        let (seq, _, id, _) = clip(s, C, v, "ids")?;
+        let (seq, track, id, _) = clip(s, C, v, "ids")?;
+        if s.project.sequence(seq).and_then(|q| q.track(track)).is_some_and(|track| track.locked) {
+            on_locked.push((seq, id));
+        }
         match by_sequence.iter_mut().find(|(q, _)| *q == seq) {
             Some((_, list)) => list.push(id),
             None => by_sequence.push((seq, vec![id])),
@@ -753,9 +757,11 @@ fn clip_set(s: &mut Session, p: &Value) -> Res {
             }
         }
     } else if simple {
-        // Rename, Enable and Label touch only the named clips, never their linked clips.
-        for (seq, clips) in &by_sequence {
-            unlocked(s, C, *seq, clips, clips)?;
+        // Rename, Enable and Label touch only the named clips, never their linked clips. They follow a
+        // clip to the track somebody moved it to, a new one too: they rest on the lock that stops them,
+        // not on the one of a track that is open.
+        for (seq, id) in on_locked {
+            unlocked(s, C, seq, &[id], &[id])?;
         }
     }
     let (mut short, mut clamped) = (Vec::new(), Vec::new());
