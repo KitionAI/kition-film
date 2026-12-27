@@ -2,10 +2,10 @@ format: 1
 id: regressions/issue-synchronize-covers-its-reference
 feature: film.clip.properties
 intent: >-
-  Synchronizing a clip on the reference clip's own track, or one whose linked sound shares its
-  sound track, so that it would land on the reference is refused with both names and the track,
-  and changes nothing. With an offset that puts it right after the reference it moves there and
-  the reference stays whole.
+  Synchronizing a clip on the reference clip's own track so that it would land on the reference
+  is refused with both names and the track, and changes nothing. The same holds for its sound
+  where the reference track asked for is that of the sound. With an offset that puts it right
+  after the reference it moves there and the reference stays whole.
 layer: gate
 source:
   kind: synthetic

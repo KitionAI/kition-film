@@ -443,17 +443,22 @@ fn same_track_pair(sound: bool, track: &str) -> (Session, serde_json::Value, ser
     (s, target, reference)
 }
 
-/// On the reference's track a clip that would land on it is refused, whole or in part, on the picture's
-/// track or the sound's; beside it, it goes where it is asked for.
+/// On the reference's track a clip that would land on it is refused, whole or in part; beside it, it goes
+/// where it is asked for. The reference's sound counts where it is on the reference track asked for.
 #[test]
 fn synchronize_does_not_cover_the_clip_it_lines_up_with() {
-    for (method, offset, sound, track, on) in
-        [("in", 24, false, "V1", "V1"), ("in", 0, false, "V1", "V1"), ("out", 0, false, "V1", "V1"), ("in", 24, true, "V2", "A1")]
-    {
+    for (method, offset, sound, track, on) in [
+        ("in", 24, false, "V1", "V1"),
+        ("in", 0, false, "V1", "V1"),
+        ("out", 0, false, "V1", "V1"),
+        ("in", 24, true, "V1", "V1"),
+        ("in", 24, true, "V2", "A1"),
+    ] {
         let (mut s, target, reference) = same_track_pair(sound, track);
         let offset = s.sequence_rate().tick_of(offset).0;
         let (project, undo) = (s.project.clone(), s.history.undo.len());
-        let params = json!({"method": method, "clips": [target, reference], "reference": reference, "offset": offset});
+        // the first clip on the reference track asked for is the reference
+        let params = json!({"method": method, "clips": [reference, target], "track": on, "offset": offset});
         let refused = s.execute("clip.synchronize", params).unwrap_err().to_string();
         for word in ["\"Close\" would cover \"Wide\"", &format!("on {on}:"), "another track", "`offset`"] {
             assert!(refused.contains(word), "{method} {offset}: {word}: {refused}");
@@ -461,6 +466,15 @@ fn synchronize_does_not_cover_the_clip_it_lines_up_with() {
         assert_eq!(*s.project, *project, "{method} {offset}: nothing is changed");
         assert_eq!(s.history.undo.len(), undo);
     }
+    // over the reference on a track of its own, whose sounds share A1
+    let (mut s, target, reference) = same_track_pair(true, "V2");
+    let rate = s.sequence_rate();
+    let params = json!({"method": "in", "clips": [target, reference], "reference": reference, "offset": rate.tick_of(24).0});
+    s.execute("clip.synchronize", params).unwrap();
+    let picture = |track: usize| s.active_sequence().unwrap().video_tracks[track].items.iter().map(|it| (it.start, it.duration)).collect::<Vec<_>>();
+    assert_eq!(picture(0), [(rate.tick_of(96), rate.tick_of(48))]);
+    assert_eq!(picture(1), [(rate.tick_of(120), rate.tick_of(96))]);
+
     let (mut s, target, reference) = same_track_pair(false, "V1");
     let rate = s.sequence_rate();
     let frames = |start: i64, duration: i64| (rate.tick_of(start), rate.tick_of(duration));

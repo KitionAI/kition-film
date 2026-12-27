@@ -51,7 +51,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     (SWITCHES.contains(&command) && path == "stopped switch/cut"
         || EXTRA.contains(&(command, path))
         || path == "recording" && recording_command(command))
-        && hash(include_str!("../../../../crates/engine/engine/src/multicam.rs")) == 0x8cbd49aa0bc63755
+        && hash(include_str!("../../../../crates/engine/engine/src/multicam.rs")) == 0x7e19fe6a27262398
         && hash(include_str!("../../../../crates/engine/project/src/multicam.rs")) == 0xd9978f1552013629
 }
 
