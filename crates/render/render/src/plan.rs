@@ -220,7 +220,7 @@ fn layered_at(project: &Project, seq: &Sequence, t: Tick) -> bool {
         if !tr.enabled {
             continue;
         }
-        if let Some(trn) = tr.transitions.iter().find(|x| x.range().contains(t))
+        if let Some((trn, ..)) = tr.transition_at(t)
             && !simple_transition(&trn.effect.effect)
             && trn.effect.effect != "push"
         {
@@ -243,13 +243,8 @@ fn push_tracks(project: &Project, seq: &Sequence, t: Tick, opts: RenderOptions, 
         if !tr.enabled {
             continue;
         }
-        if let Some(trn) = tr.transitions.iter().find(|x| x.range().contains(t)) {
+        if let Some((trn, a, b)) = tr.transition_at(t) {
             let p = trn.progress(t) as f32;
-            let a = trn.from.and_then(|id| tr.item(id)).filter(|i| i.enabled);
-            let b = trn.to.and_then(|id| tr.item(id)).filter(|i| i.enabled);
-            if a.is_none() && b.is_none() {
-                continue;
-            }
             match trn.effect.effect.as_str() {
                 "crossDissolve" | "morphCut" if a.is_none() || b.is_none() => {
                     // A one-sided dissolve is just a fade to or from transparency.
@@ -310,12 +305,9 @@ fn nest_is_plain(project: &Project, seq: &Sequence, nested: &Sequence, ft: Tick)
     nested.settings.color == seq.settings.color
         && (nested.settings.width, nested.settings.height) == (seq.settings.width, seq.settings.height)
         && layered_at(project, nested, ft)
-        && !nested
-            .video_tracks
-            .iter()
-            .any(|tr| tr.enabled && tr.transitions.iter().any(|t| t.range().contains(ft) && !simple_transition(&t.effect.effect)))
+        && !nested.video_tracks.iter().any(|tr| tr.enabled && tr.transition_at(ft).is_some_and(|(t, ..)| !simple_transition(&t.effect.effect)))
         && nested.video_tracks.iter().filter(|tr| tr.enabled).all(|tr| {
-            tr.transitions.iter().any(|x| x.range().contains(ft))
+            tr.transition_at(ft).is_some()
                 || tr.item_at(ft).filter(|i| i.enabled).is_none_or(|i| crate::opacity_blend(i, i.effect_time_at(ft)).1 == Blend::Normal)
         })
 }
@@ -356,7 +348,7 @@ fn push_item(
         && (nested.settings.width, nested.settings.height) == (seq.settings.width, seq.settings.height)
         && near_identity(&motion_matrix(seq, item, (nested.settings.width, nested.settings.height), mt))
         && let Some(tr) = nested.angle_video_track_index(angle).and_then(|i| nested.video_tracks.get(i))
-        && !tr.transitions.iter().any(|x| x.range().contains(ft))
+        && tr.transition_at(ft).is_none()
         && tr.item_at(ft).is_none_or(|i| crate::opacity_blend(i, i.effect_time_at(ft)).1 != Blend::Dissolve)
     {
         // Inside the nested sequence the angle's clip is composited onto an empty canvas, where

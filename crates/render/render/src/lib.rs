@@ -193,14 +193,8 @@ pub(crate) fn render_seq_tracks(
         if only.is_some_and(|o| o != ti) || (!track.enabled && only.is_none()) {
             continue;
         }
-        // transition covering t?
-        if let Some(tr) = track.transitions.iter().find(|tr| tr.range().contains(t)) {
-            let a = tr.from.and_then(|id| track.item(id)).filter(|i| i.enabled);
-            let b = tr.to.and_then(|id| track.item(id)).filter(|i| i.enabled);
-            // Even two transparent images can produce a solid dip. Skip it as the preview bar does.
-            if a.is_none() && b.is_none() {
-                continue;
-            }
+        // A transition over t that has a clip to show: two transparent images can still make a solid dip.
+        if let Some((tr, a, b)) = track.transition_at(t) {
             let la = a
                 .and_then(|i| item_layer(project, seq, i, t, opts, sources, &tc))
                 .map(|(img, op, _)| with_opacity(img, op))

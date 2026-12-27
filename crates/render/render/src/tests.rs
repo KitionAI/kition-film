@@ -147,6 +147,53 @@ fn disabled_video_dips_leave_the_frame_plan_alone() {
     check_disabled_video_dips(true);
 }
 
+/// Two transitions may cover the same frame when the clip between them is short. The first one, with
+/// both of its clips disabled, must not hide the second.
+#[test]
+fn a_transition_between_disabled_clips_leaves_the_next_one_showing() {
+    use kition_film_project::{Transition, TransitionId, find_effect};
+
+    let rate = FrameRate::FPS_24;
+    let (mut p, red, ocean, seq, map) = setup();
+    let lower = place(&mut p, seq, 0, ocean, 0, 60);
+    let [a, b, c] = [(0, 24), (24, 8), (32, 24)].map(|(start, len)| place(&mut p, seq, 1, red, start, len));
+    let between = |id, effect: &str, start, from, to| Transition {
+        id: TransitionId(id),
+        effect: find_effect(effect).unwrap().instance(),
+        start: rate.tick_of(start),
+        duration: rate.tick_of(12),
+        from: Some(from),
+        to: Some(to),
+        align: Default::default(),
+        reverse: false,
+    };
+    let upper = &mut p.sequence_mut(seq).unwrap().video_tracks[1];
+    upper.items[0].enabled = false;
+    upper.items[1].enabled = false;
+    upper.transitions = vec![between(998, "dipToWhite", 18, a, b), between(999, "crossDissolve", 26, b, c)];
+    let mut alone = p.clone();
+    alone.sequence_mut(seq).unwrap().video_tracks[1].transitions.remove(0);
+    let mut without = p.clone();
+    without.sequence_mut(seq).unwrap().video_tracks[1].transitions.clear();
+
+    let opts = || RenderOptions { scale: 0.5, ..Default::default() };
+    // both transitions cover frames 26 to 29
+    for (frame, clips) in [(20, vec![lower]), (26, vec![lower, c]), (28, vec![lower, c]), (31, vec![lower, c])] {
+        let t = rate.tick_of(frame);
+        let drawn = |p: &Project| render_sequence(p, seq, t, opts(), &map);
+        let planned = |p: &Project| plan::execute_cpu(&plan::plan_frame(p, seq, t, opts(), &map));
+        assert!(drawn(&p).px == drawn(&alone).px, "frame {frame}: the picture lost the second transition");
+        assert!(planned(&p).px == planned(&alone).px, "frame {frame}: the frame plan lost the second transition");
+        if frame == 28 {
+            assert!(drawn(&p).px != drawn(&without).px, "C fades in at frame 28");
+            assert!(planned(&p).px != planned(&without).px, "C fades in at frame 28");
+        }
+        let segments = |p: &Project| preview::video_segments(p, seq);
+        let segment = preview::segment_at(&segments(&p), frame).cloned().unwrap();
+        assert_eq!(segment.clips, clips, "frame {frame}");
+    }
+}
+
 #[test]
 fn cross_dissolve_midpoint() {
     let (mut p, red, _o, seq, map) = setup();
