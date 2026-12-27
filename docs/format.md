@@ -74,9 +74,8 @@ What the definitions do not say:
 - A point parameter's coordinate left out is automatic (the frame's centre).
 - `MixerStrip.output` and `TrackSend.target` name a submix track by its engine id (`Track.trackId`);
   `Camera`, `SeqSettings.merged` and a subclip's `parent` name tracks and items by object id.
-- A comment thread's anchor (`kdm.CommentAnchor`) is on a clip (`ids`: the clip, `page`: its
-  sequence, `point.x`: seconds into the clip) or at a time of a sequence (`page`: the sequence,
-  `point.x`: seconds on the sequence); `point.y` is 0.
+- A comment thread's anchor (`kdm.CommentAnchor`) is on clips of one sequence (`ids`: the clips, `page`:
+  their sequence) or at a time of a sequence (`page`: the sequence, `time`: ticks on it).
 
 ## Units
 
@@ -215,7 +214,7 @@ tool id `clip:` + `clipId`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
-| `anchor` | json | [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor) | A Film anchor is on a clip (`ids`: the clip; `page`: its sequence; `point.x`: seconds into the clip, `point.y` 0) or at a time of a sequence (`page`: the sequence; `point.x`: seconds on the sequence, `point.y` 0). |
+| `anchor` | json | [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor) | A Film anchor is on clips of one sequence (`ids`; `page`: the sequence) or at a time of a sequence (`page`; `time`, in ticks). |
 | `comments` | list | `Comment` |  |
 | `resolved` | boolean |  | optional |
 

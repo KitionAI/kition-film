@@ -51,6 +51,15 @@ export type AnchorSource = {
   clipsLabel: (names: readonly string[]) => string
 }
 
+/** The most characters an anchor's label has (the engine's `MAX_LABEL`). */
+const MAX_LABEL = 200
+
+/** `label` as the engine takes it: a longer one ends in `…`. */
+const short = (label: string) => {
+  const characters = [...label]
+  return characters.length > MAX_LABEL ? `${characters.slice(0, MAX_LABEL - 1).join('')}…` : label
+}
+
 /**
  * A new thread's anchor: on every selected clip (H1: what is selected is what is commented on;
  * an audio clip selected with its linked video goes with that video), else at the playhead of the
@@ -66,10 +75,10 @@ export function anchorFor(source: AnchorSource): { ids?: string[]; page: string;
   })
   if (clips.length) {
     const names = clips.map((clip) => source.clipName(clip) ?? String(clip))
-    return { ids: clips.map((clip) => `clip:${clip}`), page, label: names.length === 1 ? source.clipLabel(names[0]) : source.clipsLabel(names) }
+    return { ids: clips.map((clip) => `clip:${clip}`), page, label: short(names.length === 1 ? source.clipLabel(names[0]) : source.clipsLabel(names)) }
   }
   const seconds = Math.max(0, Math.round((source.at ?? source.playheadSeconds) * 1000) / 1000)
-  return { page, time: Math.round(seconds * TICKS_PER_SECOND), label: source.timeLabel(source.sequenceName, seconds) }
+  return { page, time: Math.round(seconds * TICKS_PER_SECOND), label: short(source.timeLabel(source.sequenceName, seconds)) }
 }
 
 /** The pins of `sequence`: its threads that show on it, oldest first, orphans left out. */

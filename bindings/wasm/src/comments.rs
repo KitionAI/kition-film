@@ -21,7 +21,7 @@ pub fn commands() -> Vec<KitCommand> {
     let mut commands = kition_kit::comments::commands(&FilmAnchors::default());
     for command in commands.iter_mut().filter(|command| command.id == "comment.list") {
         let number = |description: &str| json!({ "type": "integer", "description": description });
-        list_places(command, number("Only threads on this sequence (its item id)"), number("The sequence it shows on (its item id)"));
+        list_places(command, number("Only threads on this sequence (its item id)"), number("The sequence it shows on (its item id)"), "integer");
         command.params = Some("{ resolved?: boolean, author?: string, sequence?: item id }".to_owned());
         command.description.push_str(SHOWS);
         // `sequence` names a sequence by its project item.
@@ -35,8 +35,9 @@ pub fn commands() -> Vec<KitCommand> {
 const SHOWS: &str = " Each says where it shows now (`sequence`, and `time` on it: for a thread on clips the earliest start of those still there, `clips`, the first of them `clip`), or is `orphaned` when all its clips or its sequence are gone.";
 
 /// Declares Film's part of `comment.list`: its filter by sequence (`filter`) and where each thread
-/// shows, `sequence` read as `shown`.
-fn list_places(command: &mut KitCommand, filter: Value, shown: Value) {
+/// shows, `sequence` read as `shown` and a clip as `clip`: its number to the editor, its typed id
+/// (`string`) to an agent.
+fn list_places(command: &mut KitCommand, filter: Value, shown: Value, clip: &str) {
     if let Some(schema) = command.schema.as_mut().and_then(Value::as_object_mut) {
         schema.insert("sequence".into(), filter);
     }
@@ -44,8 +45,11 @@ fn list_places(command: &mut KitCommand, filter: Value, shown: Value) {
     if let Some(members) = threads.and_then(Value::as_object_mut) {
         members.insert("sequence".into(), shown);
         members.insert("time".into(), json!({ "type": "integer", "unit": "tick", "description": "Where it shows on the sequence" }));
-        members.insert("clips".into(), json!({ "type": "array", "items": { "type": "integer" }, "description": "The numbers of its clips still on the sequence, in the anchor's order" }));
-        members.insert("clip".into(), json!({ "type": "integer", "description": "The first of `clips`" }));
+        members.insert(
+            "clips".into(),
+            json!({ "type": "array", "items": { "type": clip }, "description": "Its clips still on the sequence, in the anchor's order" }),
+        );
+        members.insert("clip".into(), json!({ "type": clip, "description": "The first of `clips`" }));
     }
 }
 
@@ -54,7 +58,7 @@ fn list_places(command: &mut KitCommand, filter: Value, shown: Value) {
 pub(crate) fn offer(commands: &mut [KitCommand]) {
     for command in commands.iter_mut().filter(|command| command.id == "comment.list") {
         let named = |description: &str| crate::agent::run::id_of("sequence", false, description);
-        list_places(command, named("Only threads on this sequence."), named("The sequence it shows on."));
+        list_places(command, named("Only threads on this sequence."), named("The sequence it shows on."), "string");
         command.params = Some("{ resolved?: boolean, author?: string, sequence?: \"sequence:<n>\" }".to_owned());
         command.objects = &[];
         command.object_types = &[];
@@ -80,7 +84,7 @@ impl FilmDocument {
 
     /// The places of the threads `comment.list` answered, by the ids an agent reads and writes: the
     /// anchor's clips still there and its sequence, which are stored by the KDM state's object ids, and
-    /// the sequence the thread shows on. A clip or a sequence that is gone has no id to give.
+    /// the sequence and the clips the thread shows on. A clip or a sequence that is gone has no id to give.
     fn name_places(&self, answer: &mut Value) {
         let Some(kdm) = self.session.held_kdm() else { return };
         let ids = kdm.model().ids();
@@ -92,6 +96,12 @@ impl FilmDocument {
                 && let Some(item) = sequence.as_u64()
             {
                 *sequence = crate::agent::typed("sequence", item);
+            }
+            if let Some(first) = present.first()
+                && let Some(members) = thread.as_object_mut()
+            {
+                members.insert("clip".into(), first.clone());
+                members.insert("clips".into(), json!(present));
             }
             let Some(anchor) = thread.get_mut("anchor").and_then(Value::as_object_mut) else { continue };
             if let Some(clips) = anchor.get_mut("ids") {
@@ -120,7 +130,11 @@ impl FilmDocument {
             let listed = self.run_comment("comment.list", &json!({}), origin)?;
             return kition_kit::comments::navigate(command, params, &listed).map_err(|error| error.to_string());
         }
-        let caller = Caller::serving(origin, self.comment_role, self.comment_name.as_deref());
+        // Only the page's own person names themselves (`author`), and only they and an agent take the
+        // name of the person served: another person's command is written as who its origin says.
+        let local = *origin == kition_film_engine::kdm_bridge::local_person();
+        let served = self.comment_name.as_deref().filter(|_| local || origin.kind == kition_kit::kdm::OriginKind::Agent);
+        let caller = Caller { person: local, ..Caller::serving(origin, self.comment_role, served) };
         let value = self.session.comment(command, params, origin, &caller).map_err(crate::command_failure)?;
         if command != "comment.list" {
             self.settle();
@@ -129,17 +143,19 @@ impl FilmDocument {
     }
 
     /// The thread whose lease a call of `command` on `id` takes: the thread itself (`thread:…`), or
-    /// the one that holds the comment (`comment:…`). None for a call that opens a thread or reads.
-    pub(crate) fn leased_thread(&self, command: &str, id: &str) -> Option<String> {
+    /// the one that holds the comment (`comment:…`), which has to be there. None for a call that opens
+    /// a thread or reads.
+    pub(crate) fn leased_thread(&self, command: &str, id: &str) -> Result<Option<String>, String> {
         if !kition_kit::comments::WRITES.contains(&command) || command == "comment.add" {
-            return None;
+            return Ok(None);
         }
         if id.starts_with(kition_kit::comments::THREAD) {
-            return Some(id.to_owned());
+            return Ok(Some(id.to_owned()));
         }
-        let listed = self.session.listed_comments(&json!({})).ok()?;
+        let listed = self.session.listed_comments(&json!({})).map_err(crate::command_failure)?;
         let holds = |thread: &&Value| thread["comments"].as_array().is_some_and(|comments| comments.iter().any(|comment| comment["id"] == id));
-        listed["threads"].as_array()?.iter().find(holds)?["id"].as_str().map(str::to_owned)
+        let thread = listed["threads"].as_array().and_then(|threads| threads.iter().find(holds)).and_then(|thread| thread["id"].as_str());
+        thread.map(|thread| Some(thread.to_owned())).ok_or_else(|| format!("not-found: no comment {id}"))
     }
 }
 

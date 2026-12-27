@@ -687,6 +687,7 @@ async fn a_thread_names_its_clips_and_its_sequence_by_the_ids_every_command_take
     let (both, beat) = (said("Both too dark?"), said("A beat here"));
     assert_eq!((&both["anchor"]["ids"], &both["anchor"]["page"]), (&json!(clips), &sequence), "{both}");
     assert!(both["sequence"] == sequence && at(&both, starts[0]), "{both}");
+    assert_eq!((&both["clips"], &both["clip"]), (&json!(clips), &clips[0]), "{both}");
     assert_eq!((&beat["anchor"]["page"], &beat["sequence"]), (&sequence, &sequence), "{beat}");
     assert!(at(&beat, 4.0), "{beat}");
     assert!(beat["anchor"].get("ids").is_none_or(|ids| ids == &json!([])), "{beat}");

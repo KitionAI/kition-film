@@ -282,6 +282,10 @@ pub struct FilmDocument {
     /// written ([`KitDocument::save`]) by a host that writes later, until a save is marked: the file may
     /// hold it, whatever is undone meanwhile.
     writing: Cell<Option<(u64, u64)>>,
+    /// Bytes given before those of [`FilmDocument::writing`] that the host said nothing of, for the project
+    /// had changed: the file may hold them, whatever becomes of the later ones, until a save is marked.
+    /// The project's epoch.
+    superseded: Cell<Option<u64>>,
     /// The host writes the bytes of a save after [`KitDocument::save`] returned them, while the person
     /// goes on: a page's does. The headless host writes and marks a save within one call, so there
     /// bytes that no mark followed were asked for alone, or their write failed: no file holds them.
@@ -302,6 +306,7 @@ impl FilmDocument {
             next_commands: Default::default(),
             on_file: None,
             writing: Cell::new(None),
+            superseded: Cell::new(None),
             writes_later: cfg!(target_arch = "wasm32"),
         };
         doc.note_saved();
@@ -861,7 +866,7 @@ impl KitDocument for FilmDocument {
 
     fn dirty(&self) -> bool {
         let undone_while_saved = |(epoch, taken): (u64, u64)| epoch == self.session.epoch && taken != self.session.revision;
-        self.session.is_dirty() || self.writing.get().is_some_and(undone_while_saved)
+        self.session.is_dirty() || self.superseded.get() == Some(self.session.epoch) || self.writing.get().is_some_and(undone_while_saved)
     }
 
     /// The program at (`x`, `y`) in sequence pixels; a frame rendered at a lower render scale is
@@ -1207,8 +1212,12 @@ impl KitDocument for FilmDocument {
         // is their view state (`view_state.rs`), and the history is the host's.
         let bytes = self.session.file_bytes().map_err(|error| error.to_string())?;
         // Only now: a save that failed here wrote nothing.
-        if self.writes_later && self.session.is_dirty() {
-            self.writing.set(Some((self.session.epoch, self.session.revision)));
+        if self.writes_later {
+            let now = (self.session.epoch, self.session.revision);
+            let next = self.session.is_dirty().then_some(now);
+            if self.writing.replace(next).is_some_and(|(epoch, taken)| epoch == now.0 && taken != now.1) {
+                self.superseded.set(Some(now.0));
+            }
         }
         Ok(bytes)
     }
@@ -1251,6 +1260,7 @@ impl KitDocument for FilmDocument {
 
     fn mark_saved(&mut self) {
         self.writing.set(None);
+        self.superseded.set(None);
         self.session.saved_revision = self.session.revision;
         if self.session.path.is_none() {
             self.session.path = Some(self.name.clone());

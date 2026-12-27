@@ -123,6 +123,28 @@ fn bad_anchors_and_texts_are_refused_and_thread_commands_hold_the_thread() {
     let comment = threads(&mut doc)[0]["comments"][0]["id"].clone();
     assert_eq!(doc.lease_scopes("comment.edit", json!({ "id": comment, "body": "x" })), Ok(vec![id.to_owned()]));
     assert_eq!(doc.lease_scopes("comment.delete", json!({ "id": comment })), Ok(vec![id.to_owned()]));
+    assert!(doc.lease_scopes("comment.edit", json!({ "id": "comment:none", "body": "x" })).is_err(), "no thread to hold");
+}
+
+/// Only the page's own person names themselves: another person writes as who their origin says, and a comment
+/// is not theirs because they gave its author, or because they are served under the same name.
+#[test]
+fn another_person_is_who_their_origin_says() {
+    use kition_kit::comments::CommentMembers;
+    let (mut doc, clips, _) = project();
+    doc.set_comment_name("Ann");
+    let anchor = json!({ "ids": [format!("clip:{}", clips[0])] });
+    run(&mut doc, "comment.add", json!({ "anchor": anchor, "body": "Ann's", "author": "user:ann", "name": "Ann" }));
+    let comment = threads(&mut doc)[0]["comments"][0]["id"].clone();
+    let bob = Origin::person("user:bob");
+    let forged = doc.execute_as("comment.edit", json!({ "id": comment, "body": "Bob's", "author": "user:ann" }), &bob).unwrap_err();
+    assert!(forged.contains("author"), "{forged}");
+    assert!(doc.execute_as("comment.edit", json!({ "id": comment, "body": "Bob's" }), &bob).is_err());
+    let thread = threads(&mut doc)[0]["id"].clone();
+    doc.execute_as("comment.reply", json!({ "id": thread, "body": "And mine" }), &bob).unwrap();
+    let comments = threads(&mut doc)[0]["comments"].clone();
+    assert_eq!((&comments[0]["body"], &comments[0]["author"]), (&json!("Ann's"), &json!("user:ann")));
+    assert_eq!((&comments[1]["author"], comments[1].get("name")), (&json!("user:bob"), None));
 }
 
 #[test]

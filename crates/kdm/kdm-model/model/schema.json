@@ -89,18 +89,20 @@
       }
     },
     "CommentThread": {
+      "toolId": {"field":"$id","prefix":"thread:"},
       "batchOps": {"*":{"direct":true}},
       "fields": {
         "anchor": {
           "kind": "json",
           "type": "kdm.CommentAnchor",
-          "description": "A Film anchor is on a clip (`ids`: the clip; `page`: its sequence; `point.x`: seconds into the clip, `point.y` 0) or at a time of a sequence (`page`: the sequence; `point.x`: seconds on the sequence, `point.y` 0)."
+          "description": "A Film anchor is on clips of one sequence (`ids`; `page`: the sequence) or at a time of a sequence (`page`; `time`, in ticks)."
         },
         "resolved": {"kind":"boolean","optional":true},
         "comments": {"kind":"list","of":"Comment"}
       }
     },
     "Comment": {
+      "toolId": {"field":"$id","prefix":"comment:"},
       "batchOps": {"*":{"direct":true}},
       "fields": {"author":{"kind":"string"},"name":{"kind":"string","optional":true},"body":{"kind":"text"},"created":{"kind":"string"},"mentions":{"kind":"json","type":"kdm.CommentMentions","optional":true,"description":"The people the comment's text mentions, each where its body says `@` and their name; left out: none."}}
     },

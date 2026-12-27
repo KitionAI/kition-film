@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { kitLeases, withObjectLease, type HostConnection, type KitEngine, type KitLease, type KitLeases } from '@kition/sdk/editor'
+import { KitRpcError } from '@kition/sdk/protocol'
 import { localEdits } from './textField.ts'
 
 /**
@@ -240,6 +241,7 @@ export function useLeasedSession<S extends { doc: KitEngine | null; run: unknown
       if (hold.refused) return null
     }
     let result: string | null = null
+    const comment = command.startsWith('comment.')
     // A thread is taken with the comment permission, which a person who may only comment has.
     const outcome = await withObjectLease(
       host,
@@ -247,9 +249,14 @@ export function useLeasedSession<S extends { doc: KitEngine | null; run: unknown
       async () => {
         result = await plain()
       },
-      command.startsWith('comment.') ? { permission: 'comment' } : undefined,
+      comment ? { permission: 'comment' } : undefined,
     )
     if (!outcome.granted && held) held.refused = true
+    // A comment that was not written is no comment: nobody it mentions hears of it. The person was told
+    // who holds the thread.
+    if (!outcome.granted && comment) {
+      throw new KitRpcError(-32000, 'Someone else is changing this comment thread', { reason: outcome.reason === 'read-only' ? 'read-only' : 'cancelled' })
+    }
     return outcome.granted ? result : null
   }, [host, plainRun, unknownScope])
   return useMemo(() => ({ ...session, run }), [session, run])

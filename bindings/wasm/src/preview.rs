@@ -268,7 +268,8 @@ impl FilmDocument {
         // thread (`thread:<id>`, taken with the comment permission), never the project's content.
         if crate::comments::is_comment(command) {
             let id = params.get("id").and_then(Value::as_str);
-            return Ok(id.and_then(|id| self.leased_thread(command, id)).into_iter().collect());
+            let thread = id.map_or(Ok(None), |id| self.leased_thread(command, id))?;
+            return Ok(thread.into_iter().collect());
         }
         let text_only = match command {
             "graphics.setText" | "caption.setText" => true,

@@ -125,6 +125,10 @@ fn an_edit_undone_while_it_is_being_saved_is_unsaved() {
     assert!(doc.undo().unwrap().0);
     assert_ne!(doc.revision(), taken, "the save is not marked");
     assert!(doc.dirty(), "the file holds the undone edit");
+    // A second save that does not reach the file leaves there what the first one wrote.
+    doc.save(None).unwrap();
+    doc.save_dropped();
+    assert!(doc.dirty(), "the file still holds the undone edit");
     // The next save writes the project as it is.
     doc.save(None).unwrap();
     doc.mark_saved();

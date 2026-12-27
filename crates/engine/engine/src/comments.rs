@@ -106,9 +106,12 @@ impl Session {
         self.flush_but_trim();
         let named = params.get("anchor").filter(|anchor| !anchor.is_null());
         let anchors = FilmAnchors(named.map(|anchor| self.anchor(anchor).map_err(|error| error.to_string())));
+        let none = || EngineError::Other("no project KDM state yet and none could be made".into());
+        // Before the caller's history is taken up: a refusal here leaves the person's in use.
+        self.ensure_kdm().ok_or_else(none)?;
         let own = scope_of(&self.origin());
         self.use_scope(scope_of(origin));
-        let kdm = self.ensure_kdm().ok_or_else(|| EngineError::Other("no project KDM state yet and none could be made".into()))?;
+        let kdm = self.ensure_kdm().ok_or_else(none)?;
         let outcome = match kdm.write(origin, |tx| comments::write(tx, command, params, caller, &anchors)) {
             Ok((value, steps)) => {
                 if steps > 0 {
