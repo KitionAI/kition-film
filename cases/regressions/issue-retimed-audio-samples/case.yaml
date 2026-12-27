@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-retimed-audio-samples
+feature: film.audio.mixing
+intent: >-
+  Reversing a trimmed clip starts with the last selected sample. At half speed
+  neither direction interpolates across the cut. Mixing in uneven blocks or
+  seeking into the clip gives the same samples as mixing it in one pass.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: crates/render/render/src/mixer_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-render
+      filter: retimed_audio_
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"
