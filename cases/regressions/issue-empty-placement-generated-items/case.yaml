@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-empty-placement-generated-items
+feature: film.agent.act
+intent: >-
+  Without a duration, an agent places nothing of an adjustment layer or of a matte without a length
+  from a source In at or past their end: no frame is overwritten or inserted. The description of
+  `sourceIn` says so.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/agent_face_in_editor.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: agent_face_in_editor, filter: an_empty_range_of_an_adjustment_layer_or_an_endless_matte_places_nothing }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

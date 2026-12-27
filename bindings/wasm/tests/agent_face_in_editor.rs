@@ -139,3 +139,46 @@ fn an_empty_source_range_cannot_overwrite_or_insert_a_frame() {
     let placed = doc.execute_as("timeline.place", params, &agent).unwrap();
     assert_eq!(placed["duration"], SECOND, "one second remains in the subclip");
 }
+
+/// An adjustment layer and a matte without a length end too: after what the editor places of them.
+#[test]
+fn an_empty_range_of_an_adjustment_layer_or_an_endless_matte_places_nothing() {
+    const SECOND: i64 = 254_016_000_000;
+    let mut doc = film();
+    run(&mut doc, "sequence.settings", json!({ "fps": 24 }));
+    let layer = run(&mut doc, "item.newAdjustmentLayer", json!({}))["item"].clone();
+    let matte = run(&mut doc, "item.newColorMatte", json!({ "color": {"rgb": "#00FF00"} }))["item"].clone();
+    let seen = doc.agent_inspect().unwrap();
+    let track = |label: &str| {
+        let tracks = seen["sequences"][0]["tracks"].as_array().unwrap();
+        tracks.iter().find(|t| t["label"] == label).unwrap()["id"].clone()
+    };
+    let (occupied, free) = (track("V1"), track("V2"));
+    let agent = Origin::agent("agent:test");
+    let place = |doc: &mut FilmDocument, item: &Value, track: &Value, more: Value| {
+        let mut params = json!({ "item": format!("item:{item}"), "track": track, "start": 0 });
+        params.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        doc.execute_as("timeline.place", params, &agent)
+    };
+    for item in [&layer, &matte] {
+        let whole = place(&mut doc, item, &free, json!({})).unwrap()["duration"].as_i64().unwrap();
+        assert_eq!(whole % SECOND, 0, "a whole number of seconds");
+        let history = run(&mut doc, "history.list", json!({}));
+        let saved = doc.save(None).unwrap();
+        for from in [whole, whole + SECOND] {
+            for insert in [false, true] {
+                let why = place(&mut doc, item, &occupied, json!({ "sourceIn": from, "insert": insert })).expect_err("placed an empty source range");
+                assert!(why.contains("sourceIn"), "{why}");
+                assert_eq!(run(&mut doc, "history.list", json!({})), history);
+                assert_eq!(doc.save(None).unwrap(), saved, "a refused placement changed the film");
+            }
+        }
+        // what is left of it can be placed
+        let rest = place(&mut doc, item, &free, json!({ "sourceIn": whole - SECOND })).unwrap();
+        assert_eq!(rest["duration"], SECOND);
+    }
+    // the parameter says so to the agent
+    let offered = doc.agent_commands().into_iter().find(|command| command.id == "timeline.place").unwrap();
+    let description = offered.schema.unwrap()["sourceIn"]["description"].as_str().unwrap().to_owned();
+    assert!(description.contains("Without `duration` it lies before the item's end"), "{description}");
+}

@@ -25,7 +25,8 @@
 - Cross Dissolve and Morph Cut previews now fade out the first clip where the next clip is transparent
   or covers only part of the frame. Lower tracks show through the transition inside a nest too.
 - Without a duration, an agent's `timeline.place` refuses a source In at or past the item's end,
-  or outside a subclip's range. An empty source range could overwrite a frame or insert one.
+  or outside a subclip's range. An empty source range could overwrite a frame or insert one. The
+  end of an adjustment layer, a still or a matte without a length is after what is placed of it.
 - A locked track now protects titles from an agent's `graphics.set` and clips from changes to
   their names, labels and enabled state through `clip.set`. The disabled clip check offers the
   agent a fix only when the track is unlocked. `effect.remove` leaves the clips of a locked track
