@@ -75,9 +75,10 @@ settings, markers, captions or duration) is named by the sequence, `sequence:<n>
   also `muted`, `solo`, `volume` dB, `pan` -1 to 1).
 - A clip: `{id, item, name, start, duration, sourceIn, speed, reverse, enabled, label, effects}`; a
   title has `layers` instead of `item`. `sourceIn` is the item's own time shown at `start`.
-- An effect: `{kind, enabled?, <parameter>: value}`, its parameters at their default left out. An
-  animated parameter reads `{"keys": [{time, value, easing?}]}`; `effect.apply` takes values, and
-  `effect.setParam {keys}` animates (a title's layers take keys in `graphics.add` and `graphics.set`).
+- An effect: `{kind, enabled?, <parameter>: value}`, its parameters at their default left out (but a
+  title's shape always has its `fillColor`). An animated parameter reads
+  `{"keys": [{time, value, easing?}]}`; `effect.apply` takes values, and `effect.setParam {keys}`
+  animates (a title's layers take keys in `graphics.add` and `graphics.set`).
 - A transition: `{id, kind, from?, to?, start, duration, align, reverse, <parameter>: value}`.
 - A marker: `{id, start, duration, name, comment, color, kind}`; a caption track
   `{id, label, kind: "caption", name, locked, enabled, captions: [{id, start, duration, text, speaker?}]}`.
@@ -188,9 +189,19 @@ linear, `"hold"` holds, `[x1, 0, x2, 1]` eases (the project stores flat handles,
 from nothing); `{from, to}` names the cut between two clips; `{from}` fades out. `effect.list {kind:
 "videoTransition"}` lists the kinds. A title's `layers` are back to front: `{kind: "text", text,
 fontSize, fontFamily, fillColor, position: [x, y]}` or `{kind: "shape", shape, width, height,
-fillColor, position}`; `graphics.set` replaces the whole list. After a cut, a layer may still have
-animation keys outside the visible clip. To keep the animation, copy that parameter unchanged
-from `film_inspect` on the same layer. New or edited keys must lie within the clip.
+fillColor, position}`. A new shape without a `fillColor` is red.
+
+`graphics.set` takes the whole list: a layer that is not in it is removed, one that is new starts at
+the defaults, and a layer the title has already keeps what is left out of it, also what is not read
+(the styles of single characters, pins). So to change a title, write the list as it reads with the
+one change, or each layer's `kind` and what changes; write a default to set a parameter back to it.
+A written layer is the one of the title, of its kind, that has the most of what is written, the
+nearest among equals. Titles made of one source graphic change together; when one of them is on a
+locked track, the change is refused.
+
+After a cut, a layer may still have animation keys outside the visible clip. To keep the animation,
+leave that parameter out or copy it unchanged from `film_inspect` on the same layer. New or edited
+keys must lie within the clip.
 
 ## Checks
 

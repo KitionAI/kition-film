@@ -174,6 +174,10 @@
 - Insert and Overwrite of a sequence as its clips ignore the split points of a sound channel with nothing in the
   copied range. An overwrite shorter than a frame of the sequence moves the playhead one frame on.
 - Mark Selection without a clip of the open sequence is refused. It stored a range that ends before it starts.
+- An agent's `graphics.set` changes only what it names. A layer the title has keeps what is left out of it,
+  the styles of single characters and its pin. They were lost, and a white shape came back red. The other
+  titles of the same source graphic change with it, as in the editor. They kept the old layers.
+  `film_inspect` always gives a shape's fill, so a white one read and added again with `graphics.add` is white.
 
 ## 0.2.2026122601
 
