@@ -403,7 +403,7 @@ features:
     status: partial
     commands: [playhead.set, playhead.step, playhead.stepForward, playhead.stepBack, playhead.stepForward5, playhead.stepBack5, playhead.nextEdit, playhead.prevEdit, playhead.start, playhead.end, source.open, source.setPlayhead, source.inspect, source.insert, source.overwrite, playhead.nextEditAnyTrack, playhead.prevEditAnyTrack, playhead.selectedClipStart, playhead.selectedClipEnd]
     paths: [crates/engine/engine/src/keyboard.rs, crates/engine/engine/src/source_monitor.rs, bindings/wasm/src/dialogs.rs, bindings/wasm/src/lib.rs, web/src/session/reads.ts, web/src/session/useFilmSession.ts]
-    cases: [regressions/issue-source-inspect-refresh, regressions/issue-single-patch-split]
+    cases: [regressions/issue-source-inspect-refresh, regressions/issue-single-patch-split, regressions/issue-split-copy-empty-audio]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
     since: "2026-11-17"
@@ -416,7 +416,7 @@ features:
     paths: [crates/engine/engine/src/sequence_tools.rs, crates/engine/engine/src/source_monitor.rs, bindings/wasm/src/panels.rs, crates/engine/engine/src/project_tools.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [film.markers.in-out/save-reopen, regressions/issue-marked-range-splits]
+    cases: [film.markers.in-out/save-reopen, regressions/issue-marked-range-splits, regressions/issue-mark-selection-empty]
     since: "2026-11-17"
   - id: film.clip.properties
     title: "Clip properties, subclips, speed, frame hold, audio gain, linking, nesting and multicam clips"

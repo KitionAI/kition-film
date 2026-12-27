@@ -353,6 +353,22 @@ fn marked_range_replaces_splits_for_a_selection() {
     check_marked_range("marker.markSelection", true);
 }
 
+/// A selection can outlive its clips: there is nothing to mark then.
+#[test]
+fn mark_selection_without_its_clips_changes_nothing() {
+    let (mut s, bars) = fresh();
+    let clips = place(&mut s, bars, "V1", 24, 0, 24);
+    s.execute("marker.markSplitAudioIn", json!({"frame": 5})).unwrap();
+    s.execute("timeline.select", json!({"clips": clips})).unwrap();
+    let gone = s.state.selection.clone();
+    s.execute("edit.delete", json!({})).unwrap();
+    s.state.selection = gone;
+    let (before, undo) = (s.project.clone(), s.history.undo.len());
+    assert!(s.execute("marker.markSelection", json!({})).is_err());
+    assert_eq!(s.project, before, "In, Out and the split points stay");
+    assert_eq!(s.history.undo.len(), undo);
+}
+
 #[test]
 fn split_points_on_the_sequence() {
     let (mut s, bars) = fresh();
@@ -470,6 +486,49 @@ fn single_patch_split_video_only_source_stops_at_picture_end() {
     let clip = &q.video_tracks[0].items[0];
     assert_eq!(s.playhead(), clip.end(), "missing audio extended the edit");
     assert_eq!((clip.start, clip.source_in, clip.duration), (Tick::ZERO, f(&s, 48), f(&s, 48)));
+}
+
+/// A sequence edited in as its clips: an audio track without sound in the range brings no audio, so it
+/// neither moves the picture nor makes the edit longer.
+#[test]
+fn single_patch_split_copy_ignores_an_empty_audio_track() {
+    let (mut s, bars) = fresh();
+    place(&mut s, bars, "V1", 0, 0, 120);
+    let source = s.state.active_sequence.unwrap().0;
+    let q = s.active_sequence().unwrap();
+    let sound: Vec<u64> = q.audio_tracks.iter().flat_map(|t| t.items.iter().map(|i| i.id.0)).collect();
+    s.execute("sequence.linkedSelection", json!({"on": false})).unwrap();
+    s.execute("timeline.select", json!({"clips": sound})).unwrap();
+    s.execute("edit.delete", json!({})).unwrap();
+    s.execute("sequence.new", json!({"name": "Cut"})).unwrap();
+    s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
+    split_source(&mut s, source, "Audio");
+    s.execute("marker.markIn", json!({"frame": 24})).unwrap();
+    s.execute("source.overwrite", json!({})).unwrap();
+    let q = s.active_sequence().unwrap();
+    assert!(q.audio_tracks.iter().all(|t| t.items.is_empty()));
+    let clip = &q.video_tracks[0].items[0];
+    assert_eq!((clip.start, clip.end(), clip.source_in), (f(&s, 24), f(&s, 72), f(&s, 48)), "the missing sound moved the picture");
+    assert_eq!(s.playhead(), f(&s, 72));
+}
+
+/// Half a frame of picture becomes a clip of one frame, and the playhead goes past that frame.
+#[test]
+fn single_patch_split_of_less_than_a_frame_moves_the_playhead_past_it() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"fps": 60_000.0 / 1001.0})).unwrap();
+    let source = s.sequence_rate();
+    let bars = s.execute("item.newBarsAndTone", json!({"duration": source.tick_of(240).0})).unwrap()["item"].as_u64().unwrap();
+    s.execute("sequence.new", json!({"fps": 30_000.0 / 1001.0})).unwrap();
+    s.execute("source.open", json!({"id": bars})).unwrap();
+    s.execute("project.setMarks", json!({"id": bars, "markIn": 0, "markOut": 0})).unwrap();
+    s.execute("marker.markSplitAudioOut", json!({"target": "source", "time": source.tick_of(1).0})).unwrap();
+    s.execute("timeline.toggleAllSourceAudio", json!({})).unwrap();
+    s.execute("playhead.set", json!({"frame": 24})).unwrap();
+    s.execute("source.overwrite", json!({})).unwrap();
+    let clip = &s.active_sequence().unwrap().video_tracks[0].items[0];
+    assert_eq!((clip.start, clip.end()), (f(&s, 24), f(&s, 25)));
+    assert_eq!(s.playhead(), f(&s, 25), "the next overwrite would replace this frame");
 }
 
 #[test]

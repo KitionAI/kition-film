@@ -160,6 +160,9 @@
   match that would need media after a trim-restricted subclip ends.
 - Synchronize lines up reversed clips by the edge, marker or timecode they show, and faster clips by their
   timecode. A clip keeps its fades at its new place.
+- Insert and Overwrite of a sequence as its clips ignore the split points of a sound channel with nothing in the
+  copied range. An overwrite shorter than a frame of the sequence moves the playhead one frame on.
+- Mark Selection without a clip of the open sequence is refused. It stored a range that ends before it starts.
 
 ## 0.2.2026122601
 

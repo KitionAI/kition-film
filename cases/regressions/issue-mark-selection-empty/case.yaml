@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-mark-selection-empty
+feature: film.markers.in-out
+intent: >-
+  Mark Selection without a clip of the open sequence is refused and changes nothing. It stored an
+  In of 0 with an Out before it and cleared the split points.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/sequence_tools_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: mark_selection_without_its_clips_changes_nothing }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

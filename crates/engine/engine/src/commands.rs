@@ -1092,7 +1092,13 @@ fn edit_at_source(s: &mut Session, insert: bool) -> Result<Value> {
     // Only streams being placed can offset the cut or advance the playhead.
     if vr != ar {
         let pi = s.project.item(item).ok_or_else(|| bad(label, "no such item"))?;
-        let (video, audio) = placement_streams(&s.project, pi);
+        // a sequence edited in as its clips brings a channel when a clip of it lies in that channel's range
+        let has =
+            |tracks: &[Track], range: TimeRange| tracks.iter().flat_map(|t| &t.items).any(|it| it.start < range.end() && it.end() > range.start);
+        let (video, audio) = match pi.as_sequence().filter(|q| s.state.sequences_as_clips && q.multicam.is_none()) {
+            Some(q) => (has(&q.video_tracks, vr), has(&q.audio_tracks, ar)),
+            None => placement_streams(&s.project, pi),
+        };
         if !video || tg.video_dest.is_none() {
             vr = ar;
         } else if !audio || tg.audio_dest.is_none() {
@@ -1106,10 +1112,12 @@ fn edit_at_source(s: &mut Session, insert: bool) -> Result<Value> {
     } else {
         place_item(s, item, vr, vat, tg.video_dest, tg.audio_dest, insert, label, Some((ar, aat)))?
     };
+    // what was placed lasts at least a frame, however short the marks (`make_track_item`)
+    let frame = s.sequence_rate().frame_duration();
     let end = if vr == ar {
-        at + s.sequence_rate().snap_nearest(vr.duration)
+        at + s.sequence_rate().snap_nearest(vr.duration).max(frame)
     } else {
-        s.sequence_rate().snap_nearest((vat + vr.duration).max(aat + ar.duration))
+        s.sequence_rate().snap_nearest((vat + vr.duration.max(frame)).max(aat + ar.duration.max(frame)))
     };
     s.set_playhead(end);
     Ok(json!({"clips": ids.iter().map(|c| c.0).collect::<Vec<_>>()}))
@@ -2199,8 +2207,10 @@ fn build() -> Vec<CommandSpec> {
             let seq = s.active_sequence().ok_or(EngineError::NoSequence)?;
             let sel = s.state.selection.clone();
             let items: Vec<_> = sel.iter().filter_map(|c| seq.find_item(*c).map(|(_, i)| i.range())).collect();
-            let a = items.iter().map(|r| r.start).min().unwrap_or_default();
-            let b = items.iter().map(|r| r.end()).max().unwrap_or_default();
+            // A selection can outlive its clips; without one there is nothing to mark.
+            let (Some(a), Some(b)) = (items.iter().map(|r| r.start).min(), items.iter().map(|r| r.end()).max()) else {
+                return Err(EngineError::Other("no selected clip is in this sequence".into()));
+            };
             let fd = s.sequence_rate().frame_duration();
             s.edit_sequence("Mark Selection", |q, _, _| {
                 q.mark_in = Some(a);
