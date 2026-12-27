@@ -107,6 +107,46 @@ fn keyframed_mask_path_interpolates() {
 }
 
 #[test]
+fn adding_a_vertex_on_the_second_key_keeps_the_mask_interpolating() {
+    let (mut s, clip) = demo();
+    let seq = s.active_sequence().unwrap();
+    let start = seq.find_item(clip).unwrap().1.start;
+    let rate = seq.settings.frame_rate;
+    s.set_playhead(start);
+    s.execute("mask.add", json!({"shape": "rectangle", "center": [400, 400], "size": [200, 200]})).unwrap();
+    s.execute("effect.toggleAnimation", json!({"clip": clip.0, "effect": "opacity", "mask": 0, "param": "path"})).unwrap();
+    s.set_playhead(start + rate.tick_of(10));
+    let before = s.project.clone();
+    s.execute("mask.addVertex", json!({"after": 0, "at": [440, 220]})).unwrap();
+
+    // The top edge starts at y = 300. Its midpoint should travel halfway to the new corner by frame 5.
+    for (frame, x, y) in [(5, 420.0, 260.0), (0, 400.0, 300.0), (10, 440.0, 220.0)] {
+        let time = start + rate.tick_of(frame);
+        let list = s.execute("mask.list", json!({"clip": clip.0, "time": time.0})).unwrap();
+        let mask = &list["masks"][0];
+        assert_eq!(mask["pathKeyframes"].as_array().unwrap().len(), 2);
+        let vertices = mask["path"]["vertices"].as_array().unwrap();
+        assert_eq!(vertices.len(), 5, "the new corner is missing at frame {frame}");
+        let point = &vertices[1]["p"];
+        assert!((point[0].as_f64().unwrap() - x).abs() < 1e-6, "{point}");
+        assert!((point[1].as_f64().unwrap() - y).abs() < 1e-6, "{point}");
+    }
+
+    let edited = s.project.clone();
+    // Undo and redo keep the session's ID allocation floor. Reopening rebuilds it.
+    s.undo().unwrap();
+    assert!(s.project.next_id >= before.next_id);
+    assert_eq!(crate::ignoring_next_id((*s.project).clone(), &before), *before);
+    s.redo().unwrap();
+    assert!(s.project.next_id >= edited.next_id);
+    assert_eq!(crate::ignoring_next_id((*s.project).clone(), &edited), *edited);
+    let bytes = kdm_model::file::encode(&s.project);
+    let back = kdm_model::file::decode(&bytes).unwrap().project;
+    assert_eq!(back.next_id, edited.minimum_next_id(true).unwrap());
+    assert_eq!(crate::ignoring_next_id(back, &edited), *edited);
+}
+
+#[test]
 fn merged_drag_is_one_undo_step_and_project_round_trips() {
     let (mut s, _) = demo();
     s.execute("effect.apply", json!({"effect": "gaussianBlur"})).unwrap();
@@ -488,4 +528,59 @@ fn masks_are_placed_in_frame_pixels() {
         (v2[0].as_f64().unwrap() - (cx + fw * 0.05 + 10.0)).abs() < 1e-6 && (v2[1].as_f64().unwrap() - (cy + fh * 0.05 + 20.0)).abs() < 1e-6,
         "{v2}"
     );
+}
+
+fn check_curved_mask_edge(after: usize, existing_key: bool) {
+    use kition_film_geom::Vec2;
+    use kition_film_project::mask::cubic;
+
+    let (mut s, clip) = demo();
+    let seq = s.active_sequence().unwrap();
+    let start = seq.find_item(clip).unwrap().1.start;
+    let edit = start + seq.settings.frame_rate.tick_of(10);
+    s.set_playhead(start);
+    s.execute("mask.add", json!({"shape": "ellipse", "center": [400, 400], "size": [200, 200]})).unwrap();
+    s.execute("effect.toggleAnimation", json!({"clip": clip.0, "effect": "opacity", "mask": 0, "param": "path"})).unwrap();
+    let path_at = |s: &mut Session, time: Tick| {
+        let list = s.execute("mask.list", json!({"clip": clip.0, "time": time.0})).unwrap();
+        crate::masks::path_from_json(&list["masks"][0]["path"]).unwrap()
+    };
+    let original = path_at(&mut s, start);
+    s.set_playhead(edit);
+    if existing_key {
+        s.execute("mask.translate", json!({"delta": [15, 0]})).unwrap();
+    }
+    let x = if after == 0 { 460.0 } else { 340.0 };
+    s.execute("mask.addVertex", json!({"after": after, "at": [x, 290]})).unwrap();
+    let edited = path_at(&mut s, edit);
+    assert_eq!(edited.len(), 5);
+    let corner = edited.vertices[after + 1];
+    assert!(corner.is_corner() && (corner.p - Vec2::new(x, 290.0)).length() < 1e-6);
+
+    // The two halves trace the same cubic at the untouched key. Check both handles and the midpoint.
+    let split = path_at(&mut s, start).segments();
+    assert_eq!(split.len(), 5);
+    let [a, b, c, d] = original.segments()[after];
+    for (half, [p, q, r, s]) in split[after..=after + 1].iter().copied().enumerate() {
+        for t in [0.0, 0.25, 0.5, 0.75, 1.0] {
+            let want = cubic(a, b, c, d, (half as f64 + t) * 0.5);
+            let got = cubic(p, q, r, s, t);
+            assert!((got - want).length() < 1e-6, "earlier curve changed after vertex {after}: {got:?} != {want:?}");
+        }
+    }
+    s.undo().unwrap();
+    assert_eq!(path_at(&mut s, start), original);
+    s.redo().unwrap();
+    assert_eq!(path_at(&mut s, start).segments(), split);
+    assert_eq!(path_at(&mut s, edit), edited);
+}
+
+#[test]
+fn curved_mask_edge_when_creating_the_second_key() {
+    check_curved_mask_edge(0, false);
+}
+
+#[test]
+fn curved_mask_edge_closing_the_path_at_an_existing_key() {
+    check_curved_mask_edge(3, true);
 }

@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-mask-second-key
+feature: film.effects.keyframes
+intent: >-
+  Adding a vertex to create the second Mask Path keyframe also splits the edge at the first
+  keyframe. The new point moves smoothly from the original edge to the chosen frame position.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/masks_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: masks_tests::adding_a_vertex_on_the_second_key_keeps_the_mask_interpolating
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"
