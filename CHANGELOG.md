@@ -24,6 +24,10 @@
   or covers only part of the frame. Lower tracks show through the transition inside a nest too.
 - Without a duration, an agent's `timeline.place` refuses a source In at or past the item's end,
   or outside a subclip's range. An empty source range could overwrite a frame or insert one.
+- A locked track now protects titles from an agent's `graphics.set` and clips from changes to
+  their names, labels and enabled state through `clip.set`. The disabled clip check offers the
+  agent a fix only when the track is unlocked.
+
 - Undoing more than 100 steps keeps a project's comments and its document id: the next save wrote a new
   document without them. An undo that could only go back past somebody else's later change is refused, and so
   is the undo of a comment once more than 100 steps came after it: the message says to delete the comment itself.

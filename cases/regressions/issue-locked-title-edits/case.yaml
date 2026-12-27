@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-locked-title-edits
+feature: film.agent.act
+intent: >-
+  A locked track keeps a title's layers, name, label and enabled state. An agent cannot
+  change them with graphics.set or clip.set, even in a batch. A disabled clip on that
+  track has no re-enable fix until the track is unlocked.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/cuts_on_beats.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: "a_locked_track_keeps_the_title_and_its_clip_properties"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"
