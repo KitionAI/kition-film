@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.2026122801
+
 - The comment commands are the ones of every kit: `comment.add` and `comment.reply` answer `{id}`, the id of the
   thread or of the comment; `comment.edit` and `comment.delete` take the comment's own id (`comment:…`), the
   latter also a thread's, to delete it whole. An agent can move and delete threads and comments too.
