@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- File > Export and the parameters an agent reads no longer list HEVC (H.265): Film has no encoder for it, so every
+  such export failed.
 - Undo leaves a sub-bin where it is among the items of a bin when the undone step has nothing to do with that bin.
   After somebody else had moved something in the bin, the sub-bin went back to its old place. A step that moved an
   item past a sub-bin is undone and done again as it was made.

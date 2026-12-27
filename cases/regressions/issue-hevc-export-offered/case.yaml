@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-hevc-export-offered
+feature: film.export.media
+intent: >-
+  The export dialog and the parameters an agent reads list the codecs Film can write. HEVC (H.265) was
+  among them although Film has no encoder for it, so every such export failed.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/export_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "export_tests::every_codec_the_parameters_list_has_an_encoder"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

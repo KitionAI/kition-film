@@ -15,13 +15,13 @@ const MOVIES = new Set(['mp4', 'mov', 'mxf'])
 const PICTURES = new Set(['mp4', 'mov', 'mxf', 'png', 'tif', 'bmp', 'gif'])
 const MEDIA = new Set(['mp4', 'mov', 'mxf', 'png', 'tif', 'bmp', 'gif', 'wav', 'aif'])
 
-/** Each movie container's codecs, the first its default (the engine's `media_codec`). */
+/** Each movie container's codecs, the first its default (the engine's `media_codec`): those Film has an encoder for, so no H.265. */
 const CODECS: Readonly<Record<string, readonly string[]>> = {
-  mp4: ['h264', 'hevc'],
-  mov: ['prores', 'dnxhr', 'apv', 'mjpeg', 'h264', 'hevc'],
+  mp4: ['h264'],
+  mov: ['prores', 'dnxhr', 'apv', 'mjpeg', 'h264'],
   mxf: ['dnxhr', 'prores', 'h264'],
 }
-const CODEC_LABELS: Readonly<Record<string, string>> = { h264: 'H.264', hevc: 'HEVC', prores: 'ProRes', dnxhr: 'DNxHR', apv: 'APV', mjpeg: 'Motion JPEG' }
+const CODEC_LABELS: Readonly<Record<string, string>> = { h264: 'H.264', prores: 'ProRes', dnxhr: 'DNxHR', apv: 'APV', mjpeg: 'Motion JPEG' }
 
 /** What the export options read of the editor when the dialog asks. */
 export type FilmExportContext = {
@@ -111,7 +111,7 @@ export function filmExportFields(context: FilmExportContext, value: ExportValue,
 
   // The codec and its profile (movies).
   const codecs = preset ? undefined : CODECS[format]
-  const codec = codecs ? value.codec || codecs[0] : null
+  const codec = codecs ? codecs.find((id) => id === value.codec) ?? codecs[0] : null
   if (codecs) {
     const engineDefault = option('', `${phrase('Default')} (${CODEC_LABELS[codecs[0]]})`)
     choice('codec', 'Video codec', [engineDefault, ...codecs.map((id) => option(id, CODEC_LABELS[id]))])
@@ -143,10 +143,10 @@ export function filmExportFields(context: FilmExportContext, value: ExportValue,
     if (format === 'png' || format === 'tif') check('alphaChannel', 'Keep transparency')
   }
 
-  // The rate control (movies): H.264 and HEVC have bitrates; quality is constant quality for H.264 and Motion JPEG's.
+  // The rate control (movies): H.264 has bitrates; quality is constant quality for H.264 and Motion JPEG's.
   if (MOVIES.has(format)) {
     if (codec === 'h264' || codec === 'mjpeg') number('quality', 'Quality', { min: 1, max: 100, step: 1, clearable: true })
-    if (codec === 'h264' || codec === 'hevc') {
+    if (codec === 'h264') {
       choice('bitrateMode', 'Bitrate mode', [option('cbr', phrase('Constant bitrate')), option('vbr1Pass', phrase('Variable bitrate, 1 pass')), option('vbr2Pass', phrase('Variable bitrate, 2 passes')), option('quality', phrase('Constant quality'))])
       if (value.bitrateMode !== 'quality') {
         // Shown and typed in kbit/s; `file.export` gets bits per second (`bitrateParams`).

@@ -691,9 +691,9 @@ file.export {format, path?, sequence?, preset?, codec?, settings?, timeSpan?, â€
 ```
 
 `file.export`'s `format` is the file type (`mp4`, `mov`, `mxf`, `png`, `tif`, `bmp`, `gif`, `wav`,
-`aif`); `codec` picks the encoder inside a movie container (`mp4`: `h264` or `hevc`; `mov`: `prores`,
-`dnxhr`, `apv`, `mjpeg`, `h264` or `hevc`; `mxf`: `dnxhr`, `prores` or `h264`, and `opAtom` for
-OP-Atom). The encoders, as `ExportSettings.format` (presets, `export.queue.*`) names them:
+`aif`); `codec` picks the encoder inside a movie container (`mp4`: `h264`; `mov`: `prores`,
+`dnxhr`, `apv`, `mjpeg` or `h264`; `mxf`: `dnxhr`, `prores` or `h264`, and `opAtom` for
+OP-Atom). There is no H.265 encoder, so no list offers `hevc`. The encoders, as `ExportSettings.format` (presets, `export.queue.*`) names them:
 
 | Format | Encoder | Container |
 |---|---|---|

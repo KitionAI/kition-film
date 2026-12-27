@@ -256,13 +256,13 @@
  },
  "export.presets.save": {
   "bitrate": {
-   "description": "H.264 or HEVC average bitrate, bits per second",
+   "description": "H.264 average bitrate, bits per second",
    "type": "integer",
    "minimum": 0,
    "unit": "bitPerSecond"
   },
   "maxBitrate": {
-   "description": "H.264 or HEVC maximum bitrate, bits per second",
+   "description": "H.264 maximum bitrate, bits per second",
    "type": "integer",
    "minimum": 0,
    "unit": "bitPerSecond"
@@ -270,13 +270,13 @@
  },
  "export.queue.add": {
   "bitrate": {
-   "description": "H.264 or HEVC average bitrate, bits per second",
+   "description": "H.264 average bitrate, bits per second",
    "type": "integer",
    "minimum": 0,
    "unit": "bitPerSecond"
   },
   "maxBitrate": {
-   "description": "H.264 or HEVC maximum bitrate, bits per second",
+   "description": "H.264 maximum bitrate, bits per second",
    "type": "integer",
    "minimum": 0,
    "unit": "bitPerSecond"
@@ -284,13 +284,13 @@
  },
  "export.resolve": {
   "bitrate": {
-   "description": "H.264 or HEVC average bitrate, bits per second",
+   "description": "H.264 average bitrate, bits per second",
    "type": "integer",
    "minimum": 0,
    "unit": "bitPerSecond"
   },
   "maxBitrate": {
-   "description": "H.264 or HEVC maximum bitrate, bits per second",
+   "description": "H.264 maximum bitrate, bits per second",
    "type": "integer",
    "minimum": 0,
    "unit": "bitPerSecond"
@@ -298,13 +298,13 @@
  },
  "file.export": {
   "bitrate": {
-   "description": "H.264 or HEVC average bitrate, bits per second",
+   "description": "H.264 average bitrate, bits per second",
    "type": "integer",
    "minimum": 0,
    "unit": "bitPerSecond"
   },
   "maxBitrate": {
-   "description": "H.264 or HEVC maximum bitrate, bits per second",
+   "description": "H.264 maximum bitrate, bits per second",
    "type": "integer",
    "minimum": 0,
    "unit": "bitPerSecond"

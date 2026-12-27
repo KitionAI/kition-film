@@ -28,6 +28,30 @@ fn hostile_export_ranges_are_rejected_without_panicking() {
     }
 }
 
+/// What the commands' parameters list as a codec or a format can be written: H.265, for which there is
+/// no encoder, was listed and every export of it failed.
+#[test]
+fn every_codec_the_parameters_list_has_an_encoder() {
+    let listed = |params: &str, key: &str| -> Vec<String> {
+        let Some((_, rest)) = params.split_once(&format!("\"{key}\":\"")) else { return Vec::new() };
+        rest.split('"').next().unwrap_or_default().split('|').map(str::to_owned).collect()
+    };
+    let mut seen = 0;
+    for spec in crate::commands::command_specs() {
+        if spec.id != "file.export" && !spec.id.starts_with("export.") {
+            continue;
+        }
+        for name in listed(spec.params, "codec").iter().chain(&listed(spec.params, "format")) {
+            let Some(format) = kition_film_export::Format::from_name(name) else { continue };
+            assert!(kition_film_export::available(format), "{}: {name} has no encoder", spec.id);
+            seen += 1;
+        }
+    }
+    assert!(seen > 20, "{seen} names read");
+    let refused = demo().execute("file.export", json!({"format": "mp4", "codec": "hevc", "wait": true})).unwrap_err().to_string();
+    assert!(refused.contains("use h264"), "{refused}");
+}
+
 /// A scratch directory under the workspace `target/`, removed when dropped.
 struct Scratch(PathBuf);
 

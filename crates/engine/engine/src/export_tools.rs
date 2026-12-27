@@ -630,14 +630,14 @@ pub const EXPORT_PARAMS: &str = concat!(
     r#""start":ticks? (start of a custom time span),"startFrame":i64?,"startTimecode":str?,"end":ticks? (end of a custom time span),"endFrame":i64?,"endTimecode":str?,"#,
     r#""wait":bool=false (encode before answering instead of as a background job)?,"#,
     r#""captionSidecar":"srt|vtt" (a caption file beside the export)?,"#,
-    r#""codec":"h264|hevc|prores|dnxhr|apv|mjpeg" (the video codec: mp4 h264 or hevc, default h264; mov prores, dnxhr, apv, mjpeg, h264 or hevc, default prores; mxf dnxhr, prores or h264, default dnxhr)?,"#,
+    r#""codec":"h264|prores|dnxhr|apv|mjpeg" (the video codec: mp4 h264; mov prores, dnxhr, apv, mjpeg or h264, default prores; mxf dnxhr, prores or h264, default dnxhr)?,"#,
     r#""opAtom":bool=false (OP-Atom, picture and each sound channel in files of their own, instead of OP1a)?,"#,
     r#""width":u32 (frame width, with height)?,"height":u32 (frame height, with width)?,"#,
     r#""fps":f64 (frame rate; default the sequence's)?,"scale":f32=1 (frame size as a factor of the sequence's)?,"#,
     r#""burnCaptions":bool=false (draw the captions into the picture)?,"#,
     r#""quality":0..100 (H.264 constant quality unless a bitrate is given; Motion JPEG quality)?,"#,
-    r#""bitrate":u64 (H.264 or HEVC average bitrate, bits per second)?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality" (H.264 or HEVC rate control)?,"#,
-    r#""maxBitrate":u64 (H.264 or HEVC maximum bitrate, bits per second)?,"keyframeDistance":u32 (frames between key frames)?,"#,
+    r#""bitrate":u64 (H.264 average bitrate, bits per second)?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality" (H.264 rate control)?,"#,
+    r#""maxBitrate":u64 (H.264 maximum bitrate, bits per second)?,"keyframeDistance":u32 (frames between key frames)?,"#,
     r#""hardwareEncoding":"off|auto" (a platform encoder when there is one)?,"audio":bool=true (sound beside the picture)?,"#,
     r#""sdr":bool (tone-map an HDR sequence to SDR)?,"#,
     r#""proresProfile":"proxy|lt|standard|hq" (ProRes flavour)?,"dnxProfile":"lb|sq|hq|hqx" (DNxHR profile)?,"#,
@@ -751,15 +751,16 @@ fn media_codec(p: &Value, format: &str) -> Result<(Format, Option<kition_film_ex
     let wrong = |c: &str, offered: &str| bad(EXPORT, format!("{format} has no codec `{c}`: use {offered}"));
     Ok(match (format, codec.as_deref()) {
         ("mp4", None | Some("h264")) => (Format::H264, Some(Multiplexer::Mp4), None),
-        ("mp4", Some("hevc")) => (Format::Hevc, Some(Multiplexer::Mp4), None),
-        ("mp4", Some(c)) => return Err(wrong(c, "h264 or hevc")),
+        // H.265 has no encoder of ours; one the host registered is taken, though no parameter lists it.
+        ("mp4", Some("hevc")) if kition_film_export::available(Format::Hevc) => (Format::Hevc, Some(Multiplexer::Mp4), None),
+        ("mp4", Some(c)) => return Err(wrong(c, "h264")),
         ("mov", None | Some("prores")) => (Format::ProRes, None, None),
         ("mov", Some("dnxhr")) => (Format::DnxHr, None, None),
         ("mov", Some("apv")) => (Format::Apv, None, None),
         ("mov", Some("mjpeg")) => (Format::Mjpeg, None, None),
         ("mov", Some("h264")) => (Format::H264, Some(Multiplexer::Mov), None),
-        ("mov", Some("hevc")) => (Format::Hevc, Some(Multiplexer::Mov), None),
-        ("mov", Some(c)) => return Err(wrong(c, "prores, dnxhr, apv, mjpeg, h264 or hevc")),
+        ("mov", Some("hevc")) if kition_film_export::available(Format::Hevc) => (Format::Hevc, Some(Multiplexer::Mov), None),
+        ("mov", Some(c)) => return Err(wrong(c, "prores, dnxhr, apv, mjpeg or h264")),
         ("mxf", c) => {
             let video = match c {
                 None => None,
@@ -1369,7 +1370,7 @@ type Run = fn(&mut Session, &Value) -> Result<Value>;
 /// that takes them names them (engine rule E7a), instead of `…settings params`.
 macro_rules! settings_notation {
     () => {
-        r#""settings":ExportSettings?,"format":"h264|hevc|prores|dnxhr|apv|mjpeg|mxf-op1a|mxf-opatom|png|tiff|bmp|gif|wav|aiff"?,"width":u32?,"height":u32?,"fps":f64?,"bitrate":u64?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality"?,"maxBitrate":u64?,"keyframeDistance":u32?,"hardwareEncoding":"off|auto"?,"scale":f32?,"audio":bool?,"quality":0..100?,"burnCaptions":bool?,"alphaChannel":bool?,"sdr":bool?,"captionSidecar":"srt|vtt"?,"loudness":f64?,"proresProfile":"proxy|lt|standard|hq"?,"dnxProfile":"lb|sq|hq|hqx"?,"apvProfile":"422-10|422-12|444-10|444-12"?,"mxfVideoCodec":"dnxhr|proRes|h264"?"#
+        r#""settings":ExportSettings?,"format":"h264|prores|dnxhr|apv|mjpeg|mxf-op1a|mxf-opatom|png|tiff|bmp|gif|wav|aiff"?,"width":u32?,"height":u32?,"fps":f64?,"bitrate":u64?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality"?,"maxBitrate":u64?,"keyframeDistance":u32?,"hardwareEncoding":"off|auto"?,"scale":f32?,"audio":bool?,"quality":0..100?,"burnCaptions":bool?,"alphaChannel":bool?,"sdr":bool?,"captionSidecar":"srt|vtt"?,"loudness":f64?,"proresProfile":"proxy|lt|standard|hq"?,"dnxProfile":"lb|sq|hq|hqx"?,"apvProfile":"422-10|422-12|444-10|444-12"?,"mxfVideoCodec":"dnxhr|proRes|h264"?"#
     };
 }
 
