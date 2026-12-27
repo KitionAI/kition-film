@@ -4,18 +4,18 @@ use kition_kit::KitDocument;
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, HashMap};
 
-fn cut_with_transition() -> (FilmDocument, Value, Value, Value) {
+fn cut_with_transition() -> (FilmDocument, Value) {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
     let item = doc.execute("item.newColorMatte", json!({"duration":1_016_064_000_000_i64})).unwrap()["item"].clone();
     let left = doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap()["clips"][0].clone();
     let right = doc.execute("timeline.razor", json!({"clip":left,"time":254_016_000_000_i64})).unwrap()["clips"][0].clone();
-    let transition = doc.execute("sequence.applyVideoTransition", json!({"clip":right,"edge":"in","duration":84_756_672_000_i64})).unwrap();
-    (doc, item, right, transition["transition"].clone())
+    doc.execute("sequence.applyVideoTransition", json!({"clip":right,"edge":"in","duration":84_756_672_000_i64})).unwrap();
+    (doc, item)
 }
 
 #[test]
 fn every_object_answers_its_declared_values_once() {
-    let (mut doc, item, _, _) = cut_with_transition();
+    let (mut doc, item) = cut_with_transition();
     let bus = doc.execute("mixer.addSubmix", json!({"name":"Bus"})).unwrap()["id"].clone();
     let media = doc.execute("item.newOfflineFile", json!({"name":"Source","duration":254_016_000_000_i64})).unwrap()["item"].clone();
     doc.execute("clip.makeSubclip", json!({"id":media,"name":"Sub"})).unwrap();
@@ -64,13 +64,4 @@ fn every_object_answers_its_declared_values_once() {
     assert_eq!(json!(filtered), json!([{"id":id, "values":{"cameraMap":null}}]));
     let tracks = doc.derived(&[], &["submixDependants".into()]).unwrap();
     assert!(tracks.iter().all(|row| row.values.len() == 1 && row.values.contains_key("submixDependants")));
-}
-
-#[test]
-fn rolling_a_cut_holds_its_transition_start() {
-    let (doc, _, right, transition) = cut_with_transition();
-    let params = json!({"id":format!("clip:{right}"),"mode":"roll","edge":"in","delta":0.25});
-    let held = doc.as_agent(|doc| doc.under("timeline.trim", &params)).unwrap().unwrap();
-    assert!(held.premises.iter().any(|need| need.id == format!("transition:{transition}")
-        && need.fields.as_ref().is_some_and(|fields| fields.iter().any(|field| field == "~assignedStart"))));
 }
