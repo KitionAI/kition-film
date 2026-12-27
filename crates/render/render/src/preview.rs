@@ -225,6 +225,8 @@ pub struct AudioSegment {
 /// hash covers the mix-wide state (master volume/effects, every track's output/mute/solo/volume/pan/
 /// effects) and, per track, the clip or transition heard, relative to the segment start. Effect
 /// tails (delay, reverb) carried across a cut from the previous segment are not part of the hash.
+/// A nest contributes the audio of its source sequence, including its mixer and routing.
+/// When a contributing track feeds automation in sequence time, the start sample matters too.
 pub fn audio_segments(project: &Project, seq_id: ItemId) -> Vec<AudioSegment> {
     let Some(seq) = project.sequence(seq_id) else { return Vec::new() };
     let sr = seq.settings.sample_rate.max(1) as i64;
@@ -256,6 +258,8 @@ pub fn audio_segments(project: &Project, seq_id: ItemId) -> Vec<AudioSegment> {
     }
     // submixes (routing, inserts, automation) affect every segment
     global.json(&seq.submix_tracks);
+    let timed = crate::mixer::time_sensitive_tracks(seq);
+    let mut nests = AudioNests::new();
     let mut out = Vec::new();
     for w in cuts.windows(2) {
         let (a, b) = (w[0], w[1]);
@@ -263,6 +267,7 @@ pub fn audio_segments(project: &Project, seq_id: ItemId) -> Vec<AudioSegment> {
             continue;
         }
         let t = Tick::from_units(a, sr);
+        let mut uses_time = false;
         let mut h = Fnv128(global.0);
         h.json(&(b - a));
         let mut heard = false;
@@ -277,19 +282,24 @@ pub fn audio_segments(project: &Project, seq_id: ItemId) -> Vec<AudioSegment> {
                 for side in [x.from, x.to] {
                     match side.and_then(|id| tr.item(id)).filter(|i| i.enabled) {
                         Some(it) => {
-                            hash_item(&mut h, project, it, t, 0);
+                            hash_audio_item(&mut h, project, it, t, 0, &mut nests);
                             heard = true;
+                            uses_time |= timed.contains(&tr.id);
                         }
                         None => h.json(&"none"),
                     }
                 }
             } else if let Some(it) = tr.item_at(t).filter(|i| i.enabled) {
                 h.json(&("item", ti));
-                hash_item(&mut h, project, it, t, 0);
+                hash_audio_item(&mut h, project, it, t, 0, &mut nests);
                 heard = true;
+                uses_time |= timed.contains(&tr.id);
             }
         }
         if heard {
+            if uses_time {
+                h.json(&("automation", a));
+            }
             out.push(AudioSegment { first_sample: a, samples: b - a, hash: h.hex() });
         }
     }
@@ -301,6 +311,11 @@ fn prints_time(it: &TrackItem) -> bool {
 }
 
 fn hash_item(h: &mut Fnv128, project: &Project, it: &TrackItem, origin: Tick, depth: u32) {
+    hash_clip(h, it, origin);
+    hash_source(h, project, it.item, depth);
+}
+
+fn hash_clip(h: &mut Fnv128, it: &TrackItem, origin: Tick) {
     let mut c = it.clone();
     c.id = Default::default();
     c.start -= origin;
@@ -312,7 +327,40 @@ fn hash_item(h: &mut Fnv128, project: &Project, it: &TrackItem, origin: Tick, de
         c.name.clear();
     }
     h.json(&c);
-    hash_source(h, project, it.item, depth);
+}
+
+// Repeated uses of a sequence at a given depth share the same mix. Depth matters
+// because the mixer stops following nests at MAX_NEST_DEPTH.
+type AudioNests = std::collections::HashMap<(ItemId, u32), u128>;
+
+fn hash_audio_item(h: &mut Fnv128, project: &Project, it: &TrackItem, origin: Tick, depth: u32, nests: &mut AudioNests) {
+    let Some(seq) = project.sequence(it.item) else {
+        hash_item(h, project, it, origin, depth);
+        return;
+    };
+    hash_clip(h, it, origin);
+    if depth >= crate::MAX_NEST_DEPTH {
+        h.json(&"deep");
+        return;
+    }
+    let key = (it.item, depth);
+    let digest = if let Some(&cached) = nests.get(&key) {
+        cached
+    } else {
+        let mut mix = Fnv128::new();
+        mix.json(&(seq.settings.sample_rate, seq.settings.audio_master, &seq.multicam));
+        mix.json(&(seq.master_volume, &seq.master_effects, &seq.master_mixer, &seq.submix_tracks));
+        for tr in &seq.audio_tracks {
+            mix.json(&(tr.id, tr.enabled, tr.muted, tr.solo, tr.volume, tr.pan, tr.channels, &tr.effects, &tr.mixer));
+            mix.json(&tr.transitions);
+            for child in &tr.items {
+                hash_audio_item(&mut mix, project, child, Tick::ZERO, depth + 1, nests);
+            }
+        }
+        nests.insert(key, mix.0);
+        mix.0
+    };
+    h.json(&("nested-audio", digest));
 }
 
 fn hash_source(h: &mut Fnv128, project: &Project, id: ItemId, depth: u32) {

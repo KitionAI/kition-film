@@ -48,6 +48,10 @@
   message says why and what to do.
 - Trimming a reversed clip stops at the correct end of its media, including on a restricted subclip.
   Rolling or sliding a cut keeps the surviving frames of reversed clips in place.
+- Render Audio picks up changes to the sound of a nested sequence. Playing the parent could still
+  use an old preview and play a track that had been muted inside the nest.
+- Moving a clip or nested sequence past a mute or fade now plays the mix at its new position.
+  Render Audio could reuse the earlier sound even when mixer automation made it silent.
 - An import counts captions files and cuts, and names what it had to leave out of them.
 - A file over 1 GB dropped on the editor is refused with a message that names File > Import, which reads the
   file where it is. A dropped file is passed on whole, and a long recording filled the page's memory.

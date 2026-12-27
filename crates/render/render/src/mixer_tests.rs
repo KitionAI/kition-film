@@ -861,6 +861,134 @@ fn a_nest_plays_its_sequence_as_it_sounds_there() {
 }
 
 #[test]
+fn nested_audio_preview_follows_a_muted_inner_track() {
+    use crate::preview::audio_segments;
+
+    let (mut p, outer, map, _) = nested_tone(48_000);
+    let inner = p.sequence(outer).unwrap().audio_tracks[0].items[0].item;
+    let mix = |p: &Project| mix_graph(p, p.sequence(outer).unwrap(), 0, 480, &map, None);
+    let before = audio_segments(&p, outer);
+    assert!(mix(&p).channels[0].iter().any(|s| s.abs() > 0.4));
+
+    p.sequence_mut(inner).unwrap().audio_tracks[0].muted = true;
+    assert!(mix(&p).channels[0].iter().all(|s| *s == 0.0));
+    let muted = audio_segments(&p, outer);
+    assert_ne!(before[0].hash, muted[0].hash, "muting a nest left its old audio preview in use");
+    p.sequence_mut(inner).unwrap().audio_tracks[0].muted = false;
+    assert_eq!(audio_segments(&p, outer), before);
+}
+
+#[test]
+fn nested_audio_preview_follows_two_levels_of_sound_edits_only() {
+    use crate::preview::audio_segments;
+
+    let (mut p, outer, _, _) = nested_tone(44_100);
+    let inner = p.sequence(outer).unwrap().audio_tracks[0].items[0].item;
+    let parent = p.new_sequence("parent", SequenceSettings::default(), 1, 1, None);
+    let range = TimeRange::new(Tick::ZERO, Tick(TICKS_PER_SECOND));
+    let nest = p.make_track_item(outer, TrackKind::Audio, Tick::ZERO, range, FrameRate::FPS_24).unwrap();
+    p.sequence_mut(parent).unwrap().audio_tracks[0].items.push(nest);
+    let before = audio_segments(&p, parent);
+    p.sequence_mut(inner).unwrap().audio_tracks[0].items[0].gain = -9.0;
+    let quieter = audio_segments(&p, parent);
+    assert_ne!(before[0].hash, quieter[0].hash, "the deep clip gain was missing from the audio preview");
+    p.sequence_mut(inner).unwrap().master_volume = -3.0;
+    let master = audio_segments(&p, parent);
+    assert_ne!(quieter[0].hash, master[0].hash);
+    let seq = p.sequence_mut(inner).unwrap();
+    seq.video_tracks[0].enabled = false;
+    seq.audio_tracks[0].items[0].name = "renamed".into();
+    assert_eq!(audio_segments(&p, parent), master);
+}
+
+// Move a single clip without changing its source range. Check the key against the
+// live mix at that location, not the AudioSegment (its first_sample always moves).
+fn moved_preview(r: &mut Rig, start: i64) -> (String, f32) {
+    r.track(0).items[0].start = Tick::from_units(start, SR);
+    let segments = crate::preview::audio_segments(&r.p, r.seq);
+    assert_eq!(segments.len(), 1);
+    assert_eq!(segments[0].first_sample, start);
+    // A fresh insert smooths the new gain from its default. Compare the same
+    // steady part of the signal on both sides of the automation.
+    let [left, _] = r.mix(start, SR as usize);
+    let peak = left[left.len() - 480..].iter().fold(0.0f32, |v, s| v.max(s.abs()));
+    (segments[0].hash.clone(), peak)
+}
+
+#[test]
+fn moved_audio_preview_obeys_the_parents_mute_on_a_retimed_nest() {
+    let (p, seq, map, _) = nested_tone(48_000);
+    let mut r = Rig { p, seq, map };
+    let nest = &mut r.track(0).items[0];
+    nest.speed = 2.0;
+    nest.duration = Tick(5 * TICKS_PER_SECOND);
+    r.track(0).lane_mut(LANE_MUTE).unwrap().keyframes = vec![kf(0, 0.0), kf(5 * SR, 1.0)];
+    let before = moved_preview(&mut r, 0);
+    let after = moved_preview(&mut r, 6 * SR);
+    assert!(before.1 > 0.4);
+    assert_eq!(after.1, 0.0);
+    assert_ne!(before.0, after.0, "a muted nest reused its audible preview");
+    assert_eq!(moved_preview(&mut r, 0), before);
+}
+
+fn preview_fade() -> Vec<Keyframe> {
+    vec![kf(0, 0.0), kf(10 * SR, 0.0), kf(11 * SR, -6.0)]
+}
+
+fn check_moved_fade(mut r: Rig) {
+    let before = moved_preview(&mut r, 0);
+    let after = moved_preview(&mut r, 12 * SR);
+    assert!(close(before.1, 0.5, 1e-5));
+    assert!(close(after.1, 0.5 * 10f32.powf(-6.0 / 20.0), 1e-5), "steady level: {}", after.1);
+    assert_ne!(before.0, after.0, "a quieter mix reused its louder preview");
+}
+
+#[test]
+fn moved_audio_preview_follows_the_mix_fader() {
+    let mut r = Rig::new(&[dc]);
+    let seq = r.p.sequence_mut(r.seq).unwrap();
+    seq.with_strip_mut(crate::mixer::MASTER, |m| m.lane_mut(LANE_VOLUME).unwrap().keyframes = preview_fade()).unwrap();
+    check_moved_fade(r);
+}
+
+#[test]
+fn moved_audio_preview_follows_a_soloed_submix_through_another_bus() {
+    let mut r = Rig::new(&[dc]);
+    let first = r.add_submix("Dialogue");
+    let second = r.add_submix("Voices");
+    r.track(0).mixer.output = Some(first);
+    r.submix(first).mixer.output = Some(second);
+    r.submix(second).solo = true;
+    r.submix(second).lane_mut(LANE_VOLUME).unwrap().keyframes = preview_fade();
+    check_moved_fade(r);
+}
+
+#[test]
+fn moved_audio_preview_follows_an_insert_on_a_send() {
+    let mut r = Rig::new(&[dc]);
+    let bus = r.add_submix("Return");
+    let mut send = TrackSend::new(bus);
+    send.pre_fader = true;
+    send.level = 0.0;
+    r.track(0).mixer.sends.push(send);
+    r.track(0).volume = -96.0;
+    let mut amp = kition_film_project::find_effect("amplify").unwrap().instance();
+    amp.param_mut("gain").unwrap().keyframes = preview_fade();
+    r.submix(bus).effects.push(amp);
+    check_moved_fade(r);
+}
+
+#[test]
+fn moved_audio_preview_reuses_a_static_route_despite_unrelated_automation() {
+    let mut r = Rig::new(&[dc]);
+    let other = r.add_submix("Unused");
+    r.submix(other).lane_mut(LANE_VOLUME).unwrap().keyframes = preview_fade();
+    r.track(0).mixer.mode = AutomationMode::Off;
+    r.track(0).lane_mut(LANE_VOLUME).unwrap().keyframes = preview_fade();
+    assert_eq!(moved_preview(&mut r, 0), moved_preview(&mut r, 12 * SR));
+}
+
+#[test]
 fn a_nest_at_another_sample_rate_keeps_its_pitch_and_timing() {
     // the nested sequence used to be read sample for sample: a 44.1 kHz nest in a 48 kHz
     // sequence played 8.8% fast and sharp
