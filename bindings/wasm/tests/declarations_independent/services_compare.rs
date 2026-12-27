@@ -4,7 +4,8 @@
 //! that snapshot; queue operations do not consume the current document. A queue run also asks the
 //! host how much room it has for numbered pictures and counts those it writes (export_tools.rs,
 //! spawn_export), and writes its caption file from the snapshot. The entry keeps the names of the files
-//! it left with the host, which lets go of them when it failed, was cancelled or leaves the queue.
+//! it left with the host, which lets go of them when it failed, was cancelled or leaves the queue, but
+//! not of what another export has written under the name since.
 use kition_film_kit::FilmDocument;
 use kition_kit::{EditorState, KitDocument};
 use serde_json::json;
@@ -45,7 +46,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     }
     let (source, reviewed) = match command {
         id if id.starts_with("shortcut.") => (include_str!("../../../../crates/engine/engine/src/shortcuts.rs"), 0x46bc7ea19964974c),
-        id if id.starts_with("export.") => (include_str!("../../../../crates/engine/engine/src/export_tools.rs"), 0xb7def10290f73d2e),
+        id if id.starts_with("export.") => (include_str!("../../../../crates/engine/engine/src/export_tools.rs"), 0xc9f7dff6cb1f0b68),
         "audio.toggleScrubbing" => (include_str!("../../../../crates/engine/engine/src/keyboard.rs"), 0x528c531af93c4c37),
         "audio.voiceover.settings" => (include_str!("../../../../crates/engine/engine/src/voiceover.rs"), 0x6fdf2a17895efc63),
         "audioMixing.deletePreset" => (include_str!("../../../../crates/engine/engine/src/audio_mixing.rs"), 0xb1baebaba7de2598),
