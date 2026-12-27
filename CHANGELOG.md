@@ -42,7 +42,8 @@
   on the next tracks below that have room for them, or on new ones. They overwrote what was on the tracks below.
 - Adding a vertex to make a second Mask Path keyframe moves it smoothly from the original edge.
   The mask used to hold its first shape and jump to the new one at the second keyframe.
-  Adding a corner also keeps curved edges intact at the other keyframes.
+  Adding a corner also keeps curved edges intact at the other keyframes, and the outline between two
+  of them where the edge is straight on the one and curved on the other.
 - Join Through Edits removes the fade-out and fade-in on the cut it heals. They used to play in
   the middle of the joined clip. Fades at the outer edges stay in place.
 - Trims, rolls, slides and speed changes keep audio and video fades on the new clip edges. If both
@@ -55,15 +56,19 @@
   Removing 150 one-frame captions at 30 fps could make later words light up 100 ms early.
 - Imported TTML and DFXP captions now include the start time of the body and stop when the body or
   enclosing division ends. They could appear early or stay on screen too long, even after export.
+  Text with an `end` and a `dur` stops at the earlier of the two, and text without a begin or an end
+  takes that of the element around it. It was left out of the import.
 - Multi-camera previews now respect the clip's Opacity masks. An untransformed camera angle could
   cover the whole frame even when the mask hid part of it.
 - Cross Dissolve and Morph Cut previews now fade out the first clip where the next clip is transparent
   or covers only part of the frame. Lower tracks show through the transition inside a nest too.
 - Without a duration, an agent's `timeline.place` refuses a source In at or past the item's end,
-  or outside a subclip's range. An empty source range could overwrite a frame or insert one.
+  or outside a subclip's range. An empty source range could overwrite a frame or insert one. The
+  end of an adjustment layer, a still or a matte without a length is after what is placed of it.
 - A locked track now protects titles from an agent's `graphics.set` and clips from changes to
   their names, labels and enabled state through `clip.set`. The disabled clip check offers the
-  agent a fix only when the track is unlocked.
+  agent a fix only when the track is unlocked. `effect.remove` leaves the clips of a locked track
+  alone too, for an agent and in the editor.
 - With Ripple Sequence Markers on, Q and W now remove markers in the trimmed range and move
   later markers with the clips. Undo restores the markers and clips together.
 - Mark Clip and Mark Selection clear earlier video and audio split points on the sequence.
@@ -74,7 +79,8 @@
 - Synchronize keeps its offset in sequence time. A 12-frame delay used to become 6 frames
   on a clip at double speed or 24 frames at half speed.
 - An MP4 or MOV export with AAC audio ends at the requested sample. Padding in the last audio packet
-  could extend the soundtrack past the picture.
+  could extend the soundtrack past the picture. At 23.976 and 29.97 fps up to a millisecond of sound
+  was missing at the end.
 - Undoing more than 100 steps keeps a project's comments and its document id: the next save wrote a new
   document without them. An undo that could only go back past somebody else's later change is refused, and so
   is the undo of a comment once more than 100 steps came after it: the message says to delete the comment itself.
@@ -86,7 +92,8 @@
 - Inserting a clip at a cut or inside a transition removes the transition it interrupts. The old
   dissolve could hide the inserted frames and a crossfade could play over the new gap.
 - A video transition with all its clips disabled leaves lower tracks visible. A dip could still cover them
-  with a solid colour.
+  with a solid colour. It no longer hides a second transition over the same frames, nor silences a second
+  audio fade.
 - A recording with several sounds, or a sequence that edits in as its clips, placed without a track named goes
   where all of its tracks have room. Only the first track was looked at, and the others overwrote what was on
   the tracks after it.
@@ -111,6 +118,8 @@
   use an old preview and play a track that had been muted inside the nest.
 - Moving a clip or nested sequence past a mute or fade now plays the mix at its new position.
   Render Audio could reuse the earlier sound even when mixer automation made it silent.
+  A rendered preview is also made again after the channels of the Mix change, after a clip with a keyed
+  level moves by a frame, and after the media of a subclip deep in nested sequences is replaced.
 - A disabled clip stays silent through fades and crossfades. Its sound could come back for the duration
   of the transition.
 - An import counts captions files and cuts, and names what it had to leave out of them.
@@ -169,6 +178,7 @@
   submix or mute automation. It could keep playing the previous mix.
 - Muting a track now keeps its clips from triggering ducking when the mixer silences the track.
   A muted dialogue track no longer stops `audio.bed` from finding an untyped voice on another track.
+  Generating ducking while the music is soloed finds its triggers. It cleared the keyframes.
 - An agent can remove an effect from a freshly inspected clip. If someone edits the effects
   after inspection, the removal reports a conflict and preserves that edit.
 - Editing the text on either half of a split title with `graphics.set` now preserves the

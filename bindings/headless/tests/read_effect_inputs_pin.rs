@@ -2,7 +2,7 @@
 mod common;
 use common::*;
 use kition_film_kit::FilmDocument;
-use kition_film_project::ItemId;
+use kition_film_project::{ClipId, ItemId, Track, TrackId, TrackKind};
 use kition_kit::KitDocument;
 use serde_json::{Value, json};
 
@@ -182,6 +182,79 @@ async fn effect_removal_checks_the_stack_but_allows_a_rename() {
             assert_eq!(first_matte(&after)["name"], "Renamed");
             assert_eq!(first_matte(&after)["effects"].as_array().unwrap().len(), 3);
         }
+        f.shutdown().await;
+    }
+}
+
+/// The kinds of the effects saved on `clip`, whichever track it is on.
+fn effects_on_disk(f: &Fixture, clip: u64) -> Vec<String> {
+    let saved = kdm_model::file::decode(&std::fs::read(f.file()).unwrap()).unwrap().project;
+    let (_, clip) = saved.sequences().find_map(|item| item.as_sequence()?.find_item(ClipId(clip))).unwrap();
+    clip.effects.iter().map(|effect| effect.effect.clone()).collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn effect_removal_is_refused_on_a_locked_track() {
+    for after_reading in [false, true] {
+        let f = Fixture::new(1);
+        let (sequence, _) = f.inspect().await;
+        let clip = v1(&sequence)[0];
+        let lock = |locked: bool| ("timeline.setTrack", json!({"track":"V1","locked":locked}));
+        f.colleague(&[("effect.apply", json!({"clips":[clip],"effect":"gaussianBlur"}))]);
+        if !after_reading {
+            f.colleague(&[lock(true)]);
+        }
+        let (_, basis) = f.read().await;
+        if after_reading {
+            f.colleague(&[lock(true)]);
+        }
+        let kept = std::fs::read(f.file()).unwrap();
+        let step = json!({"command":"effect.remove","params":{"id":clip_id(clip),"effect":0}});
+        let refusal = f.refused("run", json!({"basis":basis,"steps":[step]})).await;
+        let message = refusal["error"]["message"].as_str().unwrap();
+        if after_reading {
+            assert_eq!(refusal["error"]["code"], "conflict", "{refusal}");
+            assert!(message.contains(&f.track("V1").await), "the conflict does not name the track: {refusal}");
+        } else {
+            assert!(message.contains("locked"), "the refusal does not name the lock: {refusal}");
+        }
+        assert_eq!(std::fs::read(f.file()).unwrap(), kept, "a refused removal changed the film");
+        // unlocked again, the same step works
+        f.colleague(&[lock(false)]);
+        let (_, basis) = f.read().await;
+        f.ok("run", json!({"basis":basis,"steps":[step]})).await;
+        assert!(!effects_on_disk(&f, clip).contains(&"gaussianBlur".to_owned()));
+        f.shutdown().await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn effect_removal_follows_its_clip_to_a_new_track_unless_that_is_locked() {
+    for locked in [false, true] {
+        let f = Fixture::new(1);
+        let (sequence, _) = f.inspect().await;
+        let clip = v1(&sequence)[0];
+        f.colleague(&[("effect.apply", json!({"clips":[clip],"effect":"gaussianBlur"}))]);
+        let (_, basis) = f.read().await;
+        // Somebody moves the clip to a track that was not there when the agent looked.
+        rewrite(&f.file(), |project| {
+            let sequence = project.sequences().next().unwrap().id;
+            let item = project.sequence_mut(sequence).unwrap().video_tracks[0].items.remove(0);
+            let mut track = Track::new(TrackId(project.alloc_id()), TrackKind::Video, "Colleague lane".into());
+            track.items.push(item);
+            track.locked = locked;
+            project.sequence_mut(sequence).unwrap().video_tracks.push(track);
+        });
+        let kept = std::fs::read(f.file()).unwrap();
+        let step = json!({"command":"effect.remove","params":{"id":clip_id(clip),"effect":0}});
+        let run = json!({"basis":basis,"steps":[step]});
+        if locked {
+            f.refused("run", run).await;
+            assert_eq!(std::fs::read(f.file()).unwrap(), kept, "a refused removal changed the film");
+        } else {
+            f.ok("run", run).await;
+        }
+        assert_eq!(effects_on_disk(&f, clip).contains(&"gaussianBlur".to_owned()), locked);
         f.shutdown().await;
     }
 }

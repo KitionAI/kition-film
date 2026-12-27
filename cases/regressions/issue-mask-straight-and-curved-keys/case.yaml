@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-mask-straight-and-curved-keys
+feature: film.effects.keyframes
+intent: >-
+  Adding a vertex to a mask leaves the outline between two earlier keyframes as it was, also where
+  the edge is straight on the one and curved on the other.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/masks_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: a_vertex_on_a_later_key_leaves_the_shape_between_a_straight_and_a_curved_key }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

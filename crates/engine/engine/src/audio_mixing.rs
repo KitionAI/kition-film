@@ -392,10 +392,11 @@ fn trigger_envelope(triggers: &[&TrackItem], a0: i64, a1: i64, sr: u32, sources:
         .collect()
 }
 
-/// Possible triggers for both the bed's dialogue fallback and the ducking detector.
-/// The selected clips to edit may themselves sit on a muted track.
+/// Possible triggers for both the bed's dialogue fallback and the ducking detector: the clips on
+/// tracks that are heard in the Mix. A solo does not count, so a bed that is soloed to listen to it
+/// keeps its triggers. The selected clips to edit may themselves sit on a muted track.
 pub fn ducking_sources(seq: &Sequence) -> impl Iterator<Item = &TrackItem> {
-    kition_film_render::mixer::active_audio_tracks(seq).flat_map(|track| &track.items)
+    kition_film_render::mixer::heard_audio_tracks(seq).flat_map(|track| &track.items)
 }
 
 fn generate_ducking(s: &mut Session, p: &Value) -> Result<Value> {

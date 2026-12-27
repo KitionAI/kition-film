@@ -39,7 +39,7 @@
 //! size and rate match the sequence. Green (a valid preview exists) is decided by the preview
 //! store, which knows which hashes have files.
 
-use kition_film_project::{ClipId, ItemId, ItemKind, Project, Sequence, TrackItem, Transition};
+use kition_film_project::{ClipId, ItemId, ItemKind, Project, Sequence, TrackId, TrackItem, Transition};
 use kition_media_time::{FrameRate, Tick};
 use serde::Serialize;
 
@@ -113,15 +113,9 @@ fn layers_at<'a>(seq: &'a Sequence, t: Tick) -> Vec<Layer<'a>> {
         if !tr.enabled {
             continue;
         }
-        if let Some(x) = tr.transitions.iter().find(|x| x.range().contains(t)) {
-            let a = x.from.and_then(|id| tr.item(id)).filter(|i| i.enabled);
-            let b = x.to.and_then(|id| tr.item(id)).filter(|i| i.enabled);
-            if a.is_some() || b.is_some() {
-                out.push(Layer::Transition(ti, x, a, b));
-            }
-            continue;
-        }
-        if let Some(it) = tr.item_at(t).filter(|i| i.enabled) {
+        if let Some((x, a, b)) = tr.transition_at(t) {
+            out.push(Layer::Transition(ti, x, a, b));
+        } else if let Some(it) = tr.item_at(t).filter(|i| i.enabled) {
             out.push(Layer::Item(ti, it));
         }
     }
@@ -222,27 +216,24 @@ pub struct AudioSegment {
 }
 
 /// Audio segments of sequence `seq_id`: cut at every audio clip and audio transition edge. The
-/// hash covers the mix-wide state (master volume/effects, every track's output/mute/solo/volume/pan/
-/// effects) and, per track, the clip or transition heard, relative to the segment start. Effect
-/// tails (delay, reverb) carried across a cut from the previous segment are not part of the hash.
+/// hash covers the mix-wide state (master channels/volume/effects, every track's output/mute/solo/
+/// volume/pan/effects) and, per track, the clip or transition heard, relative to the segment start.
+/// Effect tails (delay, reverb) carried across a cut from the previous segment are not part of the hash.
 /// A nest contributes the audio of its source sequence, including its mixer and routing.
-/// When a contributing track feeds automation in sequence time, the start sample matters too.
+/// When a contributing track feeds automation in sequence time, the start sample matters too; of a
+/// clip with keyframes of its own, where the start lies on the grid its levels change on.
 pub fn audio_segments(project: &Project, seq_id: ItemId) -> Vec<AudioSegment> {
     let Some(seq) = project.sequence(seq_id) else { return Vec::new() };
     let sr = seq.settings.sample_rate.max(1) as i64;
-    let ceil = |t: Tick| {
-        let s = t.to_units_floor(sr);
-        if Tick::from_units(s, sr) < t { s + 1 } else { s }
-    };
+    // the mixer starts and ends a clip or a transition on the sample its time falls in
+    let sample = |t: Tick| t.to_units_floor(sr);
     let mut cuts: Vec<i64> = Vec::new();
     for tr in &seq.audio_tracks {
         for it in &tr.items {
-            cuts.push(ceil(it.start));
-            cuts.push(ceil(it.end()));
+            cuts.extend([sample(it.start), sample(it.end())]);
         }
         for x in &tr.transitions {
-            cuts.push(ceil(x.start));
-            cuts.push(ceil(x.end()));
+            cuts.extend([sample(x.start), sample(x.end())]);
         }
     }
     cuts.sort_unstable();
@@ -252,7 +243,7 @@ pub fn audio_segments(project: &Project, seq_id: ItemId) -> Vec<AudioSegment> {
     let active: Vec<_> = crate::mixer::active_audio_tracks(seq).collect();
     let any_solo = seq.audio_tracks.iter().any(|t| t.solo);
     let mut global = Fnv128::new();
-    global.json(&(HASH_VERSION, "audio", sr, seq.master_volume, &seq.master_effects, &seq.master_mixer, any_solo));
+    global.json(&(HASH_VERSION, "audio", sr, seq.settings.audio_master, seq.master_volume, &seq.master_effects, &seq.master_mixer, any_solo));
     for (ti, tr) in seq.audio_tracks.iter().enumerate() {
         global.json(&(ti, tr.enabled, tr.muted, tr.solo, tr.volume, tr.pan, tr.channels, &tr.effects, &tr.mixer));
     }
@@ -272,29 +263,39 @@ pub fn audio_segments(project: &Project, seq_id: ItemId) -> Vec<AudioSegment> {
         h.json(&(b - a));
         let mut heard = false;
         for (ti, &tr) in active.iter().enumerate() {
-            if let Some(x) = tr.transitions.iter().find(|x| x.range().contains(t)) {
+            let mut fades = false;
+            for x in tr.transitions.iter().filter(|x| sample(x.start) <= a && a < sample(x.end())) {
+                let sides = tr.enabled_sides(x);
+                if sides.iter().all(Option::is_none) {
+                    continue;
+                }
+                fades = true;
                 let mut xc = x.clone();
                 xc.id = Default::default();
                 xc.start -= t;
                 xc.from = None;
                 xc.to = None;
                 h.json(&("transition", ti, &xc));
-                for side in [x.from, x.to] {
-                    match side.and_then(|id| tr.item(id)).filter(|i| i.enabled) {
+                for side in sides {
+                    match side {
                         Some(it) => {
                             hash_audio_item(&mut h, project, it, t, 0, &mut nests);
-                            heard = true;
-                            uses_time |= timed.contains(&tr.id);
+                            hash_audio_grid(&mut h, it, a);
                         }
                         None => h.json(&"none"),
                     }
                 }
-            } else if let Some(it) = tr.item_at(t).filter(|i| i.enabled) {
+            }
+            if !fades {
+                // items are sorted by start
+                let i = tr.items.partition_point(|i| sample(i.start) <= a);
+                let Some(it) = i.checked_sub(1).map(|i| &tr.items[i]).filter(|i| i.enabled && a < sample(i.end())) else { continue };
                 h.json(&("item", ti));
                 hash_audio_item(&mut h, project, it, t, 0, &mut nests);
-                heard = true;
-                uses_time |= timed.contains(&tr.id);
+                hash_audio_grid(&mut h, it, a);
             }
+            heard = true;
+            uses_time |= timed.contains(&tr.id);
         }
         if heard {
             if uses_time {
@@ -329,9 +330,17 @@ fn hash_clip(h: &mut Fnv128, it: &TrackItem, origin: Tick) {
     h.json(&c);
 }
 
-// Repeated uses of a sequence at a given depth share the same mix. Depth matters
-// because the mixer stops following nests at MAX_NEST_DEPTH.
-type AudioNests = std::collections::HashMap<(ItemId, u32), u128>;
+/// Where sample `a` lies between two updates of a clip's own keyframed sound. The same clip moved by
+/// a part of that grid takes its levels from other times of its media.
+fn hash_audio_grid(h: &mut Fnv128, it: &TrackItem, a: i64) {
+    if let Some(grid) = crate::audio::keyframe_grid(it) {
+        h.json(&("grid", a.rem_euclid(grid)));
+    }
+}
+
+// Repeated uses of a sequence at a given depth share the same mix, for each set of camera tracks
+// they play. Depth matters because the mixer stops following nests at MAX_NEST_DEPTH.
+type AudioNests = std::collections::HashMap<(ItemId, u32, Option<Vec<TrackId>>), u128>;
 
 fn hash_audio_item(h: &mut Fnv128, project: &Project, it: &TrackItem, origin: Tick, depth: u32, nests: &mut AudioNests) {
     let Some(seq) = project.sequence(it.item) else {
@@ -343,15 +352,18 @@ fn hash_audio_item(h: &mut Fnv128, project: &Project, it: &TrackItem, origin: Ti
         h.json(&"deep");
         return;
     }
-    let key = (it.item, depth);
+    // Of the cameras only the tracks that play matter: not their names, nor which the grid shows.
+    let audible = seq.multicam.as_ref().map(|mc| mc.audible_tracks(it.multicam_angle(seq)));
+    let key = (it.item, depth, audible);
     let digest = if let Some(&cached) = nests.get(&key) {
         cached
     } else {
         let mut mix = Fnv128::new();
-        mix.json(&(seq.settings.sample_rate, seq.settings.audio_master, &seq.multicam));
+        mix.json(&(seq.settings.sample_rate, seq.settings.audio_master));
         mix.json(&(seq.master_volume, &seq.master_effects, &seq.master_mixer, &seq.submix_tracks));
         for tr in &seq.audio_tracks {
-            mix.json(&(tr.id, tr.enabled, tr.muted, tr.solo, tr.volume, tr.pan, tr.channels, &tr.effects, &tr.mixer));
+            let muted = tr.muted || key.2.as_ref().is_some_and(|on| !on.contains(&tr.id));
+            mix.json(&(tr.id, tr.enabled, muted, tr.solo, tr.volume, tr.pan, tr.channels, &tr.effects, &tr.mixer));
             mix.json(&tr.transitions);
             for child in &tr.items {
                 hash_audio_item(&mut mix, project, child, Tick::ZERO, depth + 1, nests);
@@ -363,12 +375,24 @@ fn hash_audio_item(h: &mut Fnv128, project: &Project, it: &TrackItem, origin: Ti
     h.json(&("nested-audio", digest));
 }
 
-fn hash_source(h: &mut Fnv128, project: &Project, id: ItemId, depth: u32) {
-    let Some(pi) = project.item(id) else {
-        h.json(&"missing");
-        return;
+fn hash_source(h: &mut Fnv128, project: &Project, mut id: ItemId, depth: u32) {
+    // A subclip is no nest: its media plays however deep it lies. A damaged project can point one
+    // at itself, so as many are followed as `Project::resolve_media` does.
+    let mut subclips = 0;
+    let pi = loop {
+        let Some(pi) = project.item(id) else {
+            h.json(&"missing");
+            return;
+        };
+        let ItemKind::Subclip { parent, range, .. } = &pi.kind else { break pi };
+        h.json(&("subclip", range));
+        subclips += 1;
+        if subclips == 16 {
+            return;
+        }
+        id = *parent;
     };
-    if depth > 8 {
+    if depth > crate::MAX_NEST_DEPTH {
         h.json(&"deep");
         return;
     }
@@ -384,10 +408,8 @@ fn hash_source(h: &mut Fnv128, project: &Project, id: ItemId, depth: u32) {
                 h.json(&pi.name);
             }
         }
-        ItemKind::Subclip { parent, range, .. } => {
-            h.json(&("subclip", range));
-            hash_source(h, project, *parent, depth + 1);
-        }
+        // followed to its media above
+        ItemKind::Subclip { .. } => {}
         ItemKind::AdjustmentLayer { .. } => h.json(&("adjustment", &pi.kind)),
         ItemKind::Graphic { .. } => h.json(&("graphic", &pi.kind)),
         ItemKind::Sequence(s) => {

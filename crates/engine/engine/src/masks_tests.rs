@@ -584,3 +584,42 @@ fn curved_mask_edge_when_creating_the_second_key() {
 fn curved_mask_edge_closing_the_path_at_an_existing_key() {
     check_curved_mask_edge(3, true);
 }
+
+#[test]
+fn a_vertex_on_a_later_key_leaves_the_shape_between_a_straight_and_a_curved_key() {
+    use kition_film_project::mask::cubic;
+
+    let (mut s, clip) = demo();
+    let seq = s.active_sequence().unwrap();
+    let start = seq.find_item(clip).unwrap().1.start;
+    let rate = seq.settings.frame_rate;
+    s.set_playhead(start);
+    s.execute("mask.add", json!({"shape": "rectangle", "center": [400, 400], "size": [200, 200]})).unwrap();
+    s.execute("effect.toggleAnimation", json!({"clip": clip.0, "effect": "opacity", "mask": 0, "param": "path"})).unwrap();
+    // the top edge is straight on the first key and bent on the second
+    s.set_playhead(start + rate.tick_of(10));
+    s.execute("mask.moveVertex", json!({"vertex": 0, "handle": "out", "delta": [0, 100], "breakHandles": true})).unwrap();
+    s.execute("mask.moveVertex", json!({"vertex": 1, "handle": "in", "delta": [0, 100], "breakHandles": true})).unwrap();
+    let path_at = |s: &mut Session, frame: i64| {
+        let time = start + rate.tick_of(frame);
+        let list = s.execute("mask.list", json!({"clip": clip.0, "time": time.0})).unwrap();
+        crate::masks::path_from_json(&list["masks"][0]["path"]).unwrap()
+    };
+    let before: Vec<_> = (0..=10).map(|f| path_at(&mut s, f)).collect();
+
+    s.set_playhead(start + rate.tick_of(20));
+    s.execute("mask.addVertex", json!({"after": 0, "at": [400, 250]})).unwrap();
+    assert!(path_at(&mut s, 20).vertices[1].is_corner());
+    for (frame, before) in (0..=10).zip(&before) {
+        let [a, b, c, d] = before.segments()[0];
+        let split = path_at(&mut s, frame).segments();
+        assert_eq!(split.len(), 5, "frame {frame}");
+        for (half, [p, q, r, s]) in split[..2].iter().copied().enumerate() {
+            for t in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                let want = cubic(a, b, c, d, (half as f64 + t) * 0.5);
+                let got = cubic(p, q, r, s, t);
+                assert!((got - want).length() < 1e-6, "the outline moved at frame {frame}: {got:?} != {want:?}");
+            }
+        }
+    }
+}

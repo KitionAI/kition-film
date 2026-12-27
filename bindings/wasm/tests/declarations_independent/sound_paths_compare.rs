@@ -24,7 +24,7 @@ pub const PATHS: &[(&str, &str)] = &[
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/audio_mixing.rs")) == 0x60754b3a18b2ac52
+        && hash(include_str!("../../../../crates/engine/engine/src/audio_mixing.rs")) == 0xe26f2a9a48cf09ee
         && hash(include_str!("../../../../crates/engine/engine/src/mixer.rs")) == 0xabfef10174b9533f
 }
 
@@ -114,6 +114,8 @@ fn expected(project: &Project, sequence: u64, q: &Sequence, command: &str, param
                 )
                 .positions(["start", "duration"]),
             );
+            // the level of a trigger is measured with its gain and effects
+            want.premises.push(leaf(clip.id.0, ["gain", "effects"]));
             source(&mut want, project, clip.item);
         }
     }
@@ -211,4 +213,9 @@ fn sound_paths_compare_target_precedence_link_closure_gain_modes_reconciliation_
     doc.execute("mixer.setStrip", json!({"strip":"A1","muted":true})).unwrap();
     let facts = doc.derived(&[json!(sequence)], &["duckingSourceIds".into()]).unwrap();
     assert_eq!(facts.iter().find(|fact| fact.id == json!(sequence)).unwrap().values["duckingSourceIds"], json!([clips[3]]));
+    // Both are facts a call rests on, not something a read gives.
+    let schema: Value = serde_json::from_str(include_str!("../../../../crates/kdm/kdm-model/model/schema.json")).unwrap();
+    for name in ["audioClipIds", "duckingSourceIds"] {
+        assert_eq!(schema["types"]["Item"]["derived"][name]["premiseOnly"], true, "{name}");
+    }
 }

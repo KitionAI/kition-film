@@ -380,14 +380,12 @@ fn place(s: &mut Session, p: &Value) -> Res {
     let insert = bool_of(C, p, "insert")?.unwrap_or(false);
     // The In and Out points a person marked on the item are theirs, for what they place: here it plays
     // from its own start (a subclip's in its media) to its own end.
+    // A still, a matte without a length and an adjustment layer end too, after what the engine places of them.
+    let length = s.project.item(it).map(|item| kition_film_engine::commands::item_length(s, item)).filter(|length| *length > Tick::ZERO);
     let (own_start, own_end, marked) = match s.project.item(it).map(|item| &item.kind) {
         Some(ItemKind::Subclip { range, .. }) => (range.start, Some(range.end()), false),
-        Some(ItemKind::Media(media)) => {
-            // Stills and generators without a length use the editor's default duration.
-            let finite = !matches!(media.info.kind, kition_media_source::MediaKind::Still) && media.duration() > Tick::ZERO;
-            (Tick::ZERO, finite.then_some(media.duration()), media.mark_out.is_some())
-        }
-        _ => (Tick::ZERO, None, false),
+        Some(ItemKind::Media(media)) => (Tick::ZERO, length, media.mark_out.is_some()),
+        _ => (Tick::ZERO, length, false),
     };
     let source_in = match p.get("sourceIn").filter(|v| !v.is_null()) {
         Some(v) => time_of(v, "sourceIn").map_err(|why| bad(C, why))?,
@@ -1249,7 +1247,12 @@ fn effect_set(s: &mut Session, p: &Value) -> Res {
 
 fn effect_remove(s: &mut Session, p: &Value) -> Res {
     const C: &str = "effect.remove";
-    let (seq, _, id, _) = clip(s, C, need(C, p, "id")?, "id")?;
+    let (seq, track, id, _) = clip(s, C, need(C, p, "id")?, "id")?;
+    // As clip.set: it rests on a lock that stops it, not on that of an open track, which somebody may
+    // have made since and moved the clip to.
+    if track_in(s, seq, track).is_some_and(|track| track.locked) {
+        unlocked(s, C, seq, &[id], &[id])?;
+    }
     let it = clip_in(s, seq, id).ok_or_else(|| bad(C, "no such clip"))?;
     let at = effect_index(C, it, need(C, p, "effect")?)?;
     if it.effects[at].def().is_some_and(|d| d.intrinsic) {
@@ -1905,7 +1908,7 @@ pub(crate) const SPECS: &[Spec] = &[
                 "item": id_of("item", true, "The item placed."),
                 "track": id_of("track", true, "The video or audio track."),
                 "start": time_member(true, "Where the clip starts on the sequence."),
-                "sourceIn": time_member(false, "The item's own time the clip starts showing (its start by default)."),
+                "sourceIn": time_member(false, "The item's own time the clip starts showing (its start by default; for a subclip, a time in its media). Without `duration` it lies before the item's end, and not before a subclip's start."),
                 "duration": time_member(false, "The clip's length. Without it the clip goes to the item's end, past an Out point a person marked on it."),
                 "insert": flag("Open room at `start`, on this track and every other one that is unlocked and synced, instead of overwriting."),
             })

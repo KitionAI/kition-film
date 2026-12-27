@@ -501,6 +501,105 @@ fn audio_preview_routing_mute_automation() {
 }
 
 #[test]
+fn audio_preview_follows_the_channels_of_the_mix() {
+    let mut r = Rig::with_channels(&[chan_dc], 6);
+    let stereo = (mix_all(&r, 0, 64).len(), crate::preview::audio_segments(&r.p, r.seq));
+    set_master_51(&mut r);
+    let surround = (mix_all(&r, 0, 64).len(), crate::preview::audio_segments(&r.p, r.seq));
+    assert_eq!((stereo.0, surround.0), (2, 6));
+    assert_eq!((stereo.1.len(), surround.1.len()), (1, 1));
+    assert_ne!(stereo.1[0].hash, surround.1[0].hash, "a 5.1 mix reused its stereo preview");
+}
+
+/// A clip's own keyframes set its level on a grid of the sequence's samples. Moved by a part of that
+/// grid, the clip takes its levels from other times of its media and sounds different.
+#[test]
+fn moved_audio_preview_follows_keyed_levels_on_their_grid() {
+    let sound = |r: &mut Rig, start: i64| {
+        r.track(0).items[0].start = Tick::from_units(start, SR);
+        let segments = crate::preview::audio_segments(&r.p, r.seq);
+        (segments[0].hash.clone(), r.mix(start, 4000))
+    };
+    let fade = |r: &mut Rig| {
+        let level = r.track(0).items[0].effect_mut("volume").unwrap().param_mut("level").unwrap();
+        level.keyframes = vec![kf(0, -40.0), kf(4000, 0.0)];
+    };
+    // one frame at 24 fps is 2000 samples: not a whole number of 64-sample blocks
+    let frame = FrameRate::FPS_24.tick_of(1).to_units_floor(SR);
+    assert_eq!((frame, frame % 64), (2000, 16));
+    let mut r = Rig::new(&[dc]);
+    assert_eq!(sound(&mut r, 0), sound(&mut r, frame), "a steady clip sounds the same anywhere");
+    fade(&mut r);
+    let first = sound(&mut r, 0);
+    let moved = sound(&mut r, frame);
+    assert_ne!(first.1, moved.1);
+    assert_ne!(first.0, moved.0, "a moved fade reused the levels of its old place");
+    // four frames are a whole number of blocks
+    assert_eq!(sound(&mut r, 4 * frame), first);
+    // a disabled Volume sets no level
+    r.track(0).items[0].effect_mut("volume").unwrap().enabled = false;
+    assert_eq!(sound(&mut r, 0), sound(&mut r, frame));
+}
+
+#[test]
+fn audio_preview_starts_on_the_sample_the_mix_does() {
+    let mut r = Rig::new(&[dc]);
+    let rate = FrameRate::FPS_29_97;
+    // frame 1 is at sample 1601.6, frame 101 at 161761.6
+    r.track(0).items[0].start = rate.tick_of(1);
+    r.track(0).items[0].duration = rate.tick_of(100);
+    let segments = crate::preview::audio_segments(&r.p, r.seq);
+    assert_eq!(segments.iter().map(|s| (s.first_sample, s.samples)).collect::<Vec<_>>(), [(1601, 160_160)]);
+    let [l, _] = r.mix(0, 161_800);
+    let heard = |i: usize| l[i] != 0.0;
+    assert!(!heard(1600) && heard(1601) && heard(161_760) && !heard(161_761), "the key covers other samples than the mix");
+}
+
+/// Two fades may cover the same samples when the clip between them is short. One whose clips are
+/// disabled must not silence the other, whichever comes first in the track.
+#[test]
+fn a_fade_between_disabled_clips_leaves_the_next_one_audible() {
+    use kition_film_project::{Transition, TransitionId, find_effect};
+
+    let mut r = Rig::new(&[dc1, dc2, dc4]);
+    let mut items: Vec<_> = (0..3).map(|k| r.track(k).items.remove(0)).collect();
+    for (item, (start, len)) in items.iter_mut().zip([(0, 24), (24, 2), (26, 24)]) {
+        item.start = FrameRate::FPS_24.tick_of(start);
+        item.duration = FrameRate::FPS_24.tick_of(len);
+        item.enabled = start == 26;
+    }
+    let ids: Vec<_> = items.iter().map(|i| i.id).collect();
+    let fade = |id, start, from: usize, to: usize| Transition {
+        id: TransitionId(id),
+        effect: find_effect("constantGain").unwrap().instance(),
+        start: FrameRate::FPS_24.tick_of(start),
+        duration: FrameRate::FPS_24.tick_of(12),
+        from: Some(ids[from]),
+        to: Some(ids[to]),
+        align: Default::default(),
+        reverse: false,
+    };
+    let (silent, heard) = (fade(998, 18, 0, 1), fade(999, 20, 1, 2));
+    r.track(0).items = items;
+    r.track(0).transitions = vec![heard.clone()];
+    let start = 18 * 2000;
+    let alone = r.mix(start, 40_000);
+    assert!(alone[0][9 * 2000] > 0.2, "the last clip is fading in at frame 27");
+    for order in [vec![silent.clone(), heard.clone()], vec![heard, silent]] {
+        r.track(0).transitions = order;
+        assert!(r.mix(start, 40_000) == alone, "a silent fade cut the one beside it");
+        let segments = crate::preview::audio_segments(&r.p, r.seq);
+        let covers = |frame: i64| segments.iter().any(|s| s.first_sample <= frame * 2000 && frame * 2000 < s.first_sample + s.samples);
+        assert!(!covers(19) && covers(20) && covers(29) && covers(49), "{segments:?}");
+    }
+    // nor does it silence a clip that has no fade
+    r.track(0).transitions.clear();
+    let plain = r.mix(start, 40_000);
+    r.track(0).transitions.push(fade(998, 18, 0, 1));
+    assert!(r.mix(start, 40_000) == plain, "a silent fade cut the clip after it");
+}
+
+#[test]
 fn disabled_tracks_silence_output_and_sends() {
     use crate::preview::audio_segments;
 
@@ -1199,4 +1298,68 @@ fn a_nest_trimmed_in_starts_later_in_its_sequence() {
     let start = 48_000;
     let mix = mix_graph(&p, p.sequence(outer).unwrap(), start, 4800, &map, None);
     assert!(worst(&mix, start, 8, |t| tone.at(t + 3.0)) < 0.01);
+}
+
+#[test]
+fn audio_preview_follows_the_media_of_a_subclip_in_the_deepest_nest() {
+    let (mut p, outer, mut map, tone) = nested_tone(48_000);
+    let second = TimeRange::new(Tick::ZERO, Tick(TICKS_PER_SECOND));
+    let inner = p.sequence(outer).unwrap().audio_tracks[0].items[0].item;
+    let media = p.sequence(inner).unwrap().audio_tracks[0].items[0].item;
+    let subclip = p.add_item("sub", Label::Iris, ItemKind::Subclip { parent: media, range: second, restrict_trims: false }, None);
+    map.0.insert(subclip, tone);
+    p.sequence_mut(inner).unwrap().audio_tracks[0].items[0].item = subclip;
+    // `outer` holds one nest; wrap it until the sound is as deep as the mixer follows
+    let mut top = outer;
+    for _ in 1..crate::MAX_NEST_DEPTH {
+        let parent = p.new_sequence("wrap", SequenceSettings::default(), 0, 1, None);
+        let nest = p.make_track_item(top, TrackKind::Audio, Tick::ZERO, second, FrameRate::FPS_24).unwrap();
+        p.sequence_mut(parent).unwrap().audio_tracks[0].items.push(nest);
+        top = parent;
+    }
+    let peak = mix_graph(&p, p.sequence(top).unwrap(), 0, 480, &map, None).channels[0].iter().fold(0.0f32, |v, s| v.max(s.abs()));
+    assert!(peak > 0.4, "the deepest nest is heard: {peak}");
+    let before = crate::preview::audio_segments(&p, top);
+    let ItemKind::Media(clip) = &mut p.item_mut(media).unwrap().kind else { unreachable!() };
+    clip.media = MediaRef::File { path: "/other.wav".into() };
+    assert_ne!(crate::preview::audio_segments(&p, top)[0].hash, before[0].hash, "relinked media kept its old preview");
+}
+
+#[test]
+fn nested_audio_preview_follows_the_cameras_that_play_only() {
+    use crate::preview::audio_segments;
+    use kition_film_project::multicam::{Camera, MulticamAudio, MulticamSel, MulticamSource};
+
+    let (mut p, outer, map, _) = nested_tone(48_000);
+    let inner = p.sequence(outer).unwrap().audio_tracks[0].items[0].item;
+    let seq = p.sequence(inner).unwrap();
+    let (video, audio) = (seq.video_tracks[0].id, seq.audio_tracks[0].id);
+    let second = Track::new(TrackId(p.alloc_id()), TrackKind::Audio, "A2".into());
+    let camera = |name: &str, audio| Camera { name: name.into(), video_track: Some(video), audio_tracks: vec![audio], enabled: true, source: None };
+    let cameras = vec![camera("Wide", audio), camera("Close", second.id)];
+    let seq = p.sequence_mut(inner).unwrap();
+    seq.audio_tracks.push(second);
+    seq.multicam = Some(MulticamSource { cameras, audio: MulticamAudio::SwitchAudio, sync: String::new() });
+    p.sequence_mut(outer).unwrap().audio_tracks[0].items[0].multicam = Some(MulticamSel { enabled: true, angle: 0 });
+    let heard = |p: &Project| mix_graph(p, p.sequence(outer).unwrap(), 0, 480, &map, None).channels[0].iter().any(|s| s.abs() > 0.4);
+    let before = audio_segments(&p, outer);
+    assert!(heard(&p));
+
+    // the name of a camera and whether the grid shows it are not heard
+    let cameras = |p: &mut Project, f: fn(&mut MulticamSource)| f(p.sequence_mut(inner).unwrap().multicam.as_mut().unwrap());
+    cameras(&mut p, |m| {
+        m.cameras[0].name = "Left".into();
+        m.cameras[1].enabled = false;
+    });
+    assert!(heard(&p));
+    assert_eq!(audio_segments(&p, outer), before);
+    // the angle that plays is
+    p.sequence_mut(outer).unwrap().audio_tracks[0].items[0].multicam = Some(MulticamSel { enabled: true, angle: 1 });
+    assert!(!heard(&p));
+    let other = audio_segments(&p, outer);
+    assert_ne!(other[0].hash, before[0].hash);
+    // until every camera is heard
+    cameras(&mut p, |m| m.audio = MulticamAudio::AllCameras);
+    assert!(heard(&p));
+    assert_ne!(audio_segments(&p, outer)[0].hash, other[0].hash);
 }

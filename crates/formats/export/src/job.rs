@@ -423,6 +423,11 @@ impl Exporter {
         let file = Out::create(&self.settings)?;
         let mut opts = WriterOptions::new(self.brand);
         opts.metadata = self.settings.metadata.udta();
+        // Presentation lengths are written in the movie's clock, rounded down. In milliseconds that
+        // cut up to a millisecond of real sound off the end of an export at 23.976 or 29.97 fps
+        if let Some(a) = &self.audio {
+            opts.movie_timescale = a.sr;
+        }
         let mut mux = Mp4Writer::new(file, opts).map_err(|e| ExportError::Io(e.to_string()))?;
         let mut vcfg = TrackConfig::new(self.venc.sample_entry(), self.venc.timescale());
         vcfg.media_start = self.venc.media_start();

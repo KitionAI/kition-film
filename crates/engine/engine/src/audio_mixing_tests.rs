@@ -340,6 +340,76 @@ fn ducking_ignores_muted_tracks_when_choosing_triggers() {
     assert_eq!(triggers(&mut s), json!([cue]));
 }
 
+/// A solo is for listening: it does not take the dialogue away from the music it ducks.
+#[test]
+fn ducking_keeps_the_triggers_of_a_soloed_bed() {
+    let dialogue = speech(6.0, 0.4, |t| (2.0..4.0).contains(&t));
+    let (mut s, c) = session_with(&[(dialogue, 0.0), (tone(6.0, 220.0, 0.2), 0.0)]);
+    s.execute("audioMixing.setType", json!({"clips": [c[0].0], "kind": "dialogue"})).unwrap();
+    s.execute("audioMixing.setType", json!({"clips": [c[1].0], "kind": "music"})).unwrap();
+    let duck = |s: &mut Session| s.execute("audioMixing.generateDucking", json!({"clips": [c[1].0]})).unwrap()["clips"][0].clone();
+    let levels = |s: &Session| item(s, c[1]).effect("volume").unwrap().param("level").unwrap().keyframes.clone();
+    let open = duck(&mut s);
+    let keys = levels(&s);
+    assert_eq!((open["triggers"].clone(), keys.len()), (json!([c[0].0]), 4));
+    s.execute("mixer.setStrip", json!({"strip": "A2", "solo": true})).unwrap();
+    assert_eq!(duck(&mut s), open, "soloing the music took its triggers away");
+    assert_eq!(levels(&s), keys);
+}
+
+/// The clips on a track trigger ducking while there is a way for them into the Mix.
+#[test]
+fn ducking_follows_the_open_routes_into_the_mix() {
+    use kition_film_project::{Sequence, Track, TrackId, TrackKind, TrackSend};
+
+    let clip = json!({"video": false, "audio": true, "duration": Tick::from_units(3, 1).0});
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"name": "duck", "audio": 2, "video": 1})).unwrap();
+    let mut place = |track: &str, kind: &str| {
+        let item = s.execute("item.newOfflineFile", clip.clone()).unwrap();
+        let id = s.execute("timeline.place", json!({"item": item["item"], "audioTrack": track, "time": 0})).unwrap()["clips"][0].clone();
+        s.execute("audioMixing.setType", json!({"clips": [id], "kind": kind})).unwrap();
+        id
+    };
+    let (cue, bed) = (place("A1", "dialogue"), place("A2", "music"));
+    let seq = s.state.active_sequence.unwrap();
+    let bus = TrackId(9001);
+    let edit = |s: &mut Session, f: &dyn Fn(&mut Sequence)| {
+        s.edit("Route", |p, _| {
+            f(p.sequence_mut(seq).unwrap());
+            Ok(())
+        })
+        .unwrap()
+    };
+    let triggers = |s: &mut Session| s.execute("audioMixing.generateDucking", json!({"clips": [bed]})).unwrap()["clips"][0]["triggers"].clone();
+
+    // a muted track with a send from before its fader is still heard
+    edit(&mut s, &|q| {
+        q.submix_tracks.push(Track::new(bus, TrackKind::Audio, "Voices".into()));
+        let mut send = TrackSend::new(bus);
+        send.pre_fader = true;
+        q.audio_tracks[0].mixer.sends.push(send);
+        q.audio_tracks[0].muted = true;
+    });
+    assert_eq!(triggers(&mut s), json!([cue]), "the send of a muted track is heard");
+    edit(&mut s, &|q| q.audio_tracks[0].mixer.sends[0].muted = true);
+    assert_eq!(triggers(&mut s), json!([]), "a muted send is not heard");
+    edit(&mut s, &|q| {
+        q.audio_tracks[0].mixer.sends[0].muted = false;
+        q.submix_tracks[0].muted = true;
+    });
+    assert_eq!(triggers(&mut s), json!([]), "a send into a muted submix is not heard");
+    // nor is a track that plays into a muted submix
+    edit(&mut s, &|q| {
+        q.audio_tracks[0].mixer.sends.clear();
+        q.audio_tracks[0].mixer.output = Some(bus);
+        q.audio_tracks[0].muted = false;
+    });
+    assert_eq!(triggers(&mut s), json!([]));
+    edit(&mut s, &|q| q.submix_tracks[0].muted = false);
+    assert_eq!(triggers(&mut s), json!([cue]));
+}
+
 #[test]
 fn ducking_generates_volume_keyframes_under_dialogue() {
     // dialogue in [2, 4] and [6, 7.5] s; music for 10 s

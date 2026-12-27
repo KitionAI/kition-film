@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-ttml-implicit-times
+feature: film.captions.edit
+intent: >-
+  A TTML element with both an `end` and a `dur` stops at the earlier of the two. A paragraph or a
+  span without a begin or an end takes that of the element around it; its text was left out of the
+  import.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/captions/tests/roundtrip.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-captions, test: roundtrip, filter: ttml_stops_at_the_earlier_of_end_and_dur }
+  - cargo-test: { package: kition-film-captions, test: roundtrip, filter: ttml_text_without_a_bound_takes_the_one_of_its_container }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

@@ -82,13 +82,17 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         let from = track.transitions.partition_point(|tr| tr.end() <= time);
         let to = track.transitions.partition_point(|tr| tr.start <= time).max(from);
         window(&mut answer, track.id.0, "transitions", from, to, time);
-        if let Some(transition) = track.transitions.iter().find(|tr| tr.range().contains(time)) {
+        // Which transition shows is decided by the enabled clips of each one over the time.
+        for transition in track.transitions.iter().filter(|tr| tr.range().contains(time)) {
             answer.objects.push(json!(transition.id.0));
             answer.premises.push(Premise::on(json!(transition.id.0)));
             for clip in [transition.from, transition.to].into_iter().flatten().filter_map(|id| track.item(id)) {
                 picture(session, clip, &mut answer);
             }
-        } else if let Some(clip) = track.item_at(time) {
+        }
+        if track.transition_at(time).is_none()
+            && let Some(clip) = track.item_at(time)
+        {
             answer.objects.push(json!(clip.id.0));
             picture(session, clip, &mut answer);
         }

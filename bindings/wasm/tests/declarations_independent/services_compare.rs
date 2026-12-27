@@ -49,9 +49,9 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         id if id.starts_with("export.") => (include_str!("../../../../crates/engine/engine/src/export_tools.rs"), 0xff73867d4cdaa764),
         "audio.toggleScrubbing" => (include_str!("../../../../crates/engine/engine/src/keyboard.rs"), 0x03fa45aa131b7539),
         "audio.voiceover.settings" => (include_str!("../../../../crates/engine/engine/src/voiceover.rs"), 0x6fdf2a17895efc63),
-        "audioMixing.deletePreset" => (include_str!("../../../../crates/engine/engine/src/audio_mixing.rs"), 0x60754b3a18b2ac52),
+        "audioMixing.deletePreset" => (include_str!("../../../../crates/engine/engine/src/audio_mixing.rs"), 0xe26f2a9a48cf09ee),
         "multicam.gridLayout" => (include_str!("../../../../crates/engine/engine/src/multicam.rs"), 0xe5cfc76fe7770902),
-        _ => (include_str!("../../../../crates/engine/engine/src/commands.rs"), 0x20ece00f303ed715),
+        _ => (include_str!("../../../../crates/engine/engine/src/commands.rs"), 0x6c182b32c913fa8a),
     };
     source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)) == reviewed
 }

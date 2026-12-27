@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-ducking-heard-triggers
+feature: film.audio.mixing
+intent: >-
+  Ducking keyframes come from the dialogue that is heard in the Mix. Soloing the music to listen
+  to it does not take its triggers away, and the send of a muted track counts only while neither
+  the send nor the submix it feeds is muted.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/audio_mixing_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: ducking_keeps_the_triggers_of_a_soloed_bed }
+  - cargo-test: { package: kition-film-engine, filter: ducking_follows_the_open_routes_into_the_mix }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

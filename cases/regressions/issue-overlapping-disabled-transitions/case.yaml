@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-overlapping-disabled-transitions
+feature: film.transitions.basics
+intent: >-
+  Where two transitions cover the same time because the clip between them is short, one whose clips
+  are disabled hides neither the picture nor the sound of the other: in the rendered frame, in the
+  frame plan and in what a preview segment holds.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/render/render/src/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-render, filter: a_transition_between_disabled_clips_leaves_the_next_one_showing }
+  - cargo-test: { package: kition-film-render, filter: a_fade_between_disabled_clips_leaves_the_next_one_audible }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"
