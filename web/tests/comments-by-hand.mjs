@@ -138,8 +138,8 @@ const clipInfo = async (id) => {
   }
   return null
 }
-/** The clips a thread is on, by the editor's own numbers: `comment.list` names each to an agent as `clip:<n>`. */
-const clipsOf = (thread) => (thread?.clips ?? []).map((clip) => {
+/** The clips a thread is on (`clips`, else its one `clip`), by the editor's own numbers: `comment.list` names each to an agent as `clip:<n>`. */
+const clipsOf = (thread) => (thread?.clips ?? (thread?.clip != null ? [thread.clip] : [])).map((clip) => {
   const number = /^clip:(\d+)$/.exec(clip)?.[1]
   if (!number) throw new Error(`comment.list names a clip ${JSON.stringify(clip)}`)
   return Number(number)
