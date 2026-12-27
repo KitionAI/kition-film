@@ -18,6 +18,8 @@
   Removing 150 one-frame captions at 30 fps could make later words light up 100 ms early.
 - Imported TTML and DFXP captions now include the start time of the body and stop when the body or
   enclosing division ends. They could appear early or stay on screen too long, even after export.
+  Text with an `end` and a `dur` stops at the earlier of the two, and text without a begin or an end
+  takes that of the element around it. It was left out of the import.
 - Multi-camera previews now respect the clip's Opacity masks. An untransformed camera angle could
   cover the whole frame even when the mask hid part of it.
 - Cross Dissolve and Morph Cut previews now fade out the first clip where the next clip is transparent

@@ -423,7 +423,8 @@ pub fn parse(text: &str) -> Result<Document> {
     Ok(doc)
 }
 
-/// Begin and end of a timed element relative to `parent` (None when it has no timing).
+/// Begin and end of a timed element relative to `parent` (None when it has no timing). With both
+/// an `end` and a `dur` the earlier of the two stops it.
 fn times(n: roxmltree::Node, parent: Tick, tm: &Timing, doc: &mut Document) -> (Option<Tick>, Option<Tick>) {
     let p = |k: &str, doc: &mut Document| -> Option<Tick> {
         let v = attr(n, k)?;
@@ -434,12 +435,24 @@ fn times(n: roxmltree::Node, parent: Tick, tm: &Timing, doc: &mut Document) -> (
         t
     };
     let begin = p("begin", doc).map(|b| parent + b);
-    let end = match (p("end", doc), p("dur", doc)) {
-        (Some(e), _) => Some(parent + e),
-        (None, Some(d)) => Some(begin.unwrap_or(parent) + d),
-        _ => None,
-    };
-    (begin, end)
+    let end = p("end", doc).map(|e| parent + e);
+    let dur = p("dur", doc).map(|d| begin.unwrap_or(parent) + d);
+    (begin, end.into_iter().chain(dur).min())
+}
+
+/// Whether an element gives any timing of its own.
+fn timed(n: roxmltree::Node) -> bool {
+    ["begin", "end", "dur"].iter().any(|k| attr(n, k).is_some())
+}
+
+/// When the text of `n` shows, from its own `times`: a bound it does not give is its container's
+/// (`parent`, `limit`). None when nothing stops it, or when a time it gives cannot be read.
+fn interval(n: roxmltree::Node, own: (Option<Tick>, Option<Tick>), parent: Tick, limit: Option<Tick>) -> Option<(Tick, Tick)> {
+    let gives = |k: &str| attr(n, k).is_some();
+    if (own.0.is_none() && gives("begin")) || (own.1.is_none() && (gives("end") || gives("dur"))) {
+        return None;
+    }
+    Some((own.0.unwrap_or(parent), own.1.into_iter().chain(limit).min()?))
 }
 
 fn walk(
@@ -460,41 +473,38 @@ fn walk(
         match c.tag_name().name() {
             "div" => walk(c, parent, limit, tm, styles, f, doc),
             "p" => {
-                let (b, e) = times(c, parent, tm, doc);
+                let own = times(c, parent, tm, doc);
                 let speaker = attr(c, "agent").map(|a| a.trim().trim_start_matches('_').replace('_', " "));
                 let id = c.attributes().find(|a| a.name() == "id").map(|a| a.value().to_string());
-                match (b, e) {
-                    (Some(b), Some(e)) => {
-                        let e = limit.map_or(e, |stop| e.min(stop));
-                        let mut o = Out { s: String::new(), pending: false };
-                        let tags: Vec<&str> = [(f.italic, "i"), (f.bold, "b"), (f.underline, "u")].into_iter().filter(|x| x.0).map(|x| x.1).collect();
-                        for t in &tags {
-                            o.s.push_str(&format!("<{t}>"));
-                        }
-                        collect(c, styles, f, &mut o);
-                        for t in tags.iter().rev() {
-                            o.s.push_str(&format!("</{t}>"));
-                        }
-                        let text = clean(&o.s);
-                        if e > b && !text.is_empty() {
-                            doc.cues.push(Cue { start: b, end: e, text, speaker, id, ..Default::default() });
-                        }
+                let spans: Vec<_> = c.children().filter(|x| x.is_element() && x.tag_name().name() == "span" && timed(*x)).collect();
+                if spans.is_empty() || matches!(own, (Some(_), Some(_))) {
+                    let Some((b, e)) = interval(c, own, parent, limit) else { continue };
+                    let mut o = Out { s: String::new(), pending: false };
+                    let tags: Vec<&str> = [(f.italic, "i"), (f.bold, "b"), (f.underline, "u")].into_iter().filter(|x| x.0).map(|x| x.1).collect();
+                    for t in &tags {
+                        o.s.push_str(&format!("<{t}>"));
                     }
-                    _ => {
-                        // untimed paragraph: its timed spans are the cues
-                        let base = b.unwrap_or(parent);
-                        for sp in c.children().filter(|x| x.is_element() && x.tag_name().name() == "span") {
-                            let (sb, se) = times(sp, base, tm, doc);
-                            if let (Some(sb), Some(se)) = (sb, se) {
-                                let se = limit.map_or(se, |stop| se.min(stop));
-                                let mut o = Out { s: String::new(), pending: false };
-                                collect(sp, styles, style_of(sp, styles, f), &mut o);
-                                let text = clean(&o.s);
-                                if se > sb && !text.is_empty() {
-                                    doc.cues.push(Cue { start: sb, end: se, text, speaker: speaker.clone(), ..Default::default() });
-                                }
-                            }
-                        }
+                    collect(c, styles, f, &mut o);
+                    for t in tags.iter().rev() {
+                        o.s.push_str(&format!("</{t}>"));
+                    }
+                    let text = clean(&o.s);
+                    if e > b && !text.is_empty() {
+                        doc.cues.push(Cue { start: b, end: e, text, speaker, id, ..Default::default() });
+                    }
+                    continue;
+                }
+                // a paragraph without both bounds: its timed spans are the cues
+                let base = own.0.unwrap_or(parent);
+                let limit = own.1.into_iter().chain(limit).min();
+                for sp in spans {
+                    let own = times(sp, base, tm, doc);
+                    let Some((b, e)) = interval(sp, own, base, limit) else { continue };
+                    let mut o = Out { s: String::new(), pending: false };
+                    collect(sp, styles, style_of(sp, styles, f), &mut o);
+                    let text = clean(&o.s);
+                    if e > b && !text.is_empty() {
+                        doc.cues.push(Cue { start: b, end: e, text, speaker: speaker.clone(), ..Default::default() });
                     }
                 }
             }

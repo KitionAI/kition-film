@@ -288,3 +288,41 @@ fn ttml_nested_limits_clip_cues() {
     let expected = [(Tick(3000 * MS), Tick(5000 * MS), "Cut"), (Tick(7000 * MS), Tick(9000 * MS), "Last")];
     assert_eq!(times, expected, "captions escaped their time containers");
 }
+
+/// The cues of one TTML body, in seconds.
+fn ttml_cues(body: &str) -> Vec<(f64, f64, String)> {
+    let src = format!(r#"<tt xmlns="http://www.w3.org/ns/ttml">{body}</tt>"#);
+    let doc = parse(src.as_bytes(), Format::Ttml).unwrap();
+    let seconds = |t: Tick| t.0 as f64 / (1000 * MS) as f64;
+    doc.cues.iter().map(|c| (seconds(c.start), seconds(c.end), c.text.clone())).collect()
+}
+
+#[test]
+fn ttml_stops_at_the_earlier_of_end_and_dur() {
+    let x = |start: f64, end: f64| vec![(start, end, "X".to_string())];
+    // the container
+    let body = |timing: &str| ttml_cues(&format!(r#"<body begin="10s" {timing}><div><p begin="1s" dur="5s">X</p></div></body>"#));
+    assert_eq!(body(r#"end="20s" dur="2s""#), x(11.0, 12.0));
+    assert_eq!(body(r#"end="12s" dur="20s""#), x(11.0, 12.0));
+    assert_eq!(body(r#"end="20s" dur="20s""#), x(11.0, 16.0));
+    // the paragraph itself, and a span in one
+    assert_eq!(ttml_cues(r#"<body><div><p begin="1s" end="9s" dur="2s">X</p></div></body>"#), x(1.0, 3.0));
+    assert_eq!(ttml_cues(r#"<body><div><p><span begin="1s" end="2s" dur="9s">X</span></p></div></body>"#), x(1.0, 2.0));
+}
+
+#[test]
+fn ttml_text_without_a_bound_takes_the_one_of_its_container() {
+    let x = |start: f64, end: f64| vec![(start, end, "X".to_string())];
+    let within = |p: &str| ttml_cues(&format!(r#"<body begin="10s" dur="3s"><div>{p}</div></body>"#));
+    assert_eq!(within(r#"<p begin="1s">X</p>"#), x(11.0, 13.0));
+    assert_eq!(within(r#"<p dur="1s">X</p>"#), x(10.0, 11.0));
+    assert_eq!(within(r#"<p end="2s">X</p>"#), x(10.0, 12.0));
+    assert_eq!(within("<p>X</p>"), x(10.0, 13.0));
+    assert_eq!(within(r#"<p begin="1s"><span end="1s">X</span></p>"#), x(11.0, 12.0));
+    assert_eq!(within(r#"<p dur="2s"><span begin="1s" end="9s">X</span></p>"#), x(11.0, 12.0));
+    // nothing stops it, or a time that cannot be read: no caption is made up
+    let none = ttml_cues(r#"<body><div><p begin="1s">X</p><p>X</p></div></body>"#);
+    assert!(none.is_empty(), "{none:?}");
+    let none = within(r#"<p begin="soon">X</p><p begin="1s" end="later">X</p>"#);
+    assert!(none.is_empty(), "{none:?}");
+}
