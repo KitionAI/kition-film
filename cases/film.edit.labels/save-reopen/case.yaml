@@ -1,0 +1,18 @@
+format: 1
+id: film.edit.labels/save-reopen
+feature: film.edit.labels
+intent: >-
+  Every label colour set on a timeline clip, Edit > Label with a named colour, and a label on a
+  Project panel item survive saving and reopening, compared whole after the reopen.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (clip_and_item_labels_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: clip_and_item_labels_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

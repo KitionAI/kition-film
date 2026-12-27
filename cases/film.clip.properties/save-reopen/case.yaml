@@ -1,0 +1,25 @@
+format: 1
+id: film.clip.properties/save-reopen
+feature: film.clip.properties
+intent: >-
+  Clip and item properties survive saving and reopening: subclips, offline metadata,
+  interpretation, timecode and poster frames, new items from Breakout to Mono and Extract Audio,
+  frame holds, time interpolation, field options, fitting, links, groups, enable, volume steps,
+  nests, Replace With Clip, Automate to Sequence, synchronize, merge, multi-camera edits and music
+  remixes. Reads answer the same after the reopen, and the saved file reopens the same.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (item_properties_and_subclips_survive_save_and_reopen, clip_settings_and_volume_survive_save_and_reopen, frame_holds_and_fitting_survive_save_and_reopen, nests_replacements_and_multicam_survive_save_and_reopen, music_remixes_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: item_properties_and_subclips_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: clip_settings_and_volume_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: frame_holds_and_fitting_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: nests_replacements_and_multicam_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: music_remixes_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"

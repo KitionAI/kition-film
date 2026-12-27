@@ -1,0 +1,23 @@
+format: 1
+id: film.sequence.manage/save-reopen
+feature: film.sequence.manage
+intent: >-
+  Sequence edits survive saving and reopening: Sequence Settings, Color Management, Normalize Mix
+  Track, adding and deleting tracks, Add Edit to All Tracks and Join Through Edits, Lift, Close
+  Gap, Extract, transition settings and clearing, Make Subsequence and Simplify Sequence, each
+  checked in the sequence and then compared whole after the reopen; List Through Edits, Inspect
+  Sequence and the render bar answer the same.
+layer: unit
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs (sequence_settings_tracks_and_mix_survive_save_and_reopen, sequence_edits_and_transition_settings_survive_save_and_reopen, subsequences_and_simplified_copies_survive_save_and_reopen)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: sequence_settings_tracks_and_mix_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: sequence_edits_and_transition_settings_survive_save_and_reopen }
+  - cargo-test: { package: kition-film-kit, test: round_trip, filter: subsequences_and_simplified_copies_survive_save_and_reopen }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-18"
