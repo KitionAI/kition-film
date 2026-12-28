@@ -133,9 +133,11 @@ roll of the picture, roll the cut between the linked sounds by the same `delta`.
 A locked track keeps its clips as they are. `graphics.set`, `effect.apply`, `effect.setParam`,
 `effect.remove` and `clip.set` changes to a name, label or enabled state require the named clips' tracks
 to be unlocked. `timeline.trim`, `edit.delete`, and `clip.set` with `item`, `speed` or `reverse`, are
-refused when the clip or one linked to it is on one, and the refusal says which; a move leaves a linked
-clip on a locked track behind and names the two in `unsynced`, and `timeline.razor` leaves it whole and
-names it in `uncut`. A person locks a track to keep it: unlock it only when that is what they want.
+refused when the clip or one linked to it is on one, and the refusal says which. `edit.delete` of the
+locked track itself is refused while it has a caption, or a clip the call does not name. A move leaves
+a linked clip on a locked track behind and names the two in `unsynced`, and `timeline.razor` leaves it
+whole and names it in `uncut`. A person locks a track to keep it: unlock it only when that is what they
+want.
 
 `insert: true` in `timeline.place` and `timeline.move` opens the film at `start` on the track it puts
 the clip on and on every other one that is not locked and has its sync lock on, which each has unless

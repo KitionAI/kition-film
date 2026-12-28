@@ -849,6 +849,49 @@ async fn a_clip_on_a_locked_track_is_not_deleted_and_the_refusal_names_it() {
     f.shutdown().await;
 }
 
+/// The clip of a locked track was refused, and the track named instead took it along.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_locked_track_is_not_deleted_with_what_is_on_it() {
+    let f = film(24, 1).await;
+    let (v1, v2, a1) = (f.track("V1").await, f.track("V2").await, f.track("A1").await);
+    let (bars, card) = (import(&f, "bars.mp4").await, matte(&f).await);
+    let [shot, sound] = shoot(&f, &bars, &v1, 0.0, 1.0).await;
+    let next = place(&f, &card, &v1, 1.0, 1.0, 0.0).await;
+    let sequence_id = f.read().await.0["sequences"][0]["id"].clone();
+    let c1 = step(&f, "caption.newTrack", json!({ "sequence": sequence_id })).await["id"].as_str().unwrap().to_owned();
+    let line = step(&f, "caption.add", json!({ "track": c1, "text": "la", "start": 0, "duration": 1 })).await["id"].clone();
+    let whole = sequence(&f);
+    for ripple in [false, true] {
+        // The track alone, with a part of its clips, and with clips of other tracks.
+        for (locked, label, ids, kept) in [
+            (&v1, "V1", json!([v1]), &shot),
+            (&v1, "V1", json!([v1, shot]), &next),
+            (&v1, "V1", json!([next, v1]), &shot),
+            (&a1, "A1", json!([a1]), &sound),
+            (&a1, "A1", json!([next, a1]), &sound),
+            (&c1, "C1", json!([c1]), &line),
+            (&c1, "C1", json!([v2, c1]), &line),
+        ] {
+            lock(&f, locked, true).await;
+            let said = refused(&f, "edit.delete", json!({ "ids": ids, "ripple": ripple })).await;
+            assert!(said.contains(&format!("nothing was changed: this also deletes {kept} on {label} (\"{locked}\"), which is locked")), "{said}");
+            assert!(said.contains(&format!("timeline.setTrack {{ids: [\"{locked}\"], locked: false}}")), "{said}");
+            lock(&f, locked, false).await;
+        }
+        let q = sequence(&f);
+        assert_eq!((&q.video_tracks, &q.audio_tracks, &q.caption_tracks), (&whole.video_tracks, &whole.audio_tracks, &whole.caption_tracks));
+    }
+    // One with nothing on it goes locked or not, and unlocked, the others go with what is on them.
+    lock(&f, &v2, true).await;
+    step(&f, "edit.delete", json!({ "ids": [v2] })).await;
+    step(&f, "edit.delete", json!({ "ids": [v1, a1, c1] })).await;
+    let q = sequence(&f);
+    let left = [q.video_tracks.len(), q.audio_tracks.len(), q.caption_tracks.len()];
+    assert_eq!(left, [whole.video_tracks.len() - 2, whole.audio_tracks.len() - 1, 0]);
+    assert!(q.all_tracks().all(|track| track.items.is_empty()), "{q:?}");
+    f.shutdown().await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_delete_of_a_clip_there_is_none_of_is_refused_and_deletes_nothing() {
     let f = film(24, 1).await;

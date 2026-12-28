@@ -69,7 +69,7 @@ Defaults the engine states in its schemas (other defaults are named in the param
 
 - `edit.undo` (writes): Undoes the last step in `scope` (person or agent; default the caller's own), so an agent's undo never takes back the person's edit. Answers {undone} with the step's label. No parameters.
 - `edit.redo` (writes): Redoes the last undone step in `scope` (person or agent; default the caller's own). Answers {redone} with the step's label. No parameters.
-- `edit.delete` (writes): Deletes the objects named: clips and what is linked to them (with `ripple`, the clips after them close the gaps, of all of them at once, and the answer's `open` lists the gaps ({track, start, duration}) that stay, where a clip not deleted plays on another of these tracks), tracks, transitions, markers, captions (`ripple` closes their gap too) and items. An unknown id, or a clip that is on a locked track or linked to one there, is refused, and nothing is deleted.
+- `edit.delete` (writes): Deletes the objects named: clips and what is linked to them (with `ripple`, the clips after them close the gaps, of all of them at once, and the answer's `open` lists the gaps ({track, start, duration}) that stay, where a clip not deleted plays on another of these tracks), tracks, transitions, markers, captions (`ripple` closes their gap too) and items. An unknown id is refused, and so are a clip or caption on a locked track, a clip linked to one there, and a locked track with a caption or with a clip not named beside it: then nothing is deleted.
   - `ids` string[], required, What is deleted.
   - `ripple` boolean, Clips and captions after a deleted one move up to close its gap.
 

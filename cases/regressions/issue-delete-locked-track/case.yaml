@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-delete-locked-track
+feature: film.agent.act
+intent: >-
+  An agent's `edit.delete` of a locked video, audio or caption track with something on it is refused
+  and names what would go with it, as a delete of the clip itself is. An empty locked track goes, and
+  so does the track once it is unlocked. A locked title could not be deleted, but its track could.
+layer: gate
+source:
+  kind: issue
+  from: https://github.com/KitionAI/kition-film/issues/7
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: a_locked_track_is_not_deleted_with_what_is_on_it
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"

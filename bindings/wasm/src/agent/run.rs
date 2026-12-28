@@ -661,6 +661,20 @@ fn caption_unlocked(s: &Session, command: &str, seq: ItemId, id: ClipId) -> Resu
     track.map_or(Ok(()), |track| captions_unlocked(s, command, seq, track, &format!("{} is on ", typed("caption", id.0))))
 }
 
+/// Refuses to delete the locked `track` of `seq` with a clip on it that is not among the `named`, or with a
+/// caption: a track takes what is on it along, and locked, it keeps that. Its clips go with it when a call
+/// names them all beside it. A caption named goes before its track, and is refused there.
+fn empty_or_unlocked(s: &Session, command: &str, seq: ItemId, track: TrackId, named: &[u64]) -> Result<(), EngineError> {
+    let Some(q) = s.project.sequence(seq) else { return Ok(()) };
+    let kept = if let Some(of) = q.caption_tracks.iter().find(|of| of.id == track) {
+        of.captions.first().filter(|_| of.locked).map(|caption| typed("caption", caption.id.0))
+    } else {
+        let of = q.track(track).filter(|of| of.locked);
+        of.and_then(|of| of.items.iter().find(|clip| !named.contains(&clip.id.0))).map(|clip| typed("clip", clip.id.0))
+    };
+    kept.map_or(Ok(()), |kept| Err(locked_track(command, q, track, &format!("this also deletes {kept} on "))))
+}
+
 /// The refusal of a change of what `what` names on the locked `track`.
 fn locked_track(command: &str, q: &Sequence, track: TrackId, what: &str) -> EngineError {
     let (label, track) = (kition_film_edit::track_label(q, track), typed("track", track.0));
@@ -988,6 +1002,8 @@ fn delete(s: &mut Session, p: &Value) -> Res {
             }
             "track" => {
                 let (seq, id, of) = track(s, C, v, "ids")?;
+                let going: Vec<u64> = clips.iter().filter(|(of, _)| *of == seq).flat_map(|(_, list)| list.iter().copied()).collect();
+                empty_or_unlocked(s, C, seq, id, &going)?;
                 focus(s, seq);
                 if of == TrackOf::Captions {
                     super::premises::inner(s, "caption.deleteTrack", json!({ "track": id.0 }))?;
@@ -2059,7 +2075,7 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "edit.delete",
-        description: "Deletes the objects named: clips and what is linked to them (with `ripple`, the clips after them close the gaps, of all of them at once, and the answer's `open` lists the gaps ({track, start, duration}) that stay, where a clip not deleted plays on another of these tracks), tracks, transitions, markers, captions (`ripple` closes their gap too) and items. An unknown id, or a clip that is on a locked track or linked to one there, is refused, and nothing is deleted.",
+        description: "Deletes the objects named: clips and what is linked to them (with `ripple`, the clips after them close the gaps, of all of them at once, and the answer's `open` lists the gaps ({track, start, duration}) that stay, where a clip not deleted plays on another of these tracks), tracks, transitions, markers, captions (`ripple` closes their gap too) and items. An unknown id is refused, and so are a clip or caption on a locked track, a clip linked to one there, and a locked track with a caption or with a clip not named beside it: then nothing is deleted.",
         schema: || {
             json!({
                 "ids": ids_of(&["clip", "track", "transition", "marker", "caption", "item"], "What is deleted."),

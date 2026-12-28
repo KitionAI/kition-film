@@ -32,6 +32,9 @@
   When one blur replaces another in a stack of the same size, the next edit follows a
   uniquely identifiable survivor. Otherwise the selection clears. A reread refuses a
   replacement or a moved selection even when the number of masks stays the same.
+- An agent's `edit.delete` of a locked video, audio or caption track is refused while the track has
+  a caption, or a clip the call does not name, and the refusal says which. Deleting the clip was
+  refused, but deleting its track took the clip along.
 
 ## 0.2.2026122801
 
