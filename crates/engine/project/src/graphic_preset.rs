@@ -350,14 +350,27 @@ pub fn layer_uid(e: &EffectInstance) -> u64 {
     e.layer.as_ref().map_or(0, |x| x.uid)
 }
 
-/// Give every layer without a uid a fresh one (unique among `layers`).
+/// Give each unnumbered layer an ID without reconnecting a pin to a deleted target.
 pub fn ensure_uids(layers: &mut [EffectInstance]) {
-    let mut next = layers.iter().map(layer_uid).max().unwrap_or(0) + 1;
-    for l in layers.iter_mut() {
-        if layer_uid(l) == 0 {
-            l.layer.get_or_insert_with(Default::default).uid = next;
-            next += 1;
+    let mut reserved = std::collections::HashSet::new();
+    let mut last = 0;
+    for extra in layers.iter().filter_map(|l| l.layer.as_deref()) {
+        last = last.max(extra.uid);
+        reserved.insert(extra.uid);
+        if let Some(PinTarget::Layer(target)) = extra.pin.as_ref().map(|p| p.to) {
+            reserved.insert(target);
         }
+    }
+    for layer in layers.iter_mut().filter(|l| layer_uid(l) == 0) {
+        // Preserve the usual allocation order. At the integer limit, search
+        // the gaps from 1 since zero means the layer has no ID.
+        loop {
+            last = last.checked_add(1).unwrap_or(1);
+            if reserved.insert(last) {
+                break;
+            }
+        }
+        layer.layer.get_or_insert_with(Default::default).uid = last;
     }
 }
 
@@ -711,6 +724,22 @@ pub fn builtin_presets() -> Vec<GraphicPreset> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deleted_pin_target_ids_stay_reserved_across_gaps_and_rollover() {
+        for (high, missing) in [(7, 8), (u64::MAX - 1, u64::MAX), (u64::MAX, 2)] {
+            let mut layers = [1, high, 0, 0].map(|id| text(id, "Title", "Text", (0.0, 0.0), 16.0, "Regular"));
+            pin(&mut layers[0], missing, [true; 4], [0.0; 4]);
+            ensure_uids(&mut layers);
+            let ids = layers.each_ref().map(layer_uid);
+            assert_eq!(ids[..2], [1, high]);
+            assert!(!ids.contains(&missing));
+            assert!(!ids.contains(&0));
+            assert_eq!(ids.into_iter().collect::<std::collections::BTreeSet<_>>().len(), ids.len());
+            ensure_uids(&mut layers);
+            assert_eq!(layers.each_ref().map(layer_uid), ids);
+        }
+    }
 
     #[test]
     fn base64_round_trip() {

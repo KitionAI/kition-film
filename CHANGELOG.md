@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- After you delete a layer that another layer was pinned to, pinning a different
+  layer or applying an exported graphics preset no longer moves the surviving
+  layer to an unrelated target.
+
 - Deleting the active sequence or undoing its creation returns to the last open Timeline tab.
   If no tabs remain, the Timeline stays empty. Previously the next edit could land on a
   sequence whose tab you had closed.

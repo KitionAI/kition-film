@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-deleted-pin-target
+feature: film.graphics.titles
+intent: >-
+  When a pin target is deleted, pinning another layer or exporting and applying
+  a graphic preset must leave the surviving layer in place. New layers cannot
+  acquire a missing target's ID, even when existing IDs reach the integer limit.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/graphic_presets_tests.rs and crates/engine/project/src/graphic_preset.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: deleted_pin_target_ }
+  - cargo-test: { package: kition-film-project, filter: deleted_pin_target_ }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-28"
