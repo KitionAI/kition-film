@@ -815,6 +815,101 @@ fn flatten_retimed_camera_keeps_motion_during_a_hold() {
     }
 }
 
+// regressions/issue-flatten-outer-effects
+#[test]
+fn flatten_outer_effects_keep_their_time_on_each_camera_piece() {
+    use kition_film_project::{Interpolation, Mask, MaskPath, ParamValue, find_effect};
+
+    let mut fx = Fx::new();
+    let mut outer = fx.item(100, 24, 10);
+    outer.multicam = Some(multicam::default_sel(0));
+    let mut opacity = find_effect("opacity").unwrap().instance();
+    opacity.param_mut("opacity").unwrap().value = ParamValue::Float(0.5);
+    let mut blur = find_effect("gaussianBlur").unwrap().instance();
+    let amount = blur.param_mut("blurriness").unwrap();
+    amount.put_keyframe(f(10), ParamValue::Float(2.0));
+    amount.put_keyframe(f(34), ParamValue::Float(8.0));
+    amount.keyframes[0].interp = Interpolation::EaseOut;
+    amount.keyframes[0].out_influence = 0.6;
+    let mut mask = Mask::new("Window", MaskPath::rect(0.0, 0.0, 30.0, 30.0));
+    mask.feather.put_keyframe(f(10), ParamValue::Float(0.0));
+    mask.feather.put_keyframe(f(34), ParamValue::Float(24.0));
+    blur.masks.push(mask);
+    outer.effects = vec![opacity, blur];
+    for (start, reverse) in [(0, false), (20, true)] {
+        let mut camera = fx.item(start, 20, 60);
+        camera.reverse = reverse;
+        camera.speed = 1.5;
+        let mut motion = find_effect("motion").unwrap().instance();
+        motion.param_mut("scale").unwrap().value = ParamValue::Float(0.75);
+        camera.effects = vec![motion, find_effect("opacity").unwrap().instance()];
+        fx.seq.video_tracks[0].items.push(camera);
+    }
+    let track = &fx.seq.video_tracks[0];
+    let pieces = multicam::flatten_items(&outer, track, &mut Fx::ctx(&mut fx.next), &mut HashMap::new()).unwrap();
+    assert_eq!(pieces.len(), 2);
+    let original = outer.effect("gaussianBlur").unwrap();
+    for piece in pieces {
+        let copied = piece.effect("gaussianBlur").unwrap();
+        for frame in 0..R.frame_at(piece.duration) {
+            let t = piece.start + f(frame);
+            let (before, after) = (outer.effect_time_at(t), piece.effect_time_at(t));
+            assert_eq!(piece.effect("motion").unwrap().f64_at("scale", after), 0.75);
+            assert_eq!(piece.effect("opacity").unwrap().f64_at("opacity", after), 0.5);
+            assert!((original.f64_at("blurriness", before) - copied.f64_at("blurriness", after)).abs() < 1e-6);
+            assert!((original.masks[0].feather.f64_at(before) - copied.masks[0].feather.f64_at(after)).abs() < 1e-6);
+        }
+    }
+}
+
+#[test]
+fn flatten_outer_effects_keep_a_position_change_on_its_own() {
+    use kition_film_project::{ParamValue, find_effect, resolve_auto_points};
+
+    let mut fx = Fx::new();
+    let mut outer = fx.item(0, 24, 0);
+    let mut camera = fx.item(0, 24, 0);
+    camera.reverse = true;
+    let mut motion = find_effect("motion").unwrap().instance();
+    resolve_auto_points(&mut motion, (320, 180), (320, 180));
+    camera.effects.push(motion.clone());
+    let mut position = motion.vec2_at("position", f(0));
+    position.x += 25.0;
+    motion.param_mut("position").unwrap().value = ParamValue::Vec2(position);
+    outer.effects.push(motion);
+    let track = &mut fx.seq.video_tracks[0];
+    track.items.push(camera);
+    let pieces = multicam::flatten_items(&outer, track, &mut Fx::ctx(&mut fx.next), &mut HashMap::new()).unwrap();
+    assert_eq!(pieces[0].effect("motion").unwrap().vec2_at("position", f(0)), position);
+}
+
+#[test]
+fn flatten_outer_effects_refuse_conflicting_motion_or_unrepresentable_keys() {
+    use kition_film_project::{Interpolation, ParamValue, find_effect};
+
+    let mut fx = Fx::new();
+    let mut outer = fx.item(0, 24, 0);
+    let mut motion = find_effect("motion").unwrap().instance();
+    motion.param_mut("scale").unwrap().put_keyframe(f(0), ParamValue::Float(0.5));
+    motion.param_mut("scale").unwrap().put_keyframe(f(12), ParamValue::Float(1.0));
+    outer.effects.push(motion);
+    let mut camera = fx.item(0, 24, 0);
+    camera.reverse = true;
+    let mut inner = find_effect("motion").unwrap().instance();
+    inner.param_mut("rotation").unwrap().value = ParamValue::Float(30.0);
+    camera.effects.push(inner);
+    let track = &mut fx.seq.video_tracks[0];
+    track.items.push(camera);
+    assert!(multicam::flatten_items(&outer, track, &mut Fx::ctx(&mut fx.next), &mut HashMap::new()).is_err());
+    track.items[0].effects[0] = find_effect("motion").unwrap().instance();
+    track.items[0].frame_hold = Some(f(10));
+    track.items[0].hold_filters = true;
+    assert!(multicam::flatten_items(&outer, track, &mut Fx::ctx(&mut fx.next), &mut HashMap::new()).is_err());
+    track.items[0].hold_filters = false;
+    outer.effects[0].param_mut("scale").unwrap().keyframes[0].interp = Interpolation::Hold;
+    assert!(multicam::flatten_items(&outer, track, &mut Fx::ctx(&mut fx.next), &mut HashMap::new()).is_err());
+}
+
 // A clip at frames 10..30 with a four-frame fade in and a six-frame fade out.
 fn faded_clip(fx: &mut Fx, track: TrackId, effect: &str) -> ClipId {
     let clip = fx.put(track, 10, 20, 10);

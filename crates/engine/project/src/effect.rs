@@ -323,6 +323,24 @@ impl EffectInstance {
     pub fn is_animated(&self) -> bool {
         self.params.values().any(Param::is_animated) || self.masks.iter().any(Mask::is_animated)
     }
+
+    /// Whether this fixed effect has no settings to keep when flattening a clip.
+    pub fn is_default_intrinsic(&self) -> bool {
+        let Some(def) = self.def().filter(|d| d.intrinsic) else { return false };
+        if !self.enabled || self.post_fader || self.audio_mixing || self.layer.is_some() || !self.masks.is_empty() {
+            return false;
+        }
+        // Resolved points count as defaults for the clip badge. Here a translation
+        // matters even when scale and rotation have never been touched.
+        if def.id == "motion" {
+            let point = |id| self.param(id)?.value.as_vec2();
+            let (Some(position), Some(origin)) = (point("position"), point("origin")) else { return false };
+            if position != origin && !(position.x.is_nan() && origin.x.is_nan()) {
+                return false;
+            }
+        }
+        self.params.iter().all(|(id, p)| !p.is_animated() && def.param(id).is_some_and(|d| crate::param_eq_default(&p.value, &d.default)))
+    }
 }
 
 pub const BLEND_MODES: &[&str] = &[

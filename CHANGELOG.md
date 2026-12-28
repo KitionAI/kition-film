@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Flatten keeps the timing of effects and masks on a reversed camera. It stops
+  if the clip and its camera both change the same fixed effect.
+- A trim keeps playing when the file is read again. Undo takes back the whole trim
+  and keeps other edits from the file. Opening another sequence ends playback.
 - After you delete a layer that another layer was pinned to, pinning a different
   layer or applying an exported graphics preset no longer moves the surviving
   layer to an unrelated target.

@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-trim-across-reread
+feature: film.collab.live
+intent: >-
+  A playing trim continues across a file reread, even when the file includes the trim.
+  Opening another sequence ends playback and Undo takes back just the trim.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/kdm_bridge.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: playing_trim_on_
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"

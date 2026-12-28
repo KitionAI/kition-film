@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 
 use kition_film_project::mixer::{FADER_MIN_DB, LANE_MUTE, LANE_VOLUME};
-use kition_film_project::{ClipId, ItemId, MulticamSel, Sequence, Track, TrackId, TrackItem, TrackKind};
+use kition_film_project::{ClipId, EffectInstance, Interpolation, ItemId, MulticamSel, Sequence, Track, TrackId, TrackItem, TrackKind};
 use kition_media_time::{Tick, TimeRange};
 
 use crate::{EditCtx, EditError, Result, remove_orphan_transitions, split_track_at};
@@ -169,6 +169,60 @@ fn flatten_sound(piece: &mut TrackItem, track: &Track, outer: &TrackItem) -> Res
     Ok(())
 }
 
+/// Outer keys use sequence time. Map them to the camera's media time while the
+/// piece still starts at its position in the source sequence.
+fn camera_keys(effect: &mut EffectInstance, piece: &TrackItem, kind: TrackKind) -> Result<()> {
+    let cannot = || EditError::Other(format!("can't keep the animation of {} when flattening this camera", effect.effect));
+    let masks = effect.masks.iter_mut().flat_map(|m| m.params_mut());
+    for param in effect.params.values_mut().chain(masks) {
+        let keys = &mut param.keyframes;
+        if keys.is_empty() {
+            continue;
+        }
+        if piece.frame_hold.is_some() && (kind == TrackKind::Audio || piece.hold_filters) && keys.len() > 1 {
+            return Err(cannot());
+        }
+        if piece.reverse && keys.len() > 1 {
+            // A hold switches on the far end of the segment. Reversing the
+            // keys alone would hold the other value.
+            if keys.windows(2).any(|pair| {
+                pair[0].interp == Interpolation::Hold
+                    || !pair[0].value.interpolates()
+                    || pair[0].value.as_path().map(|p| p.len()) != pair[1].value.as_path().map(|p| p.len())
+            }) {
+                return Err(cannot());
+            }
+            // Mirror the two handles. A Bezier key also eases into the next key.
+            let mut from_bezier = false;
+            for key in &mut *keys {
+                use Interpolation::*;
+                let both = matches!(key.interp, Bezier | ContinuousBezier | AutoBezier);
+                let incoming = both || from_bezier || key.interp == EaseIn;
+                let outgoing = both || key.interp == EaseOut;
+                from_bezier = matches!(key.interp, Bezier | ContinuousBezier);
+                key.interp = match (incoming, outgoing) {
+                    (true, true) => AutoBezier,
+                    (true, false) => EaseOut,
+                    (false, true) => EaseIn,
+                    (false, false) => Linear,
+                };
+                std::mem::swap(&mut key.in_influence, &mut key.out_influence);
+            }
+            keys.reverse();
+        }
+        for key in &mut *keys {
+            key.time = piece.moving_source_time_at(key.time);
+            if !(Tick::MIN..=Tick::MAX).contains(&key.time) {
+                return Err(cannot());
+            }
+        }
+        if keys.windows(2).any(|pair| pair[0].time >= pair[1].time) {
+            return Err(cannot());
+        }
+    }
+    Ok(())
+}
+
 /// The clips a multi-camera (or any nested) clip shows, as track items of the outer sequence:
 /// the parts of `source_track`'s items inside the clip's source range, moved to timeline time.
 /// Inner links are remapped through `links` (so a flattened video/audio pair stays linked).
@@ -183,21 +237,29 @@ pub fn flatten_items(outer: &TrackItem, source_track: &Track, ctx: &mut EditCtx,
         if source_track.kind == TrackKind::Audio {
             flatten_sound(&mut it, source_track, outer)?;
         }
+        // Each fixed effect has its own slot. A camera's Motion leaves room for
+        // the outer clip's Opacity, including its masks.
+        for e in &outer.effects {
+            if e.is_default_intrinsic() {
+                continue;
+            }
+            let mut copied = e.clone();
+            camera_keys(&mut copied, &it, source_track.kind)?;
+            if let Some(def) = e.def().filter(|d| d.intrinsic)
+                && let Some(slot) = it.effect_mut(&e.effect)
+            {
+                if !slot.is_default_intrinsic() {
+                    return Err(EditError::Other(format!("can't flatten changes to {} on both the clip and its camera", def.name)));
+                }
+                *slot = copied;
+            } else {
+                it.effects.push(copied);
+            }
+        }
         it.start = outer.start + (it.start - range.start);
         it.id = ClipId(ctx.alloc());
         it.link = it.link.map(|l| *links.entry(l).or_insert_with(|| ctx.alloc()));
         it.group = None;
-        // the outer clip's look carries over: its standard effects follow the inner ones, and its
-        // Motion/Opacity/Volume replace the inner ones when only the outer clip changed them
-        let take_intrinsics = outer.has_modified_intrinsics() && !it.has_modified_intrinsics();
-        for e in &outer.effects {
-            let intrinsic = e.def().is_some_and(|d| d.intrinsic);
-            if !intrinsic {
-                it.effects.push(e.clone());
-            } else if take_intrinsics && let Some(slot) = it.effects.iter_mut().find(|x| x.effect == e.effect) {
-                *slot = e.clone();
-            }
-        }
         out.push(it);
     }
     Ok(out)

@@ -66,20 +66,45 @@ impl Session {
         let (Some(file), Some(base)) = (fresh.kdm.as_ref(), fresh.file_base.as_ref()) else { return Ok(false) };
         // Validate the transaction on an isolated KDM state before touching the live histories.
         let snapshot = self.snapshot()?;
-        let kdm = self.kdm.as_mut().ok_or_else(no_kdm_state)?;
-        if kdm.kdm_state().doc_id().to_string() != base.doc_id() {
+        if self.kdm.as_ref().ok_or_else(no_kdm_state)?.kdm_state().doc_id().to_string() != base.doc_id() {
             return Ok(false);
         }
-        let mut check = FilmSession::open_snapshot(&snapshot, kdm.blobs()).map_err(kdm_error)?;
-        check.reread(&fresh.project, file).map_err(kdm_error)?;
-        kdm.reread(&fresh.project, file).map_err(kdm_error)?;
-        self.file_base = Some(base.clone());
-        let graphic = self.graphic_layer_owner();
-        self.follow_kdm();
-        if graphic != self.graphic_layer_owner() {
-            self.state.graphic_layers.clear();
+        // A save during playback includes the moving cut. Take that pass off the file
+        // as well, so it reaches the history only once, when the person stops.
+        let mut project = fresh.project.clone();
+        if self.trim_play.dynamic.as_ref().is_some_and(|d| d.offset.0 != 0) {
+            let mut saved = fresh.scratch();
+            saved.trim_play = self.trim_play.clone();
+            if crate::trim::lift(&mut saved).is_some() {
+                project = saved.project;
+            } else if let Some(id) = self.state.active_sequence {
+                // The file may hold part of this pass and another edit on the
+                // same track. Replay only from a known starting point.
+                for point in &self.state.edit_points {
+                    let span = |p: &Project| p.sequence(id)?.find_item(point.clip).map(|(_, clip)| (clip.range(), clip.source_in));
+                    if span(&project).is_some() && span(&project) != span(&self.synced) {
+                        return Err(EngineError::Other("The file changed at the moving cut. Stop trimming before reading it again.".into()));
+                    }
+                }
+            }
         }
-        self.saved_revision = self.revision;
+        self.without_trim(|s| {
+            let kdm = s.kdm.as_mut().ok_or_else(no_kdm_state)?;
+            let mut check = FilmSession::open_snapshot(&snapshot, kdm.blobs()).map_err(kdm_error)?;
+            check.reread(&project, file).map_err(kdm_error)?;
+            kdm.reread(&project, file).map_err(kdm_error)?;
+            s.file_base = Some(base.clone());
+            let graphic = s.graphic_layer_owner();
+            s.follow_kdm();
+            if graphic != s.graphic_layer_owner() {
+                s.state.graphic_layers.clear();
+            }
+            s.saved_revision = s.revision;
+            Ok(())
+        })?;
+        if self.is_dirty() && file.holds(&self.project).unwrap_or(false) {
+            self.saved_revision = self.revision;
+        }
         Ok(true)
     }
 
@@ -257,10 +282,27 @@ impl Session {
     fn execute_grouped<T>(&mut self, label: &str, run: impl FnOnce(&mut Session) -> Result<T>) -> Result<T> {
         let outermost = self.exec_depth == 0;
         let history_before = (outermost && !self.scratch).then(|| self.history.mark());
+        // The commands inside a group skip the usual playback check. Settle the
+        // person's trim before the group can switch tabs or start a separate edit.
+        let playing = if outermost && self.trim_play.active() {
+            let before = (self.project.clone(), self.state.active_sequence, self.state.edit_points.clone());
+            let playing = (self.history.clone(), self.trim_play.clone(), self.state.trim_shift);
+            self.settle_trim_playback(label)?;
+            (!self.trim_play.active()).then_some((before, playing))
+        } else {
+            None
+        };
         self.exec_depth += 1;
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::graphic_presets::grouped_edit(self, label, run)))
             .unwrap_or_else(|_| Err(EngineError::Other(format!("internal error in `{label}`; the command did not complete"))));
         self.exec_depth -= 1;
+        if let Some(((project, sequence, edits), playing)) = playing
+            && Arc::ptr_eq(&project, &self.project)
+            && sequence == self.state.active_sequence
+            && edits == self.state.edit_points
+        {
+            (self.history, self.trim_play, self.state.trim_shift) = playing;
+        }
         if outermost && let Some(history_before) = history_before {
             self.sync_kdm_after_command(history_before);
         }
@@ -469,6 +511,9 @@ impl Session {
     /// `run` leaves, also when that failed, still the one step it will be.
     fn without_trim<T>(&mut self, run: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
         let playing = crate::trim::lift(self);
+        if playing.is_none() && self.trim_play.dynamic.is_some() {
+            return Err(EngineError::Other("The trimmed clips changed during playback. Check them before continuing.".into()));
+        }
         let result = run(self);
         if let Some(playing) = playing {
             crate::trim::put_back(self, playing)?;
@@ -555,6 +600,7 @@ impl Session {
         self.history = crate::History { limit: self.history.limit, ..Default::default() };
         self.other_history = self.history.clone();
         self.history_scope = UndoScope::Person;
+        self.trim_play = Default::default();
         self.state = crate::EditorState { snapping: true, linked_selection: true, ..Default::default() };
         self.fix_state();
         self.revision += 1;
@@ -1029,7 +1075,11 @@ impl Session {
         self.history.outdate();
         self.other_history.outdate();
         self.history.merge_key = None;
+        let sequence = self.state.active_sequence;
         self.fix_state();
+        if self.state.active_sequence != sequence {
+            self.trim_play.around = None;
+        }
         self.bump();
     }
 }

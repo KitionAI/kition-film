@@ -635,6 +635,134 @@ fn cut_of(s: &Session) -> Tick {
     s.active_sequence().unwrap().video_tracks[0].items[0].end()
 }
 
+// regressions/issue-trim-across-reread
+#[test]
+fn playing_trim_on_reread_stays_one_step_with_the_files_other_edits() {
+    for saved_during_playback in [false, true] {
+        let mut s = new_session();
+        let (clip, end) = (first_video_clip(&s).0, cut_of(&s));
+        let (snapshot, before) = (s.snapshot().unwrap(), s.file_bytes().unwrap());
+        let steps = s.history.undo.len();
+        let rolled = playing_a_trim(&mut s, clip);
+        let bytes = if saved_during_playback { s.file_bytes().unwrap() } else { before };
+        let mut fresh = Session::default();
+        fresh.open_with_kdm_state(&bytes, &snapshot).unwrap();
+        fresh.execute("timeline.setTrack", json!({"track": "V3", "name": "Outside"})).unwrap();
+
+        assert!(s.reconcile_file(&fresh).unwrap());
+        assert_eq!(cut_of(&s), rolled);
+        assert!(s.trim_play.dynamic.is_some());
+        assert_eq!(s.is_dirty(), !saved_during_playback);
+        assert_eq!(s.history.undo.len(), steps);
+        s.execute("trim.tick", json!({"clock": 11000})).unwrap();
+        s.execute("trim.shuttleStop", json!({})).unwrap();
+        let final_cut = cut_of(&s);
+        assert!(final_cut > rolled);
+        assert_eq!(s.history.undo.len(), steps + 1);
+        assert!(s.undo().is_some());
+        assert_eq!(cut_of(&s), end);
+        assert_eq!(track_name(&s.project, 2).as_deref(), Some("Outside"));
+        assert!(s.redo().is_some());
+        assert_eq!(cut_of(&s), final_cut);
+        assert_same_as_kdm_state(&mut s);
+    }
+}
+
+#[test]
+fn playing_trim_on_reread_can_be_cancelled_without_losing_the_other_edit() {
+    let mut s = new_session();
+    let (clip, end) = (first_video_clip(&s).0, cut_of(&s));
+    let mut fresh = Session::default();
+    fresh.open_with_kdm_state(&s.file_bytes().unwrap(), &s.snapshot().unwrap()).unwrap();
+    set_motion(&mut fresh, clip, "scale", 0.25, false, &Origin::person("person:other"));
+    let rolled = playing_a_trim(&mut s, clip);
+    let steps = s.history.undo.len();
+    assert!(s.reconcile_file(&fresh).unwrap());
+    assert_eq!((cut_of(&s), scale_of(&s, clip)), (rolled, 0.25));
+    s.execute("trim.cancelDynamic", json!({})).unwrap();
+    assert_eq!((cut_of(&s), scale_of(&s, clip)), (end, 0.25));
+    assert_eq!(s.history.undo.len(), steps);
+    assert_same_as_kdm_state(&mut s);
+}
+
+#[test]
+fn playing_trim_on_reread_refuses_to_apply_the_same_cut_twice() {
+    let mut s = new_session();
+    let clip = first_video_clip(&s).0;
+    let rolled = playing_a_trim(&mut s, clip);
+    let mut fresh = Session::default();
+    fresh.open_with_kdm_state(&s.file_bytes().unwrap(), &s.snapshot().unwrap()).unwrap();
+    set_motion(&mut fresh, clip, "scale", 0.25, false, &Origin::person("person:other"));
+    let before = s.version().unwrap();
+    assert!(s.reconcile_file(&fresh).is_err());
+    assert_eq!(s.version().unwrap(), before);
+    assert_eq!(cut_of(&s), rolled);
+    assert!(s.trim_play.dynamic.is_some());
+    assert_eq!(scale_of(&fresh, clip), 0.25);
+}
+
+#[test]
+fn playing_trim_on_sequence_switch_ends_in_the_original_tab() {
+    for grouped in [false, true] {
+        let mut s = new_session();
+        let first = s.state.active_sequence.unwrap();
+        let second = s.execute("sequence.new", json!({"name": "Second"})).unwrap()["sequence"].clone();
+        s.execute("sequence.open", json!({"id": first.0})).unwrap();
+        let (clip, end) = (first_video_clip(&s).0, cut_of(&s));
+        let rolled = playing_a_trim(&mut s, clip);
+        let open = |s: &mut Session| s.execute("sequence.open", json!({"id": second}));
+        if grouped {
+            let person = Origin::person("person:local");
+            let refused = s.execute_grouped_as("Open tabs", &person, |s| {
+                open(s)?;
+                s.execute("sequence.open", json!({"id": 0}))
+            });
+            assert!(refused.is_err());
+            assert_eq!(s.state.active_sequence, Some(first));
+            assert!(s.trim_play.dynamic.is_some());
+            assert_eq!(cut_of(&s), rolled);
+            s.execute_grouped_as("Open tab", &person, open).unwrap();
+        } else {
+            open(&mut s).unwrap();
+        }
+        assert!(!s.trim_play.active());
+        assert_eq!(s.state.active_sequence.unwrap().0, second);
+        assert_eq!(s.project.sequence(first).unwrap().video_tracks[0].items[0].end(), rolled);
+        assert!(s.undo().is_some());
+        assert_eq!(s.project.sequence(first).unwrap().video_tracks[0].items[0].end(), end);
+        assert_same_as_kdm_state(&mut s);
+    }
+}
+
+#[test]
+fn playing_trim_on_reread_stops_looping_when_the_tab_is_gone() {
+    let mut s = new_session();
+    let first = s.state.active_sequence;
+    let second = s.execute("sequence.new", json!({"name": "Second"})).unwrap()["sequence"].clone();
+    let mut fresh = Session::default();
+    fresh.open_with_kdm_state(&s.file_bytes().unwrap(), &s.snapshot().unwrap()).unwrap();
+    fresh.execute("project.delete", json!({"items": [second]})).unwrap();
+    s.execute("trim.playAround", json!({"clock": 10000})).unwrap();
+    assert!(s.trim_play.around.is_some());
+    assert!(s.reconcile_file(&fresh).unwrap());
+    assert_eq!(s.state.active_sequence, first);
+    assert!(!s.trim_play.active());
+}
+
+#[test]
+fn playing_trim_on_snapshot_open_cannot_run_in_the_new_sequence() {
+    let mut s = new_session();
+    let clip = first_video_clip(&s).0;
+    playing_a_trim(&mut s, clip);
+    let mut other = Session::default();
+    other.execute("sequence.new", json!({"name": "Other"})).unwrap();
+    s.open_snapshot(&other.snapshot().unwrap()).unwrap();
+    s.open_first_sequence();
+    assert!(!s.trim_play.active());
+    assert!(!s.history.can_undo());
+    assert_same_as_kdm_state(&mut s);
+}
+
 /// The transport commands a host sends to end the trim the person plays leave it the person's step, as
 /// their own do.
 // regressions/issue-host-and-persons-trim
