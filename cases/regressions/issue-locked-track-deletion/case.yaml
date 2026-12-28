@@ -18,7 +18,7 @@ steps:
   - cargo-test:
       package: kition-film
       test: cuts_on_beats
-      filter: a_locked_track_named_with_its_clips_takes_what_is_linked_to_them
+      filter: a_locked_track_named_with_its_clips_
 expected:
   - { actual: "out:cargo-test", compare: exit, value: 0 }
 since: "2026-12-27"

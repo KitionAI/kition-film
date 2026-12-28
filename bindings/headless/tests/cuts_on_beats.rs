@@ -908,8 +908,26 @@ async fn a_locked_track_named_with_its_clips_takes_what_is_linked_to_them() {
     step(&f, "edit.delete", json!({ "ids": [a1, sound] })).await;
     let q = sequence(&f);
     let left: Vec<String> = q.video_tracks[0].items.iter().map(|clip| format!("clip:{}", clip.id.0)).collect();
-    assert_eq!(left, [next.to_string()]);
+    assert_eq!(json!(left), json!([next]));
     assert!(q.audio_tracks.iter().all(|t| format!("track:{}", t.id.0) != a1), "{q:?}");
+    f.shutdown().await;
+}
+
+/// A clip that goes because it is linked to a named one is not named: its own locked track stays, in
+/// whatever order the tracks are given.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_locked_track_named_with_its_clips_does_not_open_the_lock_of_another() {
+    let f = film(24, 1).await;
+    let (v1, a1) = (f.track("V1").await, f.track("A1").await);
+    let bars = import(&f, "bars.mp4").await;
+    let [_, sound] = shoot(&f, &bars, &v1, 0.0, 1.0).await;
+    lock(&f, &a1, true).await;
+    lock(&f, &v1, true).await;
+    let before = sequence(&f);
+    for ids in [json!([a1, v1, sound]), json!([v1, a1, sound])] {
+        refused(&f, "edit.delete", json!({ "ids": ids })).await;
+        assert_eq!(sequence(&f), before);
+    }
     f.shutdown().await;
 }
 

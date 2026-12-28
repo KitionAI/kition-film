@@ -811,6 +811,32 @@ fn flatten_keeps_the_sound_on_the_tracks_below() {
     assert!(below.len() == 2 && below.iter().any(|clip| clip.id.0 == sound), "{below:?}");
 }
 
+/// Only where a camera has sound does it need the track below.
+#[test]
+fn flatten_keeps_the_sound_on_the_tracks_below_beside_a_shorter_camera() {
+    let mut s = Session::default();
+    let cameras = s.execute("sequence.new", json!({"name": "Cameras", "video": 2, "audio": 2})).unwrap()["sequence"].clone();
+    let bars = s.execute("item.newBarsAndTone", json!({"duration": TICKS_PER_SECOND * 4})).unwrap()["item"].clone();
+    for n in 1..=2 {
+        s.execute("timeline.place", json!({"item": bars, "track": format!("V{n}"), "audioTrack": format!("A{n}"), "time": 0})).unwrap();
+    }
+    s.edit_sequence("Cameras", |q, _, _| {
+        q.audio_tracks[1].items[0].duration = Tick(TICKS_PER_SECOND);
+        q.multicam = Some(q.cameras());
+        Ok(())
+    })
+    .unwrap();
+    s.execute("sequence.new", json!({"name": "Cut", "video": 2, "audio": 2})).unwrap();
+    let placed = s.execute("timeline.place", json!({"item": cameras, "track": "V1", "audioTrack": "A1", "time": 0})).unwrap();
+    let music = s.execute("timeline.place", json!({"item": bars, "track": "V2", "audioTrack": "A2", "time": TICKS_PER_SECOND * 2})).unwrap();
+    let kept = s.active_sequence().unwrap().audio_tracks[1].items[0].clone();
+    assert!(music["clips"].as_array().unwrap().contains(&json!(kept.id.0)));
+    s.execute("clip.multicamFlatten", json!({"clips": placed["clips"]})).unwrap();
+    let below = &s.active_sequence().unwrap().audio_tracks[1].items;
+    assert_eq!(below.len(), 2, "{below:?}");
+    assert!(below.contains(&kept), "{below:?}");
+}
+
 #[test]
 fn flatten_replaces_with_camera_clips() {
     let (mut s, items, _, _) = mc_session("switch");

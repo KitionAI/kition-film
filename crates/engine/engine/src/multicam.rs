@@ -889,9 +889,16 @@ fn flatten(s: &mut Session, p: &Value) -> Result<Value> {
     let project = s.project.clone();
     // The sound of several cameras spreads over the tracks below the clip's own. What is there stays.
     for (_, ti, it) in targets.iter().filter(|(kind, ..)| *kind == TrackKind::Audio) {
-        let spread = project.sequence(it.item).map_or(0, |nested| audible(nested, it).len());
-        for track in q.audio_tracks.iter().skip(ti + 1).take(spread.saturating_sub(1)) {
-            if track.items.iter().any(|clip| clip.start < it.end() && it.start < clip.end()) {
+        let Some(nested) = project.sequence(it.item) else { continue };
+        let cameras = audible(nested, it);
+        let spread = cameras.len();
+        for (track, camera) in q.audio_tracks.iter().skip(ti + 1).zip(cameras.iter().skip(1)) {
+            // Where this camera has sound in the clip, on the timeline.
+            let sounds = nested.audio_tracks.iter().filter(|of| of.id == *camera).flat_map(|of| &of.items).map(|sound| {
+                let (from, to) = (sound.start.max(it.source_in), sound.end().min(it.source_out()));
+                (it.start + (from - it.source_in), it.start + (to - it.source_in))
+            });
+            if sounds.filter(|(from, to)| from < to).any(|(from, to)| track.items.iter().any(|clip| clip.start < to && from < clip.end())) {
                 let label = edit::track_label(&q, track.id);
                 return Err(EngineError::Other(format!(
                     "the cameras' sound needs {spread} audio tracks, and {label} has a clip there: move it first"

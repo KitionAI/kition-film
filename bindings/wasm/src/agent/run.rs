@@ -959,6 +959,8 @@ fn delete(s: &mut Session, p: &Value) -> Res {
             None => clips.push((seq, vec![id.0])),
         }
     }
+    // What the call names itself: a clip linked to one of them is not named for its track's lock.
+    let said = clips.clone();
     // The captions go at once too, each where the call found it. What they leave open beside clips that
     // ripple closes with the clips: time that both covered closes once.
     let mut captions: Vec<(ItemId, Vec<ClipId>)> = Vec::new();
@@ -1010,7 +1012,7 @@ fn delete(s: &mut Session, p: &Value) -> Res {
                 } else {
                     // A locked track keeps the clips the call does not name. One whose clips are all
                     // named goes with them.
-                    let named = |clip: ClipId| clips.iter().any(|(of, list)| *of == seq && list.contains(&clip.0));
+                    let named = |clip: ClipId| said.iter().any(|(of, list)| *of == seq && list.contains(&clip.0));
                     let track = s.project.sequence(seq).and_then(|q| q.track(id));
                     let with_its_clips = track.is_some_and(|track| track.locked && track.items.iter().all(|clip| named(clip.id)));
                     let on_it: Vec<ClipId> = track.filter(|_| with_its_clips).map(|t| t.items.iter().map(|c| c.id).collect()).unwrap_or_default();
