@@ -264,6 +264,24 @@ fn fast_reversed_audio_starts_before_the_out() {
 }
 
 #[test]
+fn audio_frame_hold_keeps_the_same_sample() {
+    for speed in [0.5, 1.0, 2.0] {
+        for reverse in [false, true] {
+            let mut rig = trimmed_ramp(speed, reverse);
+            let clip = &mut rig.track(0).items[0];
+            clip.frame_hold = Some(Tick::from_units(6, SR));
+            let n = clip.duration.to_units_floor(SR) as usize;
+            let mut expected = vec![6.0 / 16.0; n + 2];
+            expected[0] = 0.0;
+            expected[n + 1] = 0.0;
+            assert_eq!(trimmed_signal(&rig, 10, n + 2), expected, "{speed}x, reverse={reverse}");
+            assert_eq!(trimmed_signal(&rig, 12, n - 1), expected[2..=n]);
+            assert_eq!(rig.mix_cut(11, n, &[1, n - 1], None), rig.mix(11, n));
+        }
+    }
+}
+
+#[test]
 fn retimed_audio_respects_both_cuts_in_reverse() {
     let rig = trimmed_ramp(1.0, true);
     let expected = [0.0, 7.0, 6.0, 5.0, 4.0, 0.0].map(|v| v / 16.0);

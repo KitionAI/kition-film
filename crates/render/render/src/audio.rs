@@ -399,14 +399,19 @@ fn raw_channels(item: &TrackItem, src: SourceAudio, x0: i64, len: usize, sr: u32
     let remixed = crate::remix::read(item, &|m0, len| src(m0, len), a0 - item_s0, n, sr);
     let buf = if remixed.is_some() {
         remixed
+    } else if let Some(hold) = item.frame_hold {
+        // Every timeline sample maps to the same media time, even on a reversed clip.
+        src(hold.to_units_floor(sr as i64), 1).map(|mut held| {
+            for channel in &mut held.channels {
+                channel.resize(n, channel.first().copied().unwrap_or(0.0));
+            }
+            held
+        })
     } else if (speed - 1.0).abs() < 1e-9 && !item.reverse {
         // Cuts fall between samples. How far the media is from the timeline does not change at a
         // through edit, so one whole number of samples taken from that plays on across it. Rounded
         // up, it reads neither the sample before the source In nor the one after the Out.
-        let sample = match item.frame_hold {
-            Some(hold) => hold.to_units_floor(sr as i64),
-            None => a0 - (item.start - item.source_in).to_units_floor(sr as i64),
-        };
+        let sample = a0 - (item.start - item.source_in).to_units_floor(sr as i64);
         src(sample, n)
     } else {
         // Measure from the clip start so seeking and splitting a read preserve the

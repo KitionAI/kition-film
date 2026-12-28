@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-audio-frame-hold
+feature: film.audio.mixing
+intent: >-
+  A frame hold plays the sample at the held media time at any speed and in either direction.
+  Seeking or reading in shorter blocks gives the same sound.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/render/render/src/mixer_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-render
+      filter: audio_frame_hold_keeps_the_same_sample
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"
