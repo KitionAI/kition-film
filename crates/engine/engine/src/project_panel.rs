@@ -1451,7 +1451,7 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
         c(
             "project.freeform.move",
             "Move Clip Cards",
-            r#"{"items":[id]?,"x":f32,"y":f32,"snap":bool?,"width":f32?} | {"positions":{"<id>":[x,y]},"width":f32?}"#,
+            r#"{"items":[id]?,"x":f32,"y":f32,"snap":bool?,"width":f32?} | {"positions":{…} (by card id, each [x, y]),"width":f32?}"#,
             always,
             freeform_move,
         ),
