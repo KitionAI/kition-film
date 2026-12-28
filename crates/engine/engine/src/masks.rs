@@ -469,9 +469,13 @@ fn joined_handles(path: &MaskPath, index: usize) -> Option<(Vec2, Vec2)> {
     let n = path.vertices.len();
     let vertex = path.vertices.get(index)?;
     let (mut a, mut b) = (path.vertices[(index + n - 1) % n], path.vertices[(index + 1) % n]);
+    let near = |x: Vec2, y: Vec2| (x - y).length() <= 1e-6 * (1.0 + y.length());
+    // A straight edge is split with a corner.
+    if vertex.is_corner() && a.t_out == Vec2::ZERO && b.t_in == Vec2::ZERO {
+        return near(vertex.p, a.p.lerp(b.p, 0.5)).then_some((Vec2::ZERO, Vec2::ZERO));
+    }
     (a.t_out, b.t_in) = (a.t_out * 2.0, b.t_in * 2.0);
     let was = middle_vertex(&a, &b);
-    let near = |x: Vec2, y: Vec2| (x - y).length() <= 1e-6 * (1.0 + y.length());
     let splits = near(vertex.p, was.p) && near(vertex.p + vertex.t_in, was.p + was.t_in) && near(vertex.p + vertex.t_out, was.p + was.t_out);
     splits.then_some((a.t_out, b.t_in))
 }

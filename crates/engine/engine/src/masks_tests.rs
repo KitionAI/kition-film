@@ -660,6 +660,42 @@ fn a_mask_vertex_that_is_deleted_again_leaves_the_keys_with_other_vertices() {
     assert_eq!([&still, &keys[0], &keys[1]].map(|path| path.as_path().unwrap().len()), [7, 7, 4]);
 }
 
+/// The same with straight edges, which a corner splits: every key gets its own vertices back, and the
+/// shape between two keys is the one it was.
+#[test]
+fn a_mask_vertex_that_is_deleted_again_leaves_the_keys_with_straight_edges() {
+    use kition_film_geom::Vec2;
+
+    let (mut s, clip) = demo();
+    let seq = s.active_sequence().unwrap();
+    let (start, rate) = (seq.find_item(clip).unwrap().1.start, seq.settings.frame_rate);
+    s.set_playhead(start);
+    s.execute("mask.add", json!({"shape": "rect", "center": [400, 400], "size": [200, 200]})).unwrap();
+    s.execute("effect.toggleAnimation", json!({"clip": clip.0, "effect": "opacity", "mask": 0, "param": "path"})).unwrap();
+    s.set_playhead(start + rate.tick_of(10));
+    s.execute("mask.translate", json!({"delta": [15, 0]})).unwrap();
+    // The second key has a vertex more, as in a file another program wrote.
+    let id = s.state.active_sequence.unwrap();
+    let sequence = std::sync::Arc::make_mut(&mut s.project).sequence_mut(id).unwrap();
+    let mask = &mut sequence.find_item_mut(clip).unwrap().1.effects.iter_mut().find(|e| e.effect == "opacity").unwrap().masks[0];
+    let mut more = mask.path.keyframes[1].value.as_path().unwrap().clone();
+    more.vertices.push(kition_film_project::mask::MaskVertex::corner(Vec2::new(280.0, 390.0)));
+    mask.path.keyframes[1].value = kition_film_project::ParamValue::Path(more);
+    let paths = |s: &Session| {
+        let mask = &s.active_sequence().unwrap().find_item(clip).unwrap().1.effects.iter().find(|e| e.effect == "opacity").unwrap().masks[0];
+        let keys = mask.path.keyframes.iter().map(|k| k.value.as_path().unwrap().clone());
+        keys.chain([mask.path_at(start + rate.tick_of(5))]).collect::<Vec<_>>()
+    };
+    let before = paths(&s);
+    for at in [0, 10] {
+        s.set_playhead(start + rate.tick_of(at));
+        s.execute("mask.addVertex", json!({"after": 0, "at": [400, 280]})).unwrap();
+        assert_eq!(paths(&s)[..2].iter().map(|path| path.len()).collect::<Vec<_>>(), [5, 6], "at {at}");
+        s.execute("mask.removeVertex", json!({"vertex": 1})).unwrap();
+        assert_eq!(paths(&s), before, "at {at}");
+    }
+}
+
 /// A corner without handles splits an edge too, when its neighbours' handles lead straight to it:
 /// deleting it leaves the outline as it was.
 #[test]
