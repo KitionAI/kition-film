@@ -381,6 +381,46 @@ fn rolls_at_exact_times() {
     assert!(s.execute("graphics.setRoll", json!({"clip": c.0, "mode": "sideways"})).is_err());
 }
 
+fn title_with_missing_target() -> (Session, ClipId) {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 640, "height": 360, "fps": 24})).unwrap();
+    let c = clip_of(&s.execute("graphics.newText", json!({"text": "Back"})).unwrap());
+    s.execute("graphics.newText", json!({"clip": c.0, "text": "Front"})).unwrap();
+    s.execute("graphics.pin", json!({"clip": c.0, "layer": 0, "to": 1, "edges": ["left", "top"]})).unwrap();
+    s.execute("graphics.newText", json!({"clip": c.0, "text": "Top", "position": [50, 50]})).unwrap();
+    s.execute("graphics.newText", json!({"clip": c.0, "text": "Sky"})).unwrap();
+    s.execute("graphics.deleteLayer", json!({"clip": c.0, "layer": 1})).unwrap();
+    (s, c)
+}
+
+fn back_position(s: &mut Session, c: ClipId) -> Value {
+    s.execute("graphics.list", json!({"clip": c.0})).unwrap()["layers"][0]["position"].clone()
+}
+
+#[test]
+fn deleted_pin_target_stays_missing_when_another_layer_is_pinned() {
+    let (mut s, c) = title_with_missing_target();
+    let before = back_position(&mut s, c);
+    assert_eq!(before, json!([320.0, 180.0]));
+    s.execute("graphics.pin", json!({"clip": c.0, "layer": 2, "to": "frame"})).unwrap();
+    assert_eq!(back_position(&mut s, c), before);
+    for command in ["edit.undo", "edit.redo"] {
+        s.execute(command, json!({})).unwrap();
+        assert_eq!(back_position(&mut s, c), before, "{command}");
+    }
+}
+
+#[test]
+fn deleted_pin_target_stays_missing_in_an_exported_preset() {
+    let (mut s, c) = title_with_missing_target();
+    let before = back_position(&mut s, c);
+    let path = tmp_dir("gt-missing-target").join("snapshot.fcgt");
+    s.execute("graphics.preset.export", json!({"clip": c.0, "name": "Snapshot", "path": path})).unwrap();
+    assert_eq!(back_position(&mut s, c), before);
+    let copy = clip_of(&s.execute("graphics.preset.apply", json!({"preset": path})).unwrap());
+    assert_eq!(back_position(&mut s, copy), before);
+}
+
 #[test]
 fn pins_follow_text_growth() {
     let mut s = demo("gt-pins");
