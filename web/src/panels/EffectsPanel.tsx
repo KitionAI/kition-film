@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ContextMenu, MenuItem, TesseraIcons, TextInput, useReadOnly, type ContextMenuPoint, type Phrases } from '@kition/sdk/editor'
+import { ContextMenu, MenuItem, TesseraIcons, TextInput, useReadOnly, type ContextMenuPoint, type Phrases } from '@kition/base/editor'
 import { TreeView, type ListRow } from '@kition/tessera/ui'
 import { focusAfterBlur } from '../workspace/editorFocus'
 import { endEffectDrag, startEffectDrag } from '../timeline/effectDrag'

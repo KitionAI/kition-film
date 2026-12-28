@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react'
-import type { HostConnection } from '@kition/sdk/editor'
+import type { HostConnection } from '@kition/base/editor'
 import { refusesAsset, type AssetStore } from '../assets'
 
 type Run = (command: string, params?: Record<string, unknown>, ...rest: never[]) => Promise<string | null>

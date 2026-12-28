@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
-import { catalogTabs, type FrameTab, type Phrases } from '@kition/sdk/editor'
+import { catalogTabs, type FrameTab, type Phrases } from '@kition/base/editor'
 import { FILM_MENUS, menuChecked, withLabelNames, withLiveShortcuts, withWorkspaces, workspaceSlug, type MenuState } from './catalog'
 import { isHiddenOnWeb } from './hidden'
 import { magnificationCommand } from '../monitors/monitorView'

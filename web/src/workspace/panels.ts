@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react'
-import type { Phrases, WorkspacePanel } from '@kition/sdk/editor'
+import type { Phrases, WorkspacePanel } from '@kition/base/editor'
 import upstream from '../../parity/film-upstream.json' with { type: 'json' }
 import { filmLabel } from '../../parity/renames.ts'
 import { Placeholder } from '../panels/Placeholder'

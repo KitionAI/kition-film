@@ -1,4 +1,4 @@
-import { Checkbox, NumberField, TextInput } from '@kition/sdk/editor'
+import { Checkbox, NumberField, TextInput } from '@kition/base/editor'
 import { Radio } from '@kition/tessera/ui'
 import type { DialogBodyProps } from './bodies'
 import { CHANNEL_FORMATS, SYNC_METHODS, addAudioClips, channelFormat, channelInfo, setChannel } from './clipStructure'

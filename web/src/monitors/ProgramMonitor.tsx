@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MutableRefObject, type RefObject } from 'react'
-import { ContextMenu, KitDocumentCanvas, MenuItem, type ContextMenuPoint, type KitCanvasHandle, type KitCanvasView, type KitEngine, type Phrases, type RasterView } from '@kition/sdk/editor'
+import { ContextMenu, KitDocumentCanvas, MenuItem, type ContextMenuPoint, type KitCanvasHandle, type KitCanvasView, type KitEngine, type Phrases, type RasterView } from '@kition/base/editor'
 import { useNewComment } from '../CommentMark'
 import { ProgramComments } from './ProgramComments'
 import { TICKS_PER_SECOND, picturePanBounds, type FilmInfo } from '../film'

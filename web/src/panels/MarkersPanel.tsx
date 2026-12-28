@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react'
-import { formatTimecode, useKitEditor, useReadOnly, type Phrases } from '@kition/sdk/editor'
+import { formatTimecode, useKitEditor, useReadOnly, type Phrases } from '@kition/base/editor'
 import { ListBox, SwatchButton, type ListRow } from '@kition/tessera/ui'
 import type { FilmMarker } from '../film'
 import { markerColor } from '../timeline/Ruler'

@@ -1,5 +1,5 @@
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Checkbox, oneInFlight, type Phrases } from '@kition/sdk/editor'
+import { Button, Checkbox, oneInFlight, type Phrases } from '@kition/base/editor'
 import { ListBox, Radio } from '@kition/tessera/ui'
 import { MEDIA_TYPES } from '../film'
 import type { DialogBodyProps } from './bodies'

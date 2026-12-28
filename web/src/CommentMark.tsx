@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { CommentMarker, Popover, PopoverAnchor, PopoverContent, useFrameComments } from '@kition/sdk/editor'
+import { CommentMarker, Popover, PopoverAnchor, PopoverContent, useFrameComments } from '@kition/base/editor'
 import { commentMoment } from './comments'
 
 type Side = 'top' | 'right' | 'bottom' | 'left'

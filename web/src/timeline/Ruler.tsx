@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { formatTimecode, useFrameComments, type Phrases } from '@kition/sdk/editor'
+import { formatTimecode, useFrameComments, type Phrases } from '@kition/base/editor'
 import type { FilmInfo, FilmMarker } from '../film'
 import { RULER_H, rulerSteps, xOf } from './layout'
 import { MARKER_DRAG_PX, draggedMark, draggedMarker, markerNear } from './menusAt'

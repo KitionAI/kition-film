@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DROP_LIMIT, dropRefusal, failureReason, fileName, importMessage, importReport, writeCarriedSounds } from './imports.ts'
-import { createStrings } from '@kition/sdk/editor'
+import { createStrings } from '@kition/base/editor'
 import { CATALOGS } from '../strings.ts'
 
 const t = (key, values = {}) => `${key}${Object.keys(values).length ? JSON.stringify(values) : ''}`

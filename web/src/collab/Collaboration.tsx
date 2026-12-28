@@ -1,5 +1,5 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react'
-import { CollaborationOverlay, useKitEditor, usePresence, type CollaborationLocate, type KitPresenceRange, type PresenceRect } from '@kition/sdk/editor'
+import { CollaborationOverlay, useKitEditor, usePresence, type CollaborationLocate, type KitPresenceRange, type PresenceRect } from '@kition/base/editor'
 import { parseScope } from './leases'
 import { scalarOffset, textField, titleField, titleObject, utf16Offset } from './textField'
 

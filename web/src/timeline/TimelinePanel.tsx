@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { TesseraIcons } from '@kition/sdk/editor'
-import { IconButton, MenuButton, MenuItem, MenuSeparator, TimecodeField, isMac, useFrameComments, useReadOnly, useUi, type IconComponent, type Phrases } from '@kition/sdk/editor'
+import { TesseraIcons } from '@kition/base/editor'
+import { IconButton, MenuButton, MenuItem, MenuSeparator, TimecodeField, isMac, useFrameComments, useReadOnly, useUi, type IconComponent, type Phrases } from '@kition/base/editor'
 import { commentClips, commentPins, pendingOf } from '../comments'
 import { Tabs, type TabItem } from '@kition/tessera/ui'
 import { tabClosePress, tabPressEndsEdit } from '../workspace/editorFocus'

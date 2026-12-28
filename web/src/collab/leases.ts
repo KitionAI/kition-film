@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { kitLeases, withObjectLease, type HostConnection, type KitEngine, type KitLease, type KitLeases } from '@kition/sdk/editor'
-import { KitRpcError } from '@kition/sdk/protocol'
+import { kitLeases, withObjectLease, type HostConnection, type KitEngine, type KitLease, type KitLeases } from '@kition/base/editor'
+import { KitRpcError } from '@kition/base/protocol'
 import { localEdits } from './textField.ts'
 
 /**

@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import type { Phrases } from '@kition/sdk/editor'
+import type { Phrases } from '@kition/base/editor'
 import { AboutTabs } from '../menus/AboutDialog'
 import { AudioGainBody, InterpretBody } from './clipBodies'
 import { AudioChannelsBody, SourceSettingsBody, SyncBody } from './clipStructureBodies'

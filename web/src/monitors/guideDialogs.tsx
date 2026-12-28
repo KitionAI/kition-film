@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Button, NumberField, PreviewDialog, TextInput, useKitStore, type Phrases } from '@kition/sdk/editor'
+import { Button, NumberField, PreviewDialog, TextInput, useKitStore, type Phrases } from '@kition/base/editor'
 import { ListBox, Radio } from '@kition/tessera/ui'
 import { chooseCorner, createLifter } from '../dialogs/placement'
 import type { GuidePresets } from './guidePresets'

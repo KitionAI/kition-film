@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { HAND_TOOL, oneInFlight, useKitEditor, useReadOnly, useUi, type KitCanvasView, type KitEngine, type KitPointer, type KitTool, type Phrases } from '@kition/sdk/editor'
+import { HAND_TOOL, oneInFlight, useKitEditor, useReadOnly, useUi, type KitCanvasView, type KitEngine, type KitPointer, type KitTool, type Phrases } from '@kition/base/editor'
 import { documentReplaced } from '../dialogs/preview'
 import { localEdits, merge3, textField } from '../collab/textField'
 import { CLICK_MS, DRAG_THRESHOLD } from '../timeline/gestures'

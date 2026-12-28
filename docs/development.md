@@ -31,7 +31,7 @@ that was not there before.
 |---|---|
 | `crates/` | The engine, in groups: `media/` (SDK decoder integration tests), `engine/` (`project`, `edit`, `engine`, `captions`, `speech`, `scopes`), `render/` (the compositor, effects, transitions and audio mix), `formats/` (`format`, the `.kfilm` file; `export`, `interchange`), `support/` (`geom`, `text`, `testkit`) and `kdm/` (`kdm-model`) |
 | `bindings/` | `wasm`: `kition-film-kit`, the engine behind the Kition SDK's `KitDocument`, compiled to WebAssembly for the editor; `headless`: `kition-film`, the headless executable that Kition's agent drives |
-| `web/` | The editor (React, on `@kition/sdk/editor`); a host shows it in an iframe, and `web/dev.html` is a host for development |
+| `web/` | The editor (React, on `@kition/base/editor`); a host shows it in an iframe, and `web/dev.html` is a host for development |
 | `kit.json` | The kit manifest |
 | `agent/` | The agent guide (`guide.md`) and checks |
 | `conformance/` | The agent conformance fixtures (`.kfilm` projects) that cases and tests refer to |
@@ -75,10 +75,10 @@ the SDK’s `crates/media/` directory share that revision.
 Dev builds compile dependencies at `opt-level = 2` and workspace crates at `opt-level = 1` (the
 codec crates listed in `Cargo.toml` at 3). For codec speed, use `--release`.
 
-By default `pnpm install` in `web/` installs the published `@kition/sdk` and `@kition/tessera`
+By default `pnpm install` in `web/` installs the published `@kition/base` and `@kition/tessera`
 packages from npm, at the versions the committed `web/pnpm-lock.yaml` pins, so the editor needs no
 other checkout. To work against local checkouts instead, run `KITION_LINK=1 pnpm install` in
-`web/`: `web/.pnpmfile.cjs` then links `@kition/sdk` to the kition-sdk checkout's `packages/sdk`
+`web/`: `web/.pnpmfile.cjs` then links `@kition/base` to the kition-sdk checkout's `packages/base`
 and `@kition/tessera` to the kition-tessera checkout's `packages/tessera` next to this repository
 (or the ones `KITION_SDK` and `KITION_TESSERA` name), each one whose package is there. Both
 packages' `exports` point at their built `dist/`, so build them in the checkouts first. The linked
@@ -247,7 +247,7 @@ stream is cut into blocks (there are tests for this).
 
 ### An editor panel or widget
 
-- The editor's panels live in `web/src/` (React, on `@kition/sdk/editor`). Project changes go through
+- The editor's panels live in `web/src/` (React, on `@kition/base/editor`). Project changes go through
   the engine's commands, never by mutating the document directly.
 - Ribbon labels and command titles are the editor's English text, translated by its catalogs in
   `web/src/i18n/` and, where those lack a label, by `PHRASES` in `web/src/strings.ts` (with

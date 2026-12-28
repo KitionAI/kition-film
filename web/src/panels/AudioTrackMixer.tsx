@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { Button, useReadOnly, type Phrases } from '@kition/sdk/editor'
+import { Button, useReadOnly, type Phrases } from '@kition/base/editor'
 import { LevelMeter, Slider, type LevelMeterChannel, type LevelMeterHandle } from '@kition/tessera/ui'
 import { faderDb, faderY, levelText, panText, stripsOf, type MixerStrip } from './mixerModel'
 import { dbToLinear, metersAtRest, silentMeters, stepMeters, type MeterFeed, type MeterLevels } from './meters'

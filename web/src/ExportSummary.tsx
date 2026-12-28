@@ -1,4 +1,4 @@
-import { useEngineQuery, useKitEditor, type ExportValue } from '@kition/sdk/editor'
+import { useEngineQuery, useKitEditor, type ExportValue } from '@kition/base/editor'
 
 /** The same resolved picture settings the engine uses when it writes a movie. */
 export function ExportSummary({ value, sequence, label, preset }: { value: ExportValue; sequence: number; label: string; preset?: string }) {

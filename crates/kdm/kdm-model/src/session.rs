@@ -53,7 +53,7 @@ impl std::fmt::Debug for FilmSession {
 /// one id would leave the four linked once the draft merges, and no repair could tell them apart.
 ///
 /// The line of changes has one writer at a time; what mints beside the document is a draft, a
-/// KDM state forked from it (`@kition/sdk/editor` opens the draft's engine exactly as a reopened
+/// KDM state forked from it (`@kition/base/editor` opens the draft's engine exactly as a reopened
 /// document, from the document's bytes and its KDM state, so neither can tell it is the other).
 /// Each opened KDM state takes a fresh actor, so the draft mints in another slot than the document
 /// while both edit, and its objects and ids-as-data merge in beside the document's.

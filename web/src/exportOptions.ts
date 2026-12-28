@@ -1,4 +1,4 @@
-import { type ExportField, type ExportOptions, type ExportScopeOption, type ExportValue, type Phrases } from '@kition/sdk/editor'
+import { type ExportField, type ExportOptions, type ExportScopeOption, type ExportValue, type Phrases } from '@kition/base/editor'
 
 /**
  * File ▸ Export… (KitCommon 1.0 CM-F): the SDK's one export dialog over `file.export`, with Film's

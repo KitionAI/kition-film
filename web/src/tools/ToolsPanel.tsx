@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ToolRail, useKitEditor, useReadOnly } from '@kition/sdk/editor'
+import { ToolRail, useKitEditor, useReadOnly } from '@kition/base/editor'
 import { FILM_TOOLS, VIEWING_TOOLS, groupsThatFit } from './catalog'
 
 /** Upstream's long press that opens a group's flyout (`panels/tools.rs`: 0.35 s). */

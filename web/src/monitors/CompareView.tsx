@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Button, IconButton, TesseraIcons, formatTimecode, useUi, type IconComponent, type KitEngine, type Phrases } from '@kition/sdk/editor'
+import { Button, IconButton, TesseraIcons, formatTimecode, useUi, type IconComponent, type KitEngine, type Phrases } from '@kition/base/editor'
 import { TICKS_PER_SECOND } from '../film'
 import { decodeFrame } from '../dialogs/preview'
 import { frameWidth } from './frameSize'

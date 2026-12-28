@@ -1,6 +1,6 @@
 // KitCommon 1.0's shared editor test on Film's sample project, through the development host:
 // node tests/common.mjs [chromium|webkit]. kition-sdk's `checkCommonEditor`
-// (`@kition/sdk/dev-host/common-smoke`) checks what the editor frame draws for every kit: the status
+// (`@kition/base/dev-host/common-smoke`) checks what the editor frame draws for every kit: the status
 // bar, the export button and Mod+Shift+E opening the export dialog with the manifest's formats and
 // Cancel before Export, the name received by the development host, the File menu's shared rows in their order (Import…, Save a Copy…,
 // Export…, then Film's own rows, then Properties…) and the command palette. Film has no status-bar
@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
-import { checkCommonEditor } from '@kition/sdk/dev-host/common-smoke'
+import { checkCommonEditor } from '@kition/base/dev-host/common-smoke'
 
 const manifest = JSON.parse(readFileSync(new URL('../../kit.json', import.meta.url), 'utf8'))
 const which = process.argv[2] === 'webkit' ? 'webkit' : 'chromium'

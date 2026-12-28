@@ -8,7 +8,7 @@
  * submenu's mark. Registered once, when the editor loads (`main.tsx`); the menus and the Classic
  * ribbons draw them.
  */
-import { TesseraIcons as I, registerCommandIcons } from '@kition/sdk/editor'
+import { TesseraIcons as I, registerCommandIcons } from '@kition/base/editor'
 
 registerCommandIcons({
   // File: Film's own rows (the shared rows are the SDK's).

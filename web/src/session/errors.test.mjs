@@ -1,7 +1,7 @@
 // What the status bar says when the engine or the editor refuses: the person's language, never a command id.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createKitStrings } from '@kition/sdk/editor'
+import { createKitStrings } from '@kition/base/editor'
 import { CATALOGS } from '../strings.ts'
 import { readCatalog } from '../../parity/i18n.mjs'
 import { ENGINE_REASONS, personMessage } from './errors.ts'

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Dialog, TextInput, type Phrases } from '@kition/sdk/editor'
+import { Button, Dialog, TextInput, type Phrases } from '@kition/base/editor'
 import { ListBox } from '@kition/tessera/ui'
 
 export type WorkspaceDialog = 'saveAs' | 'edit'

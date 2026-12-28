@@ -1,4 +1,4 @@
-import type { MenuRow } from '@kition/sdk/editor'
+import type { MenuRow } from '@kition/base/editor'
 import { isHiddenCommand } from './hidden.ts'
 import { filmLabel, kitCommand } from '../../parity/renames.ts'
 

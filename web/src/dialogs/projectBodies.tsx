@@ -1,6 +1,6 @@
 import { memo, useCallback, useRef } from 'react'
-import { TesseraIcons } from '@kition/sdk/editor'
-import { Button, Checkbox, TextInput, type Phrases } from '@kition/sdk/editor'
+import { TesseraIcons } from '@kition/base/editor'
+import { Button, Checkbox, TextInput, type Phrases } from '@kition/base/editor'
 import { ListBox } from '@kition/tessera/ui'
 import type { DialogBodyProps } from './bodies'
 import { addProperty, columnsOf, fieldViews, manageAction, managedSlots, moveColumn, selectedOf, stepsOf, toggleColumn, type FieldView, type ManageAction, type PresetSlot } from './project'

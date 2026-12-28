@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Button, Checkbox, ColorPicker, NumberField, Select, Textarea, TextInput, TimecodeField, parseHex, rgbToHex, type Phrases } from '@kition/sdk/editor'
+import { Button, Checkbox, ColorPicker, NumberField, Select, Textarea, TextInput, TimecodeField, parseHex, rgbToHex, type Phrases } from '@kition/base/editor'
 import { Radio, SwatchButton, Tabs, tabIdOf } from '@kition/tessera/ui'
 import { isHiddenField } from '../menus/hidden'
 import { framesTimecode } from './clipStructure'

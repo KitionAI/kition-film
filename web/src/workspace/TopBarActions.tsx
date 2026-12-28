@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { TesseraIcons } from '@kition/sdk/editor'
-import { Button, ContextMenu, IconButton, MenuItem, MenuSeparator, type ContextMenuPoint, type Phrases } from '@kition/sdk/editor'
+import { TesseraIcons } from '@kition/base/editor'
+import { Button, ContextMenu, IconButton, MenuItem, MenuSeparator, type ContextMenuPoint, type Phrases } from '@kition/base/editor'
 import { workspaceSlug } from '../menus/catalog'
 
 const PanelsTopLeft = TesseraIcons.PanelsTopLeftIcon

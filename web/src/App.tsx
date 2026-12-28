@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MutableRefObject, type ReactNode, type RefObject } from 'react'
-import { TesseraIcons } from '@kition/sdk/editor'
+import { TesseraIcons } from '@kition/base/editor'
 import {
   FloatingPanels,
   MenuItem,
@@ -36,7 +36,7 @@ import {
   type FloatingPanel,
   type RasterView,
   type WorkspaceNode,
-} from '@kition/sdk/editor'
+} from '@kition/base/editor'
 import { engineManifest } from './engine'
 import { FilmAssets, type AssetStore } from './assets'
 import { anchorFor, clipThreadsOf, commentClips, commentMoment, commentPins, momentAnchors, pinsOf, type ListedThread } from './comments'

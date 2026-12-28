@@ -21,7 +21,7 @@ Design principles:
 
 ## The kit and its host
 
-- The kit draws **its own editor**: `web/` is a React app on `@kition/sdk/editor` (kition-sdk's
+- The kit draws **its own editor**: `web/` is a React app on `@kition/base/editor` (kition-sdk's
   shared kit UI library) with the menu bar, the program monitor, the transport and the track
   timeline. A host (Kition, or `web/dev.html` for development) shows it in an iframe and talks to it
   over the Kit UI protocol (`kition-kit-ui/1`, kition-sdk `docs/platform/reference/ui-protocol.md`).

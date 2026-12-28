@@ -7,7 +7,7 @@
 //
 // Without --record it is a test: every check must pass (exit status 1 otherwise). With --record it
 // goes on after a failed check, takes a PNG of the 1440x900 page at each step's moment into <dir>
-// and writes <dir>/result.json. A check that needs what the installed @kition/sdk lacks is skipped
+// and writes <dir>/result.json. A check that needs what the installed @kition/base lacks is skipped
 // and says so. Needs the engine built into public/ (pnpm run engine). Run it with no HTTP proxy set.
 //
 // Film has no running text: "select" is a clip on the Timeline (with its linked audio, several
@@ -37,10 +37,10 @@ const commit = (() => {
 })()
 /** New Comment's key: the frame's Cmd/Ctrl+Alt+M, as in every kit (Clear Selected Marker is Alt+M). */
 const NEW_COMMENT_KEY = 'ControlOrMeta+Alt+KeyM'
-/** Whether the installed @kition/sdk is the one that gives the keyboard back to the document after a comment is sent or cancelled (H10). */
+/** Whether the installed @kition/base is the one that gives the keyboard back to the document after a comment is sent or cancelled (H10). */
 const sdkKeyboardHome = (() => {
   try {
-    const types = readFileSync(fileURLToPath(new URL('../node_modules/@kition/sdk/dist/types/kit-editor/src/useComments.d.ts', import.meta.url)), 'utf8')
+    const types = readFileSync(fileURLToPath(new URL('../node_modules/@kition/base/dist/types/kit-editor/src/useComments.d.ts', import.meta.url)), 'utf8')
     return /\bthreadAt\??:/.test(types)
   } catch {
     return false
@@ -625,7 +625,7 @@ try {
       await page.keyboard.press('ArrowLeft')
       check(await until(async () => (await playhead()) !== was, 15), 'after Escape, Left Arrow does not reach the document')
     } catch (error) {
-      if (error instanceof Check && !sdkKeyboardHome) throw new Check(`${error.message} (the installed @kition/sdk does not give the keyboard back; the unreleased one does)`, 'skip')
+      if (error instanceof Check && !sdkKeyboardHome) throw new Check(`${error.message} (the installed @kition/base does not give the keyboard back; the unreleased one does)`, 'skip')
       throw error
     } finally {
       await showPanel(false)

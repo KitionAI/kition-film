@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore, type ReactNode, type Ref } from 'react'
-import { TesseraIcons } from '@kition/sdk/editor'
-import { Button, IconButton, MenuButton, MenuItem, MenuSeparator, SubMenu, TimecodeField, TransportBar, formatTimecode, useReadOnly, useUi, type Phrases, type TransportButton } from '@kition/sdk/editor'
+import { TesseraIcons } from '@kition/base/editor'
+import { Button, IconButton, MenuButton, MenuItem, MenuSeparator, SubMenu, TimecodeField, TransportBar, formatTimecode, useReadOnly, useUi, type Phrases, type TransportButton } from '@kition/base/editor'
 import { TICKS_PER_SECOND } from '../film'
 import { RESOLUTIONS, ZOOMS, magnificationRowId, type MonitorView, type Resolution } from './monitorView'
 import type { DisplayMode } from './displayModes'

@@ -1,4 +1,4 @@
-import { CommandItem, ContextMenu, MenuItem, MenuSeparator, type ContextMenuPoint, type Phrases } from '@kition/sdk/editor'
+import { CommandItem, ContextMenu, MenuItem, MenuSeparator, type ContextMenuPoint, type Phrases } from '@kition/base/editor'
 import type { FilmInfo } from '../film'
 import { laneMenuState, rulerTicks } from './menusAt'
 import { useNewComment } from '../CommentMark'

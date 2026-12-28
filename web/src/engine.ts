@@ -1,4 +1,4 @@
-import type { KitModuleManifest } from '@kition/sdk/editor'
+import type { KitModuleManifest } from '@kition/base/editor'
 import kit from '../../kit.json'
 
 /** The engine, from this package's own folder. Its fonts are files the kit brings (`resources.lock.json`), each read once a project's text needs it. */

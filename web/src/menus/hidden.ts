@@ -1,5 +1,5 @@
 // Imports carry `.ts` and the JSON its import attribute so `node --test` loads this module as it is.
-import type { MenuRow } from '@kition/sdk/editor'
+import type { MenuRow } from '@kition/base/editor'
 import upstream from '../../parity/film-upstream.json' with { type: 'json' }
 import { removedReason } from '../../parity/renames.ts'
 

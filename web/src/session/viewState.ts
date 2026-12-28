@@ -10,7 +10,7 @@
  * save through `useKitSession`'s `viewState` option; it gives it back when the document opens
  * (`readViewState`). Without the capability it is kept for this page only.
  */
-import { readViewState, writeViewState, type HostConnection, type KitEngine } from '@kition/sdk/editor'
+import { readViewState, writeViewState, type HostConnection, type KitEngine } from '@kition/base/editor'
 
 /** The engine's view state with the shared page: `{ v: 1, page?, view: {...} }`. */
 export type FilmViewState = Record<string, unknown>

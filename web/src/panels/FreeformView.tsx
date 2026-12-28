@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { RenameField, type Phrases } from '@kition/sdk/editor'
+import { RenameField, type Phrases } from '@kition/base/editor'
 import { renameStem } from '@kition/tessera/ui'
 import { isSequenceKind } from '../film'
 import { endFilmDrag, startFilmDrag } from '../timeline/drop'

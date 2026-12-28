@@ -1,6 +1,6 @@
 import { memo, useRef, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react'
-import { TesseraIcons } from '@kition/sdk/editor'
-import { useReadOnly, useUi, type Phrases } from '@kition/sdk/editor'
+import { TesseraIcons } from '@kition/base/editor'
+import { useReadOnly, useUi, type Phrases } from '@kition/base/editor'
 import type { FilmTrack } from '../film'
 
 const Eye = TesseraIcons.EyeIcon

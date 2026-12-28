@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { useKitEditor } from '@kition/sdk/editor'
+import { useKitEditor } from '@kition/base/editor'
 import { Tabs, tabIdOf } from '@kition/tessera/ui'
 import kit from '../../../kit.json' with { type: 'json' }
 import { ABOUT_TABS, type AboutTab } from '../dialogs/help'

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { oneInFlight, useReadOnly, type Phrases } from '@kition/sdk/editor'
+import { oneInFlight, useReadOnly, type Phrases } from '@kition/base/editor'
 import { ListBox, type ListRow } from '@kition/tessera/ui'
 import type { InvokeOptions } from '../session/invoke'
 import { createHistoryStepper, historyRows, type HistoryList } from './history'

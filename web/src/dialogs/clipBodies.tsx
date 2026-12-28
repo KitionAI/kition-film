@@ -1,5 +1,5 @@
 import { Fragment, useContext, useEffect, useRef, useState } from 'react'
-import { NumberField } from '@kition/sdk/editor'
+import { NumberField } from '@kition/base/editor'
 import { Radio } from '@kition/tessera/ui'
 import type { DialogBodyProps } from './bodies'
 import { AUDIO_GAIN_MODES, audioPeakKey, peakText, type InterpretInfo } from './clip'

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ContextMenu, MenuItem, MenuSeparator, SubMenu, type ContextMenuPoint, type Phrases } from '@kition/sdk/editor'
+import { ContextMenu, MenuItem, MenuSeparator, SubMenu, type ContextMenuPoint, type Phrases } from '@kition/base/editor'
 import { isMediaKind, isSequenceKind } from '../film'
 import { FILM_MENUS } from '../menus/catalog'
 import { upstreamCommand } from '../../parity/renames.ts'

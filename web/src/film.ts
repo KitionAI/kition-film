@@ -1,4 +1,4 @@
-import type { KitEngineInfo, RasterRect } from '@kition/sdk/editor'
+import type { KitEngineInfo, RasterRect } from '@kition/base/editor'
 import { percentOf } from './displayUnits.ts'
 
 /** An effect on a clip, as `inspect()` summarizes it (Effect Controls reads the full list with `clipEffects`). */

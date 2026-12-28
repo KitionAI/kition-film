@@ -1,8 +1,8 @@
 // Film's lease comparison and the title merge (`leases.ts`, `textField.ts`).
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { kitLeases } from '@kition/sdk/editor'
-import { KitRpcError, LEASE_HELD_REASON } from '@kition/sdk/protocol'
+import { kitLeases } from '@kition/base/editor'
+import { KitRpcError, LEASE_HELD_REASON } from '@kition/base/protocol'
 import { agentScope, collides, filmScope, installFilmLeases, parseScope } from './leases.ts'
 import { merge3, scalarOffset, utf16Offset } from './textField.ts'
 

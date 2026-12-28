@@ -1,6 +1,6 @@
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { TesseraIcons } from '@kition/sdk/editor'
-import { IconButton, MenuButton, MenuItem, RenameField, TextInput, isMac, oneInFlight, useReadOnly, type ContextMenuPoint, type Phrases } from '@kition/sdk/editor'
+import { TesseraIcons } from '@kition/base/editor'
+import { IconButton, MenuButton, MenuItem, RenameField, TextInput, isMac, oneInFlight, useReadOnly, type ContextMenuPoint, type Phrases } from '@kition/base/editor'
 import { ColumnHeader, Gallery, Slider, Tabs, TreeView, renameStem, type GalleryCellDrop, type GalleryItem, type ListColumn, type ListHandle, type ListRow } from '@kition/tessera/ui'
 import { isSequenceKind, itemKindLabel, type FilmBin, type FilmSearchBin } from '../film'
 import type { FilmLabels } from '../session/useFilmSession'

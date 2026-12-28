@@ -1,4 +1,4 @@
-import type { KitEngine } from '@kition/sdk/editor'
+import type { KitEngine } from '@kition/base/editor'
 import { createMediaQueue } from './mediaQueue'
 import { createPeaks } from './peaks'
 import { STRIP_BYTES, createThumbnails, frameCanvas, releaseCanvas, type Thumbnails } from './thumbnails'

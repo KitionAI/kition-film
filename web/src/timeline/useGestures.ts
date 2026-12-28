@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
-import { formatTimecode, isMac, useFrameComments, useReadOnly, useUi, type ContextMenuPoint } from '@kition/sdk/editor'
+import { formatTimecode, isMac, useFrameComments, useReadOnly, useUi, type ContextMenuPoint } from '@kition/base/editor'
 import type { FilmClip, FilmInfo, FilmProjectItem, FilmTrack } from '../film'
 import type { FilmSessionState } from '../session/useFilmSession'
 import { scrollHalf, zoomAt } from './layout'

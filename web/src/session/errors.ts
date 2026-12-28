@@ -1,5 +1,5 @@
 // Imports carry `.ts` so `node --test` loads this module as it is.
-import type { Phrases } from '@kition/sdk/editor'
+import type { Phrases } from '@kition/base/editor'
 
 type Strings = (key: string, values?: Record<string, string | number>) => string
 

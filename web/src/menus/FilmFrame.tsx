@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { EditorFrame, useKitEditor, useUi, type EditorFrameProps } from '@kition/sdk/editor'
+import { EditorFrame, useKitEditor, useUi, type EditorFrameProps } from '@kition/base/editor'
 import type { ShortcutItem } from './kitMenus'
 
 /** Global engine keys are already in the frame's commands. Add Film's panel bindings and

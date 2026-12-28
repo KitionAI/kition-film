@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
-import { devHostWorkspace } from '@kition/sdk/dev-host/vite'
+import { devHostWorkspace } from '@kition/base/dev-host/vite'
 
 // The kit package is served from wherever a host puts it, so every asset path is relative.
 export default defineConfig({
@@ -13,10 +13,10 @@ export default defineConfig({
     dedupe: ['react', 'react-dom'],
   },
   optimizeDeps: {
-    exclude: ['@kition/sdk'],
+    exclude: ['@kition/base'],
     // The excluded SDK's editor imports Tessera's UI library, which reaches a CommonJS shim (through
     // radix-ui): pre-bundle the library, and the shim as the SDK finds it, or the page cannot import it.
-    include: ['@kition/tessera/ui', '@kition/sdk > use-sync-external-store/shim'],
+    include: ['@kition/tessera/ui', '@kition/base > use-sync-external-store/shim'],
   },
   worker: { format: 'es' },
   server: {

@@ -20,7 +20,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { needsPhrase } from '../src/i18n/phrases.ts'
 import { filmLabel, kitCommand } from './renames.ts'
-import { parsePhrases } from '@kition/sdk/editor'
+import { parsePhrases } from '@kition/base/editor'
 
 /** Whether a label has words to translate (not a symbol, a number, or an id): the editor's own rule. */
 export const hasWords = (text) => typeof text === 'string' && needsPhrase(text)

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Choice, ContextMenu, Dialog, MenuItem, TimecodeField, type ContextMenuPoint, type Phrases } from '@kition/sdk/editor'
+import { Button, Choice, ContextMenu, Dialog, MenuItem, TimecodeField, type ContextMenuPoint, type Phrases } from '@kition/base/editor'
 import type { FilmInfo } from '../film'
 import { findTransition } from './useGestures'
 import { ALIGNMENT_LABELS, alignedMaxFrames, alignmentAt, boundsOf, durationCommand, type Alignment } from './transitions'
