@@ -20,7 +20,7 @@ const TICKS_PER_SECOND = 254_016_000_000
 export type ListedThread = {
   id: string
   resolved: boolean
-  anchor: { label?: string }
+  anchor: { label?: string; page?: string; time?: number }
   sequence?: number
   clip?: number
   /** Its clips still on the sequence (the engine's ids), for a thread on clips. */
@@ -79,6 +79,16 @@ export function anchorFor(source: AnchorSource): { ids?: string[]; page: string;
   }
   const seconds = Math.max(0, Math.round((source.at ?? source.playheadSeconds) * 1000) / 1000)
   return { page, time: Math.round(seconds * TICKS_PER_SECOND), label: short(source.timeLabel(source.sequenceName, seconds)) }
+}
+
+/** Display labels for unnamed moments. Keep the original page and ticks so shared pins stay together. */
+export function momentAnchors(threads: readonly ListedThread[], label: (sequence: number, seconds: number) => string) {
+  const anchors: Record<string, ListedThread['anchor']> = {}
+  for (const { id, anchor, sequence, orphaned } of threads) {
+    if (orphaned || sequence == null || anchor.time == null || anchor.label?.trim()) continue
+    anchors[id] = { ...anchor, label: label(sequence, anchor.time / TICKS_PER_SECOND) }
+  }
+  return anchors
 }
 
 /** The pins of `sequence`: its threads that show on it, oldest first, orphans left out. */

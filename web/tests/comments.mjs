@@ -106,6 +106,26 @@ try {
   step('a thread deleted takes its pin away', await until(async () => (await pin().count()) === 0))
   ;[thread] = await threads()
   step('the other stays', thread?.id === atTime.id)
+
+  // Two threads from an agent, at the same moment without a label.
+  const moment = { page: atTime.anchor.page, time: atTime.time === 1 ? 2 : 1 }
+  const bodies = ['Check this cut', 'Start the music here']
+  for (const body of bodies) await ai([{ command: 'comment.add', params: { anchor: moment, body } }])
+  const pair = (await threads()).filter((each) => bodies.includes(each.comments[0]?.body))
+  step('both threads have the same unnamed moment', pair.length === 2 && pair.every((each) => !each.anchor.label && each.time === moment.time))
+  await openPanel()
+  for (const each of pair) {
+    const label = panel().locator(`[data-thread="${each.id}"] .kui-comment-anchor-label`)
+    step('the panel shows the timecode', await until(async () => (await label.textContent()).replaceAll(';', ':').includes(`00:00:0${moment.time}`)))
+  }
+  const shared = kit.locator(pair.map((each) => `[data-testid="film-comment-pin-${each.id}"]`).join(','))
+  step('one ruler pin for both threads', await until(async () => (await shared.count()) === 1))
+  await shared.click()
+  const beside = kit.getByTestId(`${await shared.getAttribute('data-testid')}-popover`)
+  step('the pin shows both threads', await until(async () => {
+    const text = await beside.textContent()
+    return bodies.every((body) => text.includes(body))
+  }))
   step('no page errors', errors.length === 0, errors.join(' | '))
 } finally {
   await browser.close()

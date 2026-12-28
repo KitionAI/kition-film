@@ -39,7 +39,7 @@ import {
 } from '@kition/sdk/editor'
 import { engineManifest } from './engine'
 import { FilmAssets, type AssetStore } from './assets'
-import { anchorFor, clipThreadsOf, commentClips, commentMoment, commentPins, pinsOf, type ListedThread } from './comments'
+import { anchorFor, clipThreadsOf, commentClips, commentMoment, commentPins, momentAnchors, pinsOf, type ListedThread } from './comments'
 import { useAssetGate } from './session/assetGate'
 import { CATALOGS } from './strings'
 import { TESSERA_CATALOGS } from '@kition/tessera/ui'
@@ -882,7 +882,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   // selecting a thread in the panel goes to its place.
   const commentDoc = session.doc
   const commentRevision = session.info?.revision ?? null
-  const threadsNow = useRef<ListedThread[]>([])
+  const [threadsNow, setThreads] = useState<ListedThread[]>([])
   useEffect(() => {
     if (!commentDoc) return
     let live = true
@@ -890,9 +890,10 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
       .execute('comment.list', {})
       .then((answer) => {
         if (!live) return
-        threadsNow.current = (JSON.parse(answer) as { threads: ListedThread[] }).threads
-        commentPins.set(pinsOf(threadsNow.current, state?.activeSequence ?? null))
-        commentClips.set(clipThreadsOf(threadsNow.current, state?.activeSequence ?? null))
+        const { threads } = JSON.parse(answer) as { threads: ListedThread[] }
+        setThreads(threads)
+        commentPins.set(pinsOf(threads, state?.activeSequence ?? null))
+        commentClips.set(clipThreadsOf(threads, state?.activeSequence ?? null))
       })
       .catch(() => undefined)
     return () => {
@@ -913,12 +914,24 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
   )
   const threadClips = (found: ListedThread | undefined) => found?.clips ?? (found?.clip != null ? [found.clip] : [])
   useEffect(
-    () => commentPins.onPress((pin) => goToThread(state?.activeSequence ?? undefined, threadClips(threadsNow.current.find((each) => each.id === pin.id)), Math.round(pin.seconds * TICKS_PER_SECOND))),
-    [goToThread, state?.activeSequence],
+    () => commentPins.onPress((pin) => goToThread(state?.activeSequence ?? undefined, threadClips(threadsNow.find((each) => each.id === pin.id)), Math.round(pin.seconds * TICKS_PER_SECOND))),
+    [goToThread, state?.activeSequence, threadsNow],
   )
+  const commentAnchors = useMemo(() => {
+    if (!state || !threadsNow.length) return
+    const items = projectItems(state.root)
+    return momentAnchors(threadsNow, (sequence, seconds) => {
+      const active = sequence === state.activeSequence
+      const name = items.get(sequence)?.name || (active ? state.name : String(sequence))
+      // Only the open sequence tells us its frame rate.
+      const time = active ? formatTimecode(seconds, state.fps, state.dropFrame) : `${seconds.toFixed(3)} s`
+      return t('commentTime', { sequence: name, time })
+    })
+  }, [state, t, threadsNow])
   const commentOptions = useMemo<CommentsOptions>(
     () => ({
       revisionKey: commentRevision ?? undefined,
+      anchors: commentAnchors,
       markerVariant: () => 'pin',
       // A pressed mark shows its thread beside it (CommentMark.tsx), and the panel stays as it is.
       markers: 'kit',
@@ -947,11 +960,11 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
         })
       },
       onActivate: (thread) => {
-        const found = threadsNow.current.find((each) => each.id === thread.id)
+        const found = threadsNow.find((each) => each.id === thread.id)
         if (found) goToThread(found.sequence, threadClips(found), found.time)
       },
     }),
-    [commentRevision, goToThread, state, t],
+    [commentAnchors, commentRevision, goToThread, state, t, threadsNow],
   )
   const canvas = useRef<KitCanvasHandle>(null)
   // A remembered pan/fit is expressed in this sequence's frame coordinates. Reusing it for a

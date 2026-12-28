@@ -1,7 +1,7 @@
 // A new thread's anchor and the ruler's pins (comments.ts), without a browser.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { anchorFor, createPinStore, pinsOf } from './comments.ts'
+import { anchorFor, createPinStore, momentAnchors, pinsOf } from './comments.ts'
 
 const source = (over = {}) => ({
   sequence: 7,
@@ -38,6 +38,21 @@ test('the pins are the open sequence\'s threads, orphans left out', () => {
     { id: 'b', seconds: 1.25, clip: null, resolved: true, label: 'A beat here' },
   ])
   assert.deepEqual(pinsOf(threads, null), [])
+})
+
+test('unnamed moments get display labels without moving the thread or changing its saved anchor', () => {
+  const start = Object.freeze({ page: 'one', time: 0 })
+  const threads = [
+    { id: 'first', sequence: 7, anchor: start },
+    { id: 'later', sequence: 8, anchor: { page: 'two', time: 127_008_000_000 } },
+    { id: 'named', sequence: 7, anchor: { ...start, label: 'Intro' } },
+    { id: 'clip', sequence: 7, anchor: { page: 'one', ids: ['a'] }, time: 0 },
+    { id: 'gone', orphaned: true, anchor: start },
+  ]
+  assert.deepEqual(momentAnchors(threads, (sequence, seconds) => `${sequence} at ${seconds}`), {
+    first: { page: 'one', time: 0, label: '7 at 0' },
+    later: { page: 'two', time: 127_008_000_000, label: '8 at 0.5' },
+  })
 })
 
 test('the pin store tells its listeners only when the pins change, and passes a press on', () => {

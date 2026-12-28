@@ -39,6 +39,11 @@
 - An agent's `edit.delete` of a locked video, audio or caption track is refused while the track has
   a caption, or a clip the call does not name, and the refusal says which. Deleting the clip was
   refused, but deleting its track took the clip along.
+- Delete Track and Delete Tracks leave locked tracks and their clips in place.
+- Flatten keeps muted and disabled camera tracks silent and carries their volume into clip gain.
+  It stops if mute or volume automation is active or the combined gain is out of range.
+- A frame hold on a sound keeps the same sample when you change speed, play backwards or seek.
+- The comments panel shows the time of an unnamed moment. A shared pin opens every thread there.
 
 - Project posters and Timeline thumbnails retry a frame when the browser cannot create its drawing
   surface. If the retry fails, the previous picture stays available and reopening the view can

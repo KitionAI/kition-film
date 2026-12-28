@@ -176,7 +176,7 @@ features:
     status: has
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
     paths: [crates/engine/engine/src/comments.rs, bindings/wasm/src/comments.rs, crates/kdm/kdm-model/model/schema.json, web/src/comments.ts, web/src/CommentMark.tsx, web/src/timeline/Ruler.tsx, web/src/timeline/ClipView.tsx, web/src/timeline/ClipMenu.tsx, web/src/timeline/TimelineMenus.tsx, web/src/monitors/ProgramComments.tsx, web/src/engine.ts, web/src/App.tsx, kit.json]
-    cases: [film.review.comments/threads, film.review.comments/agent, regressions/issue-comment-navigation, film.review.comments/editor, film.review.comments/several-clips, film.review.comments/by-hand, regressions/issue-comment-list-ids, regressions/issue-reread-keeps-comments, regressions/issue-comment-undo-past-steps, regressions/issue-comment-undo-goes-on]
+    cases: [film.review.comments/threads, film.review.comments/agent, regressions/issue-comment-navigation, film.review.comments/editor, film.review.comments/several-clips, film.review.comments/by-hand, regressions/issue-comment-list-ids, regressions/issue-reread-keeps-comments, regressions/issue-comment-undo-past-steps, regressions/issue-comment-undo-goes-on, regressions/issue-shared-comment-pin]
     since: "2026-12-04"
   - id: film.view.state
     title: "The person's view (the open sequence tabs, the active one, the nest toggle, each sequence's zoom and scroll) is their view state, kept by the host (Kit UI protocol 7n, capability view-state), never in the .kfilm: two sessions that open the same file and save without an edit write the same bytes"
@@ -394,7 +394,7 @@ features:
     paths: [crates/engine/engine/src/project_tools.rs, crates/engine/engine/src/sequence_tools.rs, crates/engine/engine/src/sequence_extras.rs, bindings/wasm/src/dialogs.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-14, film.sequence.manage/save-reopen, regressions/issue-join-cut-fades, regressions/issue-simplify-caption-words, regressions/issue-dissolve-alpha, regressions/issue-nested-audio-preview, regressions/issue-moved-audio-preview, regressions/issue-sequence-tab-fallback, regressions/issue-timeline-tab-selection, regressions/issue-mask-selection-history]
+    cases: [regressions/issue-14, film.sequence.manage/save-reopen, regressions/issue-join-cut-fades, regressions/issue-simplify-caption-words, regressions/issue-dissolve-alpha, regressions/issue-nested-audio-preview, regressions/issue-moved-audio-preview, regressions/issue-sequence-tab-fallback, regressions/issue-timeline-tab-selection, regressions/issue-mask-selection-history, regressions/issue-locked-track-deletion]
     since: "2026-11-17"
   - id: film.source.playhead
     title: "Source monitor and playhead navigation"
@@ -438,7 +438,7 @@ features:
     paths: [crates/engine/engine/src/multicam.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-9, film.multicam.edit/save-reopen, regressions/issue-flatten-reversed-camera, regressions/issue-multicam-opacity-mask]
+    cases: [regressions/issue-9, film.multicam.edit/save-reopen, regressions/issue-flatten-reversed-camera, regressions/issue-multicam-opacity-mask, regressions/issue-flatten-camera-sound]
     since: "2026-11-17"
   - id: film.captions.edit
     title: "Caption tracks, captions, styles, import and export"
@@ -515,7 +515,7 @@ features:
     paths: [crates/engine/engine/src/mixer.rs, crates/engine/engine/src/audio_mixing.rs, crates/engine/engine/src/voiceover.rs, crates/engine/engine/src/promo.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen. No host installs an audio input yet, so a voice-over cannot be recorded."
-    cases: [regressions/issue-music-bed-ducks, regressions/issue-voiceover-without-input, film.audio.mixing/save-reopen, regressions/issue-kition-film-12, regressions/issue-audio-preview-routing, regressions/issue-muted-ducking-triggers, regressions/issue-ducking-heard-triggers, regressions/issue-audio-preview-keys, regressions/issue-retimed-audio-samples, regressions/issue-audio-between-samples, regressions/issue-audio-through-edit, regressions/issue-ducking-without-a-trigger]
+    cases: [regressions/issue-music-bed-ducks, regressions/issue-voiceover-without-input, film.audio.mixing/save-reopen, regressions/issue-kition-film-12, regressions/issue-audio-preview-routing, regressions/issue-muted-ducking-triggers, regressions/issue-ducking-heard-triggers, regressions/issue-audio-preview-keys, regressions/issue-retimed-audio-samples, regressions/issue-audio-between-samples, regressions/issue-audio-through-edit, regressions/issue-ducking-without-a-trigger, regressions/issue-audio-frame-hold]
     since: "2026-11-17"
   - id: film.project.panel
     title: "Project panel: bins, views, columns, freeform layout, metadata and the media browser"

@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-shared-comment-pin
+feature: film.review.comments
+intent: >-
+  An unnamed comment at a moment shows its sequence time in the panel.
+  One pin opens both threads at the same moment.
+layer: gate
+source:
+  kind: synthetic
+  from: web/tests/comments.mjs
+  license: Apache-2.0
+input: []
+steps:
+  - exec:
+      cmd: [node, --test, web/src/comments.test.mjs]
+  - exec:
+      cmd: [node, web/tests/comments.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/comments.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-27"
+timeout_s: 300
+requires: [chromium, webkit]

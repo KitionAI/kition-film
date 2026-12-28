@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { CommentMarker, CommentThread, Popover, PopoverAnchor, PopoverContent, useFrameComments } from '@kition/sdk/editor'
+import { CommentMarker, Popover, PopoverAnchor, PopoverContent, useFrameComments } from '@kition/sdk/editor'
 import { commentMoment } from './comments'
 
 type Side = 'top' | 'right' | 'bottom' | 'left'
@@ -17,14 +17,13 @@ export function CommentMark({ thread, testId, side, align = 'center', className,
   const [open, setOpen] = useState(false)
   const props = comments?.markerProps(thread, { testId })
   if (!comments || !props) return null
-  const { renderThread: _beside, onPress: pressed, selected, ...marker } = props
+  const { renderThread, onPress: pressed, selected, ...marker } = props
   if (marker.resolved && !selected && !open) return null
-  const shown = open ? comments.threadProps(thread) : null
   // Closed (Escape, a press outside, its own close, the mark again): the thread is no longer the
   // selected one, so selecting it in the panel goes to its place again.
   const close = () => {
     setOpen(false)
-    if (comments.selected === thread) comments.select(null)
+    if (selected) comments.select(null)
   }
   return (
     <Popover open={open} onOpenChange={(next) => (next ? setOpen(true) : close())}>
@@ -53,12 +52,7 @@ export function CommentMark({ thread, testId, side, align = 'center', className,
         </span>
       </PopoverAnchor>
       <PopoverContent className="kui-comment-popover" side={side} align={align} sideOffset={6} collisionPadding={8} anchorInside onClick={(event) => event.stopPropagation()} data-testid={`${testId}-popover`}>
-        {shown ? (
-          <CommentThread
-            {...(shown as Parameters<typeof CommentThread>[0])}
-            onClose={close}
-          />
-        ) : null}
+        {open && renderThread?.(close)}
       </PopoverContent>
     </Popover>
   )
