@@ -837,6 +837,46 @@ fn flatten_keeps_the_sound_on_the_tracks_below_beside_a_shorter_camera() {
     assert!(below.contains(&kept), "{below:?}");
 }
 
+/// Two clips flattened at once can need one place: the later one took the sound of the earlier.
+#[test]
+fn flatten_keeps_the_sound_on_the_tracks_below_of_a_clip_flattened_with_it() {
+    let mut s = Session::default();
+    let cameras = s.execute("sequence.new", json!({"name": "Cameras", "video": 3, "audio": 3})).unwrap()["sequence"].clone();
+    let bars = s.execute("item.newBarsAndTone", json!({"duration": TICKS_PER_SECOND * 10})).unwrap()["item"].clone();
+    for n in 1..=3 {
+        s.execute("timeline.place", json!({"item": bars, "track": format!("V{n}"), "audioTrack": format!("A{n}"), "time": 0})).unwrap();
+    }
+    s.edit_sequence("Cameras", |q, _, _| {
+        q.audio_tracks[1].items[0].duration = Tick(TICKS_PER_SECOND * 3);
+        q.multicam = Some(q.cameras());
+        Ok(())
+    })
+    .unwrap();
+    s.execute("sequence.new", json!({"name": "Cut", "video": 2, "audio": 3})).unwrap();
+    let long = s.execute("timeline.place", json!({"item": cameras, "track": "V1", "audioTrack": "A1", "time": 0})).unwrap()["clips"].clone();
+    let short = s.execute("timeline.place", json!({"item": cameras, "track": "V2", "audioTrack": "A2", "time": 0})).unwrap()["clips"].clone();
+    // The second one plays seconds 1 to 2 of the cameras at second 6, clear of the first one's second camera.
+    let ids: Vec<u64> = serde_json::from_value(short.clone()).unwrap();
+    s.edit_sequence("Trim", |q, _, _| {
+        for clip in q.video_tracks.iter_mut().chain(&mut q.audio_tracks).flat_map(|t| &mut t.items).filter(|clip| ids.contains(&clip.id.0)) {
+            clip.start = Tick(TICKS_PER_SECOND * 6);
+            clip.source_in = Tick(TICKS_PER_SECOND);
+            clip.duration = Tick(TICKS_PER_SECOND);
+        }
+        Ok(())
+    })
+    .unwrap();
+    let kept = s.active_sequence().unwrap().clone();
+    let both: Vec<_> = long.as_array().unwrap().iter().chain(short.as_array().unwrap()).cloned().collect();
+    let why = s.execute("clip.multicamFlatten", json!({"clips": both})).unwrap_err().to_string();
+    assert!(why.contains("A3"), "{why}");
+    assert_eq!(*s.active_sequence().unwrap(), kept);
+    // The first alone has room.
+    s.execute("clip.multicamFlatten", json!({"clips": long})).unwrap();
+    let tracks = &s.active_sequence().unwrap().audio_tracks;
+    assert_eq!(tracks.iter().map(|t| t.items.len()).collect::<Vec<_>>(), [1, 2, 1]);
+}
+
 #[test]
 fn flatten_replaces_with_camera_clips() {
     let (mut s, items, _, _) = mc_session("switch");
