@@ -45,7 +45,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         return false;
     }
     let (source, reviewed) = match command {
-        id if id.starts_with("shortcut.") => (include_str!("../../../../crates/engine/engine/src/shortcuts.rs"), 0x46bc7ea19964974c),
+        id if id.starts_with("shortcut.") => (include_str!("../../../../crates/engine/engine/src/shortcuts.rs"), 0xed2e99703d05607a),
         id if id.starts_with("export.") => (include_str!("../../../../crates/engine/engine/src/export_tools.rs"), 0xff73867d4cdaa764),
         "audio.toggleScrubbing" => (include_str!("../../../../crates/engine/engine/src/keyboard.rs"), 0x6944fd6ec05526d6),
         "audio.voiceover.settings" => (include_str!("../../../../crates/engine/engine/src/voiceover.rs"), 0x6fdf2a17895efc63),

@@ -71,8 +71,10 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         } else if let Some(at) = q.audio_tracks.iter().position(|track| track.id == owner.id) {
             destinations.extend(q.audio_tracks.iter().skip(at).take(sources.len().max(1)).map(|track| track.id));
         }
-        // The cameras' faders and mutes go into the clips; without cameras every track that is not muted plays.
+        // The cameras' faders and mutes go into the clips; without cameras every track that is not muted plays,
+        // also one that is added.
         if owner.kind == TrackKind::Audio && source.multicam.is_none() {
+            answer.premises.push(leaf(outer.item.0, &["~audioTrackOrder"]));
             answer.premises.extend(source.audio_tracks.iter().map(|track| leaf(track.id.0, &["props.muted"])));
         }
         for track in sources {

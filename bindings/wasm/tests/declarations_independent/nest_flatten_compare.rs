@@ -85,7 +85,9 @@ fn expected(project: &Project, seq: u64, command: &str, selected: &[u64], linked
             let at = q.audio_tracks.iter().position(|track| track.id == owner.id).unwrap();
             destinations.extend(q.audio_tracks.iter().skip(at).take(sources.len().max(1)).map(|track| track.id));
         }
+        // multicam.rs flatten: without cameras it goes through all audio tracks there are.
         if owner.kind == TrackKind::Audio && source.multicam.is_none() {
+            want.premises.push(leaf(outer.item.0, &["~audioTrackOrder"]));
             want.premises.extend(source.audio_tracks.iter().map(|track| leaf(track.id.0, &["props.muted"])));
         }
         for track in sources {
