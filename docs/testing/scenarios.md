@@ -124,7 +124,7 @@ Browser fixtures start a private Vite server with watching/HMR disabled, a new b
 
 ## Running
 
-Install `web/` dependencies with `pnpm --dir web install --frozen-lockfile`, which takes the published `@kition/*` packages from npm as CI does; only `KITION_LINK=1` makes `web/.pnpmfile.cjs` link `kition-sdk` and `kition-tessera` checkouts instead. The Rust SDK is pinned in the Cargo manifests and lockfile. Node.js is the version in `.nvmrc`, Rust at least the workspace's `rust-version`, Playwright the version in `web/package.json`.
+Install `web/` dependencies with `pnpm --dir web install --frozen-lockfile`, which takes the published `@kition/*` packages from npm as CI does; only `KITION_LINK=1` makes `web/.pnpmfile.cjs` link `kition-base` and `kition-tessera` checkouts instead. The Rust SDK is pinned in the Cargo manifests and lockfile. Node.js is the version in `.nvmrc`, Rust at least the workspace's `rust-version`, Playwright the version in `web/package.json`.
 
 ```sh
 pnpm --dir web engine
@@ -153,7 +153,7 @@ Browser scenario IDs are stable and appear in test titles, logs and the JUnit re
 ```sh
 pnpm --dir web exec playwright test --project=webkit --grep '^F33 '
 cargo test --locked -p kition-film-kit --test editing_scenarios
-cargo test --manifest-path ../kition-sdk/Cargo.toml --locked -p kition-media-time --test extremes
+cargo test --manifest-path ../kition-base/Cargo.toml --locked -p kition-media-time --test extremes
 pnpm --dir web exec playwright show-report
 ```
 

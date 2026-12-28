@@ -1,5 +1,5 @@
 // Takes the README's pictures of the Film editor (assets/readme/*.png at the repository root) on
-// kition-sdk's shared runner (tools/readme-shots/shots.mjs): the development host opens a showcase
+// kition-base's shared runner (tools/readme-shots/shots.mjs): the development host opens a showcase
 // sample, and each shot shows one ability. Not a test; re-run it by hand when the editor changes:
 //
 //   cd web && pnpm install && pnpm run engine      # the engine in public/
@@ -15,9 +15,9 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const sdk = path.resolve(process.env.KITION_SDK ?? path.join(web, '..', '..', 'kition-sdk'))
+const base = path.resolve(process.env.KITION_BASE ?? path.join(web, '..', '..', 'kition-base'))
 const showcase = path.resolve(process.env.KITION_SHOWCASE ?? path.join(web, '..', '..', 'kition-showcase'))
-const { takeShots, openFile } = await import(pathToFileURL(path.join(sdk, 'tools/readme-shots/shots.mjs')).href)
+const { takeShots, openFile } = await import(pathToFileURL(path.join(base, 'tools/readme-shots/shots.mjs')).href)
 
 const MONTAGE = 'six-places-beat-montage'
 const TITLE_CARD = 'aurora-title-card'

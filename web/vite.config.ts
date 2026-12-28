@@ -9,7 +9,7 @@ export default defineConfig({
   // devHostWorkspace serves the dev host's lent workspace (the media the sample links) to the engine's ranged reads.
   plugins: [react(), devHostWorkspace()],
   resolve: {
-    // One React for the page, also when KITION_LINK=1 links the kition-sdk and Tessera checkouts.
+    // One React for the page, also when KITION_LINK=1 links the kition-base and Tessera checkouts.
     dedupe: ['react', 'react-dom'],
   },
   optimizeDeps: {

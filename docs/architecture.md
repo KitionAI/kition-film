@@ -21,14 +21,14 @@ Design principles:
 
 ## The kit and its host
 
-- The kit draws **its own editor**: `web/` is a React app on `@kition/base/editor` (kition-sdk's
+- The kit draws **its own editor**: `web/` is a React app on `@kition/base/editor` (kition-base's
   shared kit UI library) with the menu bar, the program monitor, the transport and the track
   timeline. A host (Kition, or `web/dev.html` for development) shows it in an iframe and talks to it
-  over the Kit UI protocol (`kition-kit-ui/1`, kition-sdk `docs/platform/reference/ui-protocol.md`).
+  over the Kit UI protocol (`kition-kit-ui/1`, kition-base `docs/platform/reference/ui-protocol.md`).
   The editor is styled only with the host's theme tokens and the kit-editor components, and files go
   only through the host.
-- `bindings/wasm` compiles the engine to WebAssembly on the public `KitionAI/kition-sdk` crate; the
-  editor runs it in a Web Worker. The kit contract and the Kition platform rules live in kition-sdk
+- `bindings/wasm` compiles the engine to WebAssembly on the public `KitionPkg/kition-base` crate; the
+  editor runs it in a Web Worker. The kit contract and the Kition platform rules live in kition-base
   (`docs/platform/kits/engine.md`, `docs/platform/reference/ui-protocol.md`), the agent protocol in
   KHP ([kitharness/kitharness](https://github.com/kitharness/kitharness)); they are changed there,
   not here. `kition-film-kit` keeps passing `kition_kit::testing::check_contract`.
@@ -109,7 +109,7 @@ kit's editor runs `bindings/wasm` compiled to WebAssembly.
 | `kition-film-kit` | L5 | Kition's in-page Film engine: the engine headless behind the Kition SDK's `KitDocument`, compiled to WebAssembly; media through the SDK's lent files |
 | `kition-film` | L6 | the kit's headless executable, on the Kition SDK's `kition-headless`; Kition's agent drives it, there is no desktop window |
 
-The engine uses [Kition SDK’s media crates](https://github.com/KitionAI/kition-sdk/tree/main/crates/media)
+The engine uses [Kition Base’s media crates](https://github.com/KitionPkg/kition-base/tree/main/crates/media)
 at the same revision as the kit protocol. `kition-media-codecs` selects the decoder and manages the
 frame cache. It uses `kition-media-source`, `kition-media-frame`, `kition-media-color` and
 `kition-media-time`. The mixer uses `kition-media-audio-dsp`. Export uses individual encoders
@@ -129,7 +129,7 @@ are exempt):
 | Every crate has a layer | A new crate fails the check until it is added to `LAYERS`. |
 | Only downward edges | A crate may not depend on a crate in a higher layer. |
 | Same-layer edges are listed | From L1 up, a same-layer edge must be in `SAME_LAYER`: `export→render`, `engine→kdm-model`. |
-| L0 codecs stay standalone | L0 crates other than `geom`, `testkit` may depend on no workspace crate (kition-sdk's `kition-media-bitstream` is allowed). External crates such as `thiserror` and `rayon` are allowed. |
+| L0 codecs stay standalone | L0 crates other than `geom`, `testkit` may depend on no workspace crate (kition-base's `kition-media-bitstream` is allowed). External crates such as `thiserror` and `rayon` are allowed. |
 
 `cargo xtask wasm` runs `cargo check --target wasm32-unknown-unknown` on every L0–L4 crate and
 `kition-film-kit`, so everything up to the engine stays portable to the in-page WebAssembly
@@ -197,7 +197,7 @@ EffectInstance
   `kit.film` KDM state's state with its document id and object ids, no history); the file holds
   no bytes (the text of an imported LUT is an asset the host keeps; a package carries it as an
   `assets/<sha256>` entry), and entries this build does not know are written back. Opening a file opens its KDM state, so the document id and the ids survive a save; media
-  stay workspace-relative path references. The container is kition-sdk's `kition-container` (the
+  stay workspace-relative path references. The container is kition-base's `kition-container` (the
   Kition document file, `KitModel` M25 to M27); `kition-film-format` declares Film's format for it
   (`FILM`: media type, `not-a-film`, `newer-version`) and refuses the earlier JSON layout on top,
   `kdm_model::file` the content (`docs/features/project-files.md`). Saves are atomic: write a
@@ -205,7 +205,7 @@ EffectInstance
 
 ### 3.1 Stored values
 
-What a `.kfilm`'s `content.json` holds follows kition-sdk's `KitModel` M28 to M30 and `KitLinks`
+What a `.kfilm`'s `content.json` holds follows kition-base's `KitModel` M28 to M30 and `KitLinks`
 LR-S1, and it is the same JSON that commands take and answer, `inspect` reports and the editor
 reads (one value, one JSON form). The engine's Rust types carry it in their serde attributes;
 `kition_film_project::stored` holds the values whose JSON differs from their Rust shape. The
@@ -230,7 +230,7 @@ types), is this JSON.
   named `text` keeps its text in its `Param` object's `text` field, and its `value` is then
   `{"kind":"text"}`.
 - **Media links.** A media item's file and its proxy are files of the workspace, stored as links
-  (`{"kind":"media","target":{"path":"../clips/a.mov"}}`, kition-sdk's `kdm.Link`), the path
+  (`{"kind":"media","target":{"path":"../clips/a.mov"}}`, kition-base's `kdm.Link`), the path
   relative to the project; the item's `identity` (`size` in bytes, `fingerprint`, 16 hexadecimal
   digits) sits beside the link. The links the project reports to the host (`linksOf`, KitLinks
   LK1) are these.
@@ -555,7 +555,7 @@ frame (Y'CbCr/RGB + metadata) ─► source colour space: Interpret Footage over
   `None` = from metadata). Commands: `sequence.colorSettings`, `clip.interpretFootage`,
   `color.spaces`, `media.colorInfo`.
 - **Maths** in `kition-media-color` (`transform`, `log`, `spaces`; formulas and sources in
-  [SDK colour science](https://github.com/KitionAI/kition-sdk/blob/main/crates/media/color/README.md)); the renderer side is `render::colorman`.
+  [SDK colour science](https://github.com/KitionPkg/kition-base/blob/main/crates/media/color/README.md)); the renderer side is `render::colorman`.
 - **Fast path.** A Rec. 709 sequence without wide gamut and media whose metadata says Rec. 709 /
   sRGB decodes exactly as before; log, HDR or wide-gamut media, and every layer of an
   HDR/wide-gamut sequence, go through the conversions above.
@@ -667,7 +667,7 @@ The kit has nine font files of kition-resources: five Inter, JetBrains Mono, Not
 NanumGothic. The page's engine and `kition-film` hold none of them: they are files `resources.lock.json` lists, read
 when a project needs them (E9c), so both draw a project alike.
 
-- `text::shipped` describes each file (names, style, weight, characters), written by kition-sdk's `catalogue` example and
+- `text::shipped` describes each file (names, style, weight, characters), written by kition-base's `catalogue` example and
   held to the files by its tests. From that a face is there before its file is: `resolve` and `fallback_for` find it as
   they would the font itself, and ask for nothing. It keeps its id when the file comes.
 - What needs the file (shaping, metrics, an outline) notes it as wanted; `package_resources()` of the kit answers what was
@@ -764,7 +764,7 @@ Both run the engine's commands by the same ids.
 | Surface | Where | Scope |
 |---|---|---|
 | Editor | `web/`: menus, shortcuts, panels | engine commands through `kition-film-kit`; the editor's own commands (tools, playback, monitor view, workspaces) through `web/src/session/invoke.ts` |
-| Agent | `kition-film` (`bindings/headless`), on kition-sdk's `kition-headless` | the engine's commands and the object model, offered to Kition's agent as the kit's `film_*` tools ([agent/guide.md](../agent/guide.md)) |
+| Agent | `kition-film` (`bindings/headless`), on kition-base's `kition-headless` | the engine's commands and the object model, offered to Kition's agent as the kit's `film_*` tools ([agent/guide.md](../agent/guide.md)) |
 
 - **Control ids.** The editor declares its controls to the host with stable ids
   (`web/src/filmUi.ts`, for example `control:source.drag.video`).
@@ -800,7 +800,7 @@ Agent guide: [agent/guide.md](../agent/guide.md).
 
 People discuss a project in comment threads (KitCommon CM-C): the shared `CommentThread` and
 `Comment` objects of the KDM, beside the project's content, never markers (a marker's comment is
-part of the edit). The commands are kition-sdk's shared ones (`kition_kit::comments`): `comment.list`,
+part of the edit). The commands are kition-base's shared ones (`kition_kit::comments`): `comment.list`,
 `comment.add`, `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move` and
 `comment.delete`, their parameters and answers, who a comment is by and who may change it (KitCommon
 CM-C12; the editor sets the person's role, `setCommentRole`), and the people its text mentions. Film

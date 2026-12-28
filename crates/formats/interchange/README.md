@@ -2,7 +2,7 @@
 
 Kition Film's side of timeline interchange. The formats themselves (CMX 3600 EDL, Final Cut Pro 7
 XML, FCPXML, OpenTimelineIO, AAF and OMF, with their specifications, layouts and what each carries)
-are the Kition SDK's [`kition-media-interchange`](https://github.com/KitionAI/kition-sdk/tree/main/crates/media/interchange),
+are the Kition SDK's [`kition-media-interchange`](https://github.com/KitionPkg/kition-base/tree/main/crates/media/interchange),
 which reads and writes the SDK's neutral timeline (`kition-media-timeline`). Layer L2: no file
 I/O; media references are strings and audio essence is supplied by the engine.
 

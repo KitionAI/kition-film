@@ -1,7 +1,7 @@
 # Project files
 
-Kition Film projects are `.kfilm` files: the Kition document file of kition-sdk's `KitModel`
-(M25 to M27), a ZIP container holding the project's KDM content. kition-sdk's `kition-container`
+Kition Film projects are `.kfilm` files: the Kition document file of kition-base's `KitModel`
+(M25 to M27), a ZIP container holding the project's KDM content. kition-base's `kition-container`
 reads and writes it for the format `crates/formats/format` declares (`kition-film-format`,
 `container.rs`, which also refuses the earlier JSON layout); turning its
 content into the engine's project and back is `kdm_model::file`; the engine's `file.*` commands
@@ -13,7 +13,7 @@ use both.
 | --- | --- | --- |
 | `mimetype` | stored, first | `application/vnd.kition.film+zip` |
 | `meta.json` | deflate | `format` (`kition.film`), `formatVersion` (1), `kit` (`kit.film`), `kdm`, `schemaVersion` (1), `docId` |
-| `content.json` | deflate | the project's KDM content (kition-sdk data model 7.4): the `kit.film` KDM state's state with its document id and object ids, no history |
+| `content.json` | deflate | the project's KDM content (kition-base data model 7.4): the `kit.film` KDM state's state with its document id and object ids, no history |
 
 - The file holds no bytes: the text of a LUT imported into the project is an asset the host keeps,
   named by an asset reference (`KitModel` M30). A **package** is the file with the bytes of the

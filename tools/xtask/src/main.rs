@@ -46,7 +46,7 @@ const LAYERS: &[(&str, u8)] = &[
 ];
 
 /// L0 crates that are not codecs/containers (no `bitstream`-only restriction). The shared codecs
-/// and containers, and `bitstream`, are kition-sdk's `kition-media-*` crates.
+/// and containers, and `bitstream`, are kition-base's `kition-media-*` crates.
 const L0_FOUNDATION: &[&str] = &["geom", "testkit"];
 
 /// Allowed same-layer edges (from, to).
@@ -247,7 +247,7 @@ fn fixtures(only: &[String]) -> Result<(), String> {
     println!("ffmpeg:   {}", ff.display());
     println!("fixtures: {}", kition_film_testkit::fixtures::fixtures_root().display());
     let root = kition_film_testkit::workspace_root();
-    let sdk = std::env::var_os("KITION_SDK_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| root.join("..").join("kition-sdk"));
+    let sdk = std::env::var_os("KITION_BASE_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| root.join("..").join("kition-base"));
     let (mut made, mut cached, mut skipped) = (0, 0, 0);
     let mut failed = Vec::new();
     for (krate, target) in FIXTURE_GENERATORS.iter().filter(|(c, _)| only.is_empty() || only.iter().any(|o| short(o) == *c)) {
