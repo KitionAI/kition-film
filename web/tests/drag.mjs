@@ -108,6 +108,22 @@ try {
   await undo()
   assert.ok(await until(async () => full - (await video()).duration > frameTicks), 'one undo takes it back')
 
+  // A drag held near the Timeline's right edge scrolls it, a step on every frame it is held: the drag
+  // above left it scrolled by as many steps as this machine drew, the start of the clips and the
+  // playhead out of view. The whole sequence is put in view again, so each press below is on the tracks.
+  await kit.locator('.kui-app').focus()
+  await page.keyboard.press('\\')
+  let seen = ''
+  assert.ok(
+    await until(async () => {
+      const clip = await box('film-clip-10')
+      const settled = seen === JSON.stringify(clip)
+      seen = JSON.stringify(clip)
+      return settled && near(clip.x, (await box('film-track-Video 1')).x)
+    }),
+    'the whole sequence is in view again',
+  )
+
   // ---- Escape drops a move: the clip is drawn back in its place at once, and the release sends nothing.
   const shape = async () => JSON.stringify([(await sequence()).video, (await sequence()).audio])
   const middle = async () => {
@@ -137,6 +153,7 @@ try {
   const lane = await box('film-track-Video 2')
   at = { x: line.x + line.width / 2, y: lane.y + lane.height / 2 }
   await drag(at, { x: at.x + 150, y: at.y }, async () => {
+    assert.ok(await until(async () => (await box('film-playhead-line')).x > line.x + 60), 'the playhead follows the pointer')
     await page.keyboard.press('Escape')
   })
   await page.waitForTimeout(400)
