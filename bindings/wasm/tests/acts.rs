@@ -1094,6 +1094,8 @@ fn scanner_audits_every_other_receiver_of_a_session_method_name() {
     // blobs through; `ensure_kdm()?` and `kdm` are the KDM state there too.
     // kdm_bridge.rs file_bytes / add_asset: `kdm` is the KDM state (FilmSession) there too;
     // lib.rs `Session::latest_comments`: `kdm` is the KDM state whose version the cached threads are of.
+    // kdm_bridge.rs reconcile_file: `fresh` is another Session, opened from the file read again; the
+    // copy of it takes a playing trim off the file's project. No editor state of this one is read by it.
     let reviewed = BTreeSet::from([
         ("lib", "kdm", "version"),
         ("kdm_bridge", "kdm", "add_asset"),
@@ -1109,6 +1111,7 @@ fn scanner_audits_every_other_receiver_of_a_session_method_name() {
         ("kdm_bridge", "ensure_kdm()?", "snapshot"),
         ("kdm_bridge", "ensure_kdm()?", "state_hash"),
         ("kdm_bridge", "ensure_kdm()?", "export_changes"),
+        ("kdm_bridge", "fresh", "scratch"),
         ("lib", "p", "drain_events"),
         ("lib", "w", "set_prefs"),
         ("shortcuts", "shortcuts", "undo"),
