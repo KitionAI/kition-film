@@ -684,7 +684,8 @@ fn a_mask_vertex_that_is_deleted_again_leaves_the_keys_with_straight_edges() {
     let paths = |s: &Session| {
         let mask = &s.active_sequence().unwrap().find_item(clip).unwrap().1.effects.iter().find(|e| e.effect == "opacity").unwrap().masks[0];
         let keys = mask.path.keyframes.iter().map(|k| k.value.as_path().unwrap().clone());
-        keys.chain([mask.path_at(start + rate.tick_of(5))]).collect::<Vec<_>>()
+        let (from, to) = (mask.path.keyframes[0].time, mask.path.keyframes[1].time);
+        keys.chain([mask.path_at(from + kition_media_time::Tick((to - from).0 / 2))]).collect::<Vec<_>>()
     };
     let before = paths(&s);
     for at in [0, 10] {
@@ -728,7 +729,9 @@ fn a_mask_vertex_that_is_deleted_again_leaves_the_motion_between_other_keys() {
         let mask = &s.active_sequence().unwrap().find_item(clip).unwrap().1.effects.iter().find(|e| e.effect == "opacity").unwrap().masks[0];
         let found: Vec<_> = mask.path.keyframes.iter().map(|k| k.value.as_path().unwrap().len()).collect();
         assert_eq!(found, counts);
-        assert!((mask.path_at(start + rate.tick_of(15)).vertices[0].p.x - 350.0).abs() < 1.0, "it moves");
+        let (from, to) = (mask.path.keyframes[1].time, mask.path.keyframes[2].time);
+        let between = mask.path_at(from + kition_media_time::Tick((to - from).0 / 2)).vertices[0].p.x;
+        assert!((between - 350.0).abs() < 1.0, "it moves: {between}");
     }
 }
 
