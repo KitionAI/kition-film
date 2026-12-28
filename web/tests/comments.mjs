@@ -108,7 +108,7 @@ try {
   step('the other stays', thread?.id === atTime.id)
 
   // Two threads from an agent, at the same moment without a label.
-  const moment = { page: atTime.anchor.page, time: atTime.time === 1 ? 2 : 1 }
+  const moment = { page: atTime.anchor.page, time: 1.5 }
   const bodies = ['Check this cut', 'Start the music here']
   for (const body of bodies) await ai([{ command: 'comment.add', params: { anchor: moment, body } }])
   const pair = (await threads()).filter((each) => bodies.includes(each.comments[0]?.body))
@@ -116,7 +116,7 @@ try {
   await openPanel()
   for (const each of pair) {
     const label = panel().locator(`[data-thread="${each.id}"] .kui-comment-anchor-label`)
-    step('the panel shows the timecode', await until(async () => (await label.textContent()).replaceAll(';', ':').includes(`00:00:0${moment.time}`)))
+    step('the panel shows the timecode', await until(async () => (await label.textContent()).replaceAll(';', ':').includes('00:00:01')))
   }
   const shared = kit.locator(pair.map((each) => `[data-testid="film-comment-pin-${each.id}"]`).join(','))
   step('one ruler pin for both threads', await until(async () => (await shared.count()) === 1))

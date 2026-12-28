@@ -891,7 +891,8 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
       .then((answer) => {
         if (!live) return
         const { threads } = JSON.parse(answer) as { threads: ListedThread[] }
-        setThreads(threads)
+        // The same list as before draws nothing again.
+        setThreads((was) => (JSON.stringify(was) === JSON.stringify(threads) ? was : threads))
         commentPins.set(pinsOf(threads, state?.activeSequence ?? null))
         commentClips.set(clipThreadsOf(threads, state?.activeSequence ?? null))
       })
