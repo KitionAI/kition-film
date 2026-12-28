@@ -38,6 +38,11 @@ export const test = base.extend({
         await expect.poll(async () => (await this.inspect())?.details?.sequence != null).toBe(true)
         await this.kit.getByTestId('film-program-zoom').waitFor()
         await expect.poll(() => this.frame()?.evaluate(() => typeof window.filmPreview?.run === 'function')).toBe(true)
+        // The Program monitor places its view and repaints once at its render scale, a `playhead.set`
+        // that gives the sequence a playhead: a state read before that is not the one a test starts from.
+        await expect
+          .poll(() => this.kit.getByTestId('film-program').evaluate(picture => picture.hasAttribute('data-view-of') && !picture.hasAttribute('data-repainting')))
+          .toBe(true)
       },
       inspect: () => page.evaluate(() => (async () => { for (let i = 0; i < 600; i += 1) { const read = document.querySelector('#kit')?.contentWindow?.filmPreview?.inspected?.(); if (read) return read; await new Promise((done) => setTimeout(done, 50)) } return null })()),
       async details() { return (await this.inspect()).details },
