@@ -118,6 +118,9 @@ try {
     const label = panel().locator(`[data-thread="${each.id}"] .kui-comment-anchor-label`)
     step('the panel shows the timecode', await until(async () => (await label.textContent()).replaceAll(';', ':').includes('00:00:01')))
   }
+  // The whole sequence in view: the panel beside the Timeline left less room for it.
+  await kit.locator('.kui-app').focus()
+  await page.keyboard.press('\\')
   const shared = kit.locator(pair.map((each) => `[data-testid="film-comment-pin-${each.id}"]`).join(','))
   step('one ruler pin for both threads', await until(async () => (await shared.count()) === 1))
   await shared.click()
