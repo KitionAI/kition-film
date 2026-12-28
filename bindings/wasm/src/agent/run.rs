@@ -1004,21 +1004,18 @@ fn delete(s: &mut Session, p: &Value) -> Res {
             }
             "track" => {
                 let (seq, id, of) = track(s, C, v, "ids")?;
-                let going: Vec<u64> = clips.iter().filter(|(of, _)| *of == seq).flat_map(|(_, list)| list.iter().copied()).collect();
+                let going: Vec<u64> = said.iter().filter(|(of, _)| *of == seq).flat_map(|(_, list)| list.iter().copied()).collect();
                 empty_or_unlocked(s, C, seq, id, &going)?;
                 focus(s, seq);
                 if of == TrackOf::Captions {
                     super::premises::inner(s, "caption.deleteTrack", json!({ "track": id.0 }))?;
                 } else {
-                    // A locked track keeps the clips the call does not name. One whose clips are all
-                    // named goes with them.
-                    let named = |clip: ClipId| said.iter().any(|(of, list)| *of == seq && list.contains(&clip.0));
-                    let track = s.project.sequence(seq).and_then(|q| q.track(id));
-                    let with_its_clips = track.is_some_and(|track| track.locked && track.items.iter().all(|clip| named(clip.id)));
-                    let on_it: Vec<ClipId> = track.filter(|_| with_its_clips).map(|t| t.items.iter().map(|c| c.id).collect()).unwrap_or_default();
+                    let track = s.project.sequence(seq).and_then(|q| q.track(id)).filter(|track| track.locked);
+                    let on_it: Option<Vec<ClipId>> = track.map(|track| track.items.iter().map(|clip| clip.id).collect());
                     let params = json!({ "track": id.0 });
-                    if with_its_clips {
-                        // They go here, so what is linked to them is named for the clips' turn.
+                    if let Some(on_it) = on_it {
+                        // Its clips are all named and go here, so what is linked to them is named for the
+                        // clips' turn.
                         let linked = with_links(s, &on_it);
                         if let Some((_, list)) = clips.iter_mut().find(|(of, _)| *of == seq) {
                             list.extend(linked.iter().map(|clip| clip.0).filter(|clip| !on_it.contains(&ClipId(*clip))));
