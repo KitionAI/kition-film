@@ -89,6 +89,36 @@ fn named_targeting_compares_identity_ordinals_and_default_membership() {
     }
 }
 
+/// Without chosen targets the next edit is looked for on every track there is: one that is added
+/// or deleted is searched too, or no longer. Chosen targets and the edits of any track name what they read.
+#[test]
+fn edit_navigation_compares_the_default_and_chosen_targets() {
+    for chosen in [false, true] {
+        let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
+        if chosen {
+            doc.execute("timeline.setTargeting", json!({"track":"V1","targeted":true})).unwrap();
+        }
+        let seen = doc.inspect().unwrap()["sequence"].clone();
+        let sequence = seen["id"].clone();
+        let tracks: Vec<_> = ["video", "audio"].iter().flat_map(|kind| seen[kind].as_array().unwrap()).map(|track| track["id"].clone()).collect();
+        for command in ["playhead.nextEdit", "playhead.prevEdit", "playhead.nextEditAnyTrack", "playhead.prevEditAnyTrack"] {
+            let mut want = Under::default();
+            want.premises.push(leaf(sequence.clone(), &["sequence.settings.settings.frameRate"]));
+            if command.ends_with("AnyTrack") {
+                want.premises.push(leaf(sequence.clone(), &["~editPoints"]));
+            } else {
+                for track in &tracks {
+                    want.premises.push(leaf(track.clone(), &["~editPoints"]));
+                }
+                if !chosen {
+                    want.premises.push(leaf(sequence.clone(), &["~videoTrackOrder", "~audioTrackOrder"]));
+                }
+            }
+            assert_eq!(normalized(doc.under(command, &json!({})).unwrap().unwrap()), normalized(want), "{command}/chosen={chosen}");
+        }
+    }
+}
+
 #[test]
 fn following_navigation_declares_the_lane_order_used_to_build_selection() {
     let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();

@@ -160,6 +160,9 @@ fn gaps_and_selection_follow_compare_target_sets_gap_directions_links_and_empty_
                                             _ => None,
                                         })
                                     });
+                                    if !in_track || chosen.is_none() && target_mode == 0 {
+                                        want.premises.push(leaf(sequence, &["~videoTrackOrder", "~audioTrackOrder"]));
+                                    }
                                     let searched: Vec<_> = q
                                         .all_tracks()
                                         .filter(|track| !in_track || chosen.map_or_else(|| targets.contains(&track.id.0), |id| id == track.id.0))
