@@ -4,6 +4,7 @@ feature: film.effects.keyframes
 intent: >-
   A vertex added to an animated mask and deleted again leaves the outline of the other keyframes, and
   the path the mask has without keyframes, as they were. The handles beside it stayed half as long.
+  A keyframe with another number of vertices stays as it is.
 layer: gate
 source:
   kind: synthetic

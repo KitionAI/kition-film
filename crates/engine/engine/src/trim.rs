@@ -205,16 +205,29 @@ fn reset_shift(s: &mut Session) {
 }
 
 fn trim_all_raw(s: &mut Session, delta: Tick) -> Result<Vec<Value>> {
+    let each = vec![delta; s.state.edit_points.len()];
+    Ok(trim_each_raw(s, &each)?.into_iter().flatten().collect())
+}
+
+/// [`trim_all_raw`] with a movement for each edit point; `None` for one that has nothing to move.
+fn trim_each_raw(s: &mut Session, deltas: &[Tick]) -> Result<Vec<Option<Value>>> {
     if s.state.edit_points.is_empty() {
         return Err(EngineError::Other("no edit points selected".into()));
     }
     let pts = s.state.edit_points.clone();
     let mut applied = Vec::new();
-    for ep in &pts {
+    for (ep, delta) in pts.iter().zip(deltas) {
+        if *delta == Tick::ZERO {
+            applied.push(Some(json!(0)));
+            continue;
+        }
         let seq = s.active_sequence().ok_or(EngineError::NoSequence)?;
         let r = match ep.kind {
             TrimKind::Roll => {
-                let Some((l, r)) = roll_pair(seq, ep) else { continue };
+                let Some((l, r)) = roll_pair(seq, ep) else {
+                    applied.push(None);
+                    continue;
+                };
                 s.execute("timeline.roll", json!({"left": l.0, "right": r.0, "delta": delta.0}))?
             }
             k => s.execute(
@@ -222,7 +235,7 @@ fn trim_all_raw(s: &mut Session, delta: Tick) -> Result<Vec<Value>> {
                 json!({"clip": ep.clip.0, "edge": if ep.out { "out" } else { "in" }, "mode": if k == TrimKind::Ripple { "ripple" } else { "regular" }, "delta": delta.0}),
             )?,
         };
-        applied.push(r.get("delta").cloned().unwrap_or(Value::Null));
+        applied.push(Some(r.get("delta").cloned().unwrap_or(Value::Null)));
     }
     Ok(applied)
 }
@@ -384,6 +397,9 @@ pub fn apply_default_transitions(s: &mut Session) -> Result<Value> {
 pub struct TrimPlayback {
     pub dynamic: Option<DynamicTrim>,
     pub around: Option<PlayAround>,
+    /// The trim that played is a step already, for the commands of one call: they run after it.
+    #[serde(skip)]
+    pub(crate) settled: bool,
 }
 
 impl TrimPlayback {
@@ -404,6 +420,9 @@ pub struct DynamicTrim {
     shift_before: TrimShift,
     /// Edit point movement applied so far (whole frames).
     pub offset: Tick,
+    /// How far each edit point went: one can reach a limit before the others.
+    #[serde(skip)]
+    moved: Vec<Tick>,
     /// Shuttle speed (× real time); negative = backward, 0 = held (stopped at a limit).
     pub speed: f64,
     anchor_clock: f64,
@@ -419,6 +438,15 @@ pub struct PlayAround {
     pub end: Tick,
     pub looping: bool,
     clock0: f64,
+}
+
+/// Refuses to steer a trim that the call around the command has made a step already: what is asked
+/// (stop, cancel, go on) would do nothing, and the trim would play on after the call.
+fn steer(s: &Session, cmd: &str) -> Result<()> {
+    if s.trim_play.settled {
+        return Err(EngineError::Other(format!("{cmd}: a trim is playing; run this command in a call of its own")));
+    }
+    Ok(())
 }
 
 /// The caller's playback clock, `clock`: whole milliseconds of wall-clock time (0 when left out),
@@ -451,6 +479,7 @@ fn frames_for(s: &Session, secs: f64) -> Tick {
 /// dynamic trim, speed it up (pressing the same direction again doubles the speed, up to 8×) or
 /// reverse it.
 pub fn shuttle(s: &mut Session, p: &Value) -> Result<Value> {
+    steer(s, "trim.shuttle")?;
     let clock = clock_p("trim.shuttle", p)?;
     let dir = direction_p(p);
     let slow = p.get("slow").and_then(Value::as_bool).unwrap_or(false);
@@ -462,6 +491,7 @@ pub fn shuttle(s: &mut Session, p: &Value) -> Result<Value> {
             applied: s.project.clone(),
             shift_before: s.state.trim_shift,
             offset: Tick::ZERO,
+            moved: Vec::new(),
             speed: 0.0,
             anchor_clock: clock,
             anchor_offset: Tick::ZERO,
@@ -530,6 +560,12 @@ fn status(s: &Session) -> Value {
 /// Re-apply `offset` to the project as it was before the dynamic trim, without touching the undo
 /// history or the journal. Returns the offset that could actually be applied.
 fn apply_dynamic(s: &mut Session, offset: Tick) -> Result<Tick> {
+    let each = vec![offset; s.state.edit_points.len()];
+    apply_moves(s, &each)
+}
+
+/// [`apply_dynamic`] with a movement for each edit point.
+fn apply_moves(s: &mut Session, moves: &[Tick]) -> Result<Tick> {
     let Some(d) = s.trim_play.dynamic.clone() else { return Ok(Tick::ZERO) };
     let baseline = rebased_before(&s.project, &d)?;
     let previous = s.project.clone();
@@ -538,14 +574,17 @@ fn apply_dynamic(s: &mut Session, offset: Tick) -> Result<Tick> {
     let (redo, outdated_redo) = (std::mem::take(&mut s.history.redo), s.history.outdated_redo);
     s.history.limit = usize::MAX;
     s.project = baseline.clone();
-    let r = if offset == Tick::ZERO { Ok(vec![json!(0)]) } else { trim_all_raw(s, offset) };
-    let applied = match r {
-        Ok(a) => a.first().and_then(Value::as_i64).map(Tick).unwrap_or_default(),
+    let r = if moves.iter().all(|m| *m == Tick::ZERO) { Ok(vec![Some(json!(0))]) } else { trim_each_raw(s, moves) };
+    let (applied, moved) = match r {
+        Ok(each) => {
+            let moved: Vec<Tick> = each.iter().map(|m| m.as_ref().and_then(Value::as_i64).map(Tick).unwrap_or_default()).collect();
+            (each.into_iter().flatten().next().as_ref().and_then(Value::as_i64).map(Tick).unwrap_or_default(), moved)
+        }
         Err(_) => {
             // refused outright (e.g. it would break sync): stay where we were
             s.project = previous;
             s.state = previous_state;
-            d.offset
+            (d.offset, d.moved)
         }
     };
     s.history.undo.truncate(undo_len);
@@ -555,6 +594,7 @@ fn apply_dynamic(s: &mut Session, offset: Tick) -> Result<Tick> {
     if let Some(dynamic) = s.trim_play.dynamic.as_mut() {
         dynamic.before = baseline;
         dynamic.applied = s.project.clone();
+        dynamic.moved = moved;
     }
     s.state.trim_shift = d.shift_before;
     add_shift(s, applied);
@@ -653,7 +693,7 @@ pub(crate) fn put_back(s: &mut Session, lifted: Lifted) -> Result<()> {
         s.project = lifted.with;
         return Ok(());
     }
-    let Some(want) = s.trim_play.dynamic.as_ref().map(|d| d.offset) else { return Ok(()) };
+    let Some((want, moves)) = s.trim_play.dynamic.as_ref().map(|d| (d.offset, d.moved.clone())) else { return Ok(()) };
     let rate = s.sequence_rate();
     let frames = |moved: Tick| rate.frame_at(Tick(moved.0.abs())).saturating_mul(moved.0.signum());
     if trimmed_clips(s) != lifted.clips {
@@ -672,21 +712,24 @@ pub(crate) fn put_back(s: &mut Session, lifted: Lifted) -> Result<()> {
         return Ok(());
     }
     if let Some(d) = s.trim_play.dynamic.as_mut() {
-        (d.before, d.applied, d.offset) = (s.project.clone(), s.project.clone(), Tick::ZERO);
+        (d.before, d.applied, d.offset, d.moved) = (s.project.clone(), s.project.clone(), Tick::ZERO, Vec::new());
     }
     // As inside `trim.tick`: its edits are no commands of their own.
     s.exec_depth += 1;
-    let got = apply_dynamic(s, want);
+    let got = apply_moves(s, &moves);
     s.exec_depth -= 1;
     let got = got?;
+    // One edit point can go less far than it had been moved, and the others all the way.
+    let after = s.trim_play.dynamic.as_ref().map(|d| d.moved.clone()).unwrap_or_default();
+    let short = moves.iter().zip(&after).find(|(want, got)| want != got).map(|(want, got)| (*want, *got));
     if let Some(d) = s.trim_play.dynamic.as_mut() {
         d.offset = got;
-        if got != want {
+        if short.is_some() {
             (d.at_limit, d.speed, d.anchor_offset) = (true, 0.0, got);
         }
     }
     s.bump();
-    if got != want {
+    if let Some((want, got)) = short {
         s.error_toast(
             "trim",
             format!(
@@ -702,6 +745,7 @@ pub(crate) fn put_back(s: &mut Session, lifted: Lifted) -> Result<()> {
 /// `trim.shuttleStop {clock?}` (K in trim mode): stop dynamic trimming and commit it as one undo
 /// step, and stop loop playback.
 pub fn stop(s: &mut Session, p: &Value) -> Result<Value> {
+    steer(s, "trim.shuttleStop")?;
     if p.get("clock").is_some_and(|c| !c.is_null()) && s.trim_play.dynamic.is_some() {
         let c = clock_p("trim.shuttleStop", p)?;
         tick(s, c)?;
@@ -730,6 +774,7 @@ pub fn commit(s: &mut Session) -> Result<Value> {
 
 /// `trim.cancelDynamic` (Esc): drop a dynamic trim in progress, restoring the edit.
 pub fn cancel(s: &mut Session) -> Result<Value> {
+    steer(s, "trim.cancelDynamic")?;
     let baseline = s.trim_play.dynamic.as_ref().map(|dynamic| rebased_before(&s.project, dynamic)).transpose()?;
     s.trim_play.around = None;
     if let Some(d) = s.trim_play.dynamic.take() {
@@ -748,6 +793,7 @@ pub fn cancel(s: &mut Session) -> Result<Value> {
 /// `trim.playAround {clock, loop?: true, toggle?}` (Space / Shift+K in trim mode): play from
 /// preroll before the edit (or the playhead, per Preferences ▸ Trim) to postroll after it.
 pub fn play_around(s: &mut Session, p: &Value) -> Result<Value> {
+    steer(s, "trim.playAround")?;
     if s.trim_play.dynamic.is_some() {
         commit(s)?;
     }

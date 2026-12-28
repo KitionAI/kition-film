@@ -4,7 +4,8 @@ feature: film.multicam.edit
 intent: >-
   Flatten keeps the outer clip's opacity, effects and mask animation in time
   with a reversed camera's own Motion. It stops when a single clip cannot
-  keep both sets of changes.
+  keep both sets of changes: the same fixed effect on both, a mask over a camera that moves the
+  picture, or an effect that runs through the whole clip where the camera shows a part.
 layer: gate
 source:
   kind: synthetic

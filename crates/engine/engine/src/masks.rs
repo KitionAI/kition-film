@@ -465,15 +465,16 @@ fn middle_vertex(a: &MaskVertex, b: &MaskVertex) -> MaskVertex {
 
 /// Take vertex `index` out. When it only split a curve ([`split_mask_edge`]), its neighbours get the
 /// handles back that they had, and the outline stays.
-fn join_mask_edge(path: &mut MaskPath, index: usize) {
+pub(crate) fn join_mask_edge(path: &mut MaskPath, index: usize) {
     let n = path.vertices.len();
     let Some(gone) = path.vertices.get(index).copied() else { return };
     let (before, after) = ((index + n - 1) % n, (index + 1) % n);
     let (mut a, mut b) = (path.vertices[before], path.vertices[after]);
     (a.t_out, b.t_in) = (a.t_out * 2.0, b.t_in * 2.0);
     let was = middle_vertex(&a, &b);
+    // A vertex put in by hand is a corner. It cut no curve, wherever it lies.
     let near = |x: Vec2, y: Vec2| (x - y).length() <= 1e-6 * (1.0 + y.length());
-    if near(gone.p, was.p) && near(gone.p + gone.t_in, was.p + was.t_in) && near(gone.p + gone.t_out, was.p + was.t_out) {
+    if !gone.is_corner() && near(gone.p, was.p) && near(gone.p + gone.t_in, was.p + was.t_in) && near(gone.p + gone.t_out, was.p + was.t_out) {
         path.vertices[before].t_out = a.t_out;
         path.vertices[after].t_in = b.t_in;
     }
@@ -503,33 +504,36 @@ fn add_vertex(s: &mut Session, p: &Value) -> Result<Value> {
     edit_mask(s, p, "Add Mask Vertex", move |m, t, to_clip| {
         let at = to_clip.apply(at);
         let mut path = m.path_at(t);
-        let index = |path: &MaskPath| after.saturating_add(1).min(path.vertices.len());
+        // Paths with another number of vertices do not move into this one (the mask holds the key's
+        // shape), and their edges are other edges: they stay as they are.
+        let count = path.len();
+        let index = after.saturating_add(1).min(count);
         let mut straight = true;
         for k in &m.path.keyframes {
             if let ParamValue::Path(other) = &k.value {
                 if other.vertices.is_empty() {
                     return Err(bad("mask.addVertex", "an animated mask keyframe has no vertices"));
                 }
-                straight &= k.time == t || straight_mask_edge(other, index(other));
+                straight &= k.time == t || other.len() != count || straight_mask_edge(other, index);
             }
         }
         // Split the edge on every other key, even when this edit creates the second key.
         // Otherwise the paths have different vertex counts and the first shape holds.
         for k in m.path.keyframes.iter_mut().filter(|k| k.time != t) {
-            if let ParamValue::Path(other) = &mut k.value {
-                let i = index(other);
-                split_mask_edge(other, i, straight);
+            if let ParamValue::Path(other) = &mut k.value
+                && other.len() == count
+            {
+                split_mask_edge(other, index, straight);
             }
         }
         // The path for when there are no keys has the same vertices: deleting one takes it from there too.
         if !m.path.keyframes.is_empty()
             && let ParamValue::Path(still) = &mut m.path.value
-            && !still.vertices.is_empty()
+            && still.len() == count
         {
-            let i = index(still);
-            split_mask_edge(still, i, straight_mask_edge(still, i));
+            split_mask_edge(still, index, straight_mask_edge(still, index));
         }
-        path.vertices.insert(index(&path), MaskVertex::corner(at));
+        path.vertices.insert(index, MaskVertex::corner(at));
         set_path_at(m, t, path);
         Ok(())
     })?;
@@ -539,25 +543,21 @@ fn add_vertex(s: &mut Session, p: &Value) -> Result<Value> {
 fn remove_vertex(s: &mut Session, p: &Value) -> Result<Value> {
     let vi = u64_p(p, "vertex").ok_or_else(|| bad("mask.removeVertex", "need `vertex`"))? as usize;
     edit_mask(s, p, "Delete Mask Vertex", move |m, t, _| {
-        if m.path_at(t).len() <= 3 {
+        let count = m.path_at(t).len();
+        if count <= 3 {
             return Err(bad("mask.removeVertex", "a mask keeps at least 3 vertices"));
         }
-        drop_all(m, t, |path| join_mask_edge(path, vi));
+        // As when one is added: the paths with another number of vertices stay.
+        for path in std::iter::once(&mut m.path.value).chain(m.path.keyframes.iter_mut().map(|k| &mut k.value)) {
+            if let ParamValue::Path(path) = path
+                && path.len() == count
+            {
+                join_mask_edge(path, vi);
+            }
+        }
         Ok(())
     })?;
     Ok(Value::Null)
-}
-
-/// Apply a topology change to the path value and every path keyframe.
-fn drop_all(m: &mut Mask, _t: Tick, f: impl Fn(&mut MaskPath)) {
-    if let ParamValue::Path(p) = &mut m.path.value {
-        f(p);
-    }
-    for k in &mut m.path.keyframes {
-        if let ParamValue::Path(p) = &mut k.value {
-            f(p);
-        }
-    }
 }
 
 fn toggle_smooth(s: &mut Session, p: &Value) -> Result<Value> {

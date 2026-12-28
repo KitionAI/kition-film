@@ -243,6 +243,14 @@ pub fn flatten_items(outer: &TrackItem, source_track: &Track, ctx: &mut EditCtx,
             if e.is_default_intrinsic() {
                 continue;
             }
+            let name = e.def().map_or(e.effect.as_str(), |def| def.name);
+            // A mask lies on the clip's picture: under the camera's own Motion it would move with it.
+            if !e.masks.is_empty() && it.effects.iter().any(|own| own.effect == "motion" && !own.is_default_intrinsic()) {
+                return Err(EditError::Other(format!("can't flatten the masks of {name} over a camera with its own Motion")));
+            }
+            if e.runs_with_its_clip() && (it.start, it.duration) != (range.start, range.duration) {
+                return Err(EditError::Other(format!("can't flatten {name}: it runs through the whole clip, and this camera shows a part of it")));
+            }
             let mut copied = e.clone();
             camera_keys(&mut copied, &it, source_track.kind)?;
             if let Some(def) = e.def().filter(|d| d.intrinsic)

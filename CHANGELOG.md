@@ -3,11 +3,17 @@
 ## Unreleased
 
 - Deleting a vertex that was added to an animated mask gives the outline of the other keyframes back.
+  A keyframe with another number of vertices keeps its shape.
+- An agent's move to the next edit or gap is refused as out of date when a track was added or
+  deleted meanwhile and no track is chosen.
 - An auto-saved copy keeps what a newer version added to the file, as saving does.
 - Flatten keeps the timing of effects and masks on a reversed camera. It stops
-  if the clip and its camera both change the same fixed effect.
+  if the clip and its camera both change the same fixed effect, if the clip has a mask and
+  its camera moves the picture, and if an effect runs through the whole clip and the camera shows
+  only part of it.
 - A trim keeps playing when the file is read again. Undo takes back the whole trim
-  and keeps other edits from the file. Opening another sequence ends playback.
+  and keeps other edits from the file. Opening another sequence ends playback. Several edit
+  points each stay where they had come to, also when one of them had reached a limit.
 - After you delete a layer that another layer was pinned to, pinning a different
   layer or applying an exported graphics preset no longer moves the surviving
   layer to an unrelated target.

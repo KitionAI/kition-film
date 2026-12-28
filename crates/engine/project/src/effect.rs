@@ -324,6 +324,34 @@ impl EffectInstance {
         self.params.values().any(Param::is_animated) || self.masks.iter().any(Mask::is_animated)
     }
 
+    /// Whether the picture this effect makes depends on how long its clip has played, or on the
+    /// clip's length: on a part of the clip it looks different.
+    pub fn runs_with_its_clip(&self) -> bool {
+        const RUNNING: [&str; 19] = [
+            "autoReframe",
+            "cameraShake",
+            "echo",
+            "echoGlow",
+            "grow",
+            "lightLeaks",
+            "lightning",
+            "metadataBurnin",
+            "move",
+            "noise",
+            "noiseLegacy",
+            "posterizeTime",
+            "shrink",
+            "spin",
+            "strobe",
+            "warpStabilizer",
+            "waveWarp",
+            "wiggle",
+            "writeOn",
+        ];
+        let sphere = self.effect.strip_prefix("vr").is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_uppercase()));
+        self.enabled && (sphere || RUNNING.contains(&self.effect.as_str()))
+    }
+
     /// Whether this fixed effect has no settings to keep when flattening a clip.
     pub fn is_default_intrinsic(&self) -> bool {
         let Some(def) = self.def().filter(|d| d.intrinsic) else { return false };

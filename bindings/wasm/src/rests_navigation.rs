@@ -91,6 +91,10 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             for track in targeted {
                 answer.premises.push(leaf(json!(track.0), ["~editPoints"]));
             }
+            // No track is chosen: a track that comes or goes is searched too, or no longer.
+            if !session.state.targeting.contains_key(&sequence) {
+                answer.premises.push(leaf(json!(sequence.0), ["~videoTrackOrder", "~audioTrackOrder"]));
+            }
         }
     }
     if session.state.selection_follows_playhead {

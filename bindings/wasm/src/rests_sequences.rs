@@ -627,8 +627,13 @@ fn gap_geometry(session: &Session, command: &str, params: &Value) -> Option<Unde
     let in_track = command.ends_with("InTrack");
     let explicit = track_id(session, params.get("track"));
     let targeted = session.targeting().targeted;
+    let sequence = session.state.active_sequence?;
     let mut answer = Under::default();
-    hold(&mut answer, session.state.active_sequence?.0, ["sequence.settings.settings.frameRate"], [] as [&str; 0]);
+    hold(&mut answer, sequence.0, ["sequence.settings.settings.frameRate"], [] as [&str; 0]);
+    // Every track is searched, or those the default targets: one that comes or goes changes the gaps.
+    if !in_track || (explicit.is_none() && !session.state.targeting.contains_key(&sequence)) {
+        hold(&mut answer, sequence.0, ["~videoTrackOrder", "~audioTrackOrder"], [] as [&str; 0]);
+    }
     for (tracks, field) in [(&q.video_tracks, "sequence.videoTracks"), (&q.audio_tracks, "sequence.audioTracks")] {
         for track in tracks {
             if in_track && !explicit.map_or_else(|| targeted.contains(&track.id), |id| id == track.id) {

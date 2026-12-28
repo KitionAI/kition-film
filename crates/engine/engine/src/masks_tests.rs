@@ -609,6 +609,69 @@ fn a_mask_vertex_that_is_deleted_again_leaves_the_handles_as_they_were() {
     }
 }
 
+/// A key with another number of vertices has other edges, and the mask does not move into it: adding
+/// and deleting a vertex on one key leaves it, and the path without keys, as they are.
+#[test]
+fn a_mask_vertex_that_is_deleted_again_leaves_the_keys_with_other_vertices() {
+    use kition_film_geom::Vec2;
+
+    let (mut s, clip) = demo();
+    let seq = s.active_sequence().unwrap();
+    let (start, rate) = (seq.find_item(clip).unwrap().1.start, seq.settings.frame_rate);
+    s.set_playhead(start);
+    s.execute("mask.add", json!({"shape": "ellipse", "center": [400, 400], "size": [200, 200]})).unwrap();
+    s.execute("effect.toggleAnimation", json!({"clip": clip.0, "effect": "opacity", "mask": 0, "param": "path"})).unwrap();
+    s.set_playhead(start + rate.tick_of(10));
+    s.execute("mask.translate", json!({"delta": [15, 0]})).unwrap();
+    // The first key and the path without keys have two vertices more than the second key, as in a file
+    // another program wrote.
+    let id = s.state.active_sequence.unwrap();
+    let corner = |x: f64, y: f64| kition_film_project::mask::MaskVertex::corner(Vec2::new(x, y));
+    let sequence = std::sync::Arc::make_mut(&mut s.project).sequence_mut(id).unwrap();
+    let mask = &mut sequence.find_item_mut(clip).unwrap().1.effects.iter_mut().find(|e| e.effect == "opacity").unwrap().masks[0];
+    let mut more = mask.path.keyframes[0].value.as_path().unwrap().clone();
+    more.vertices.extend([corner(300.0, 300.0), corner(310.0, 300.0)]);
+    let more = kition_film_project::ParamValue::Path(more);
+    (mask.path.value, mask.path.keyframes[0].value) = (more.clone(), more.clone());
+    let paths = |s: &Session| {
+        let mask = &s.active_sequence().unwrap().find_item(clip).unwrap().1.effects.iter().find(|e| e.effect == "opacity").unwrap().masks[0];
+        let keys: Vec<_> = mask.path.keyframes.iter().map(|k| k.value.clone()).collect();
+        (mask.path.value.clone(), keys)
+    };
+    s.execute("mask.addVertex", json!({"after": 0, "at": [460, 290]})).unwrap();
+    let (still, keys) = paths(&s);
+    assert_eq!((&still, &keys[0]), (&more, &more), "the added vertex is the second key's");
+    assert_eq!(keys[1].as_path().unwrap().len(), 5);
+    s.execute("mask.removeVertex", json!({"vertex": 1})).unwrap();
+    let (still, keys) = paths(&s);
+    assert_eq!((&still, &keys[0]), (&more, &more), "the deleted vertex is the second key's");
+    assert_eq!(keys[1].as_path().unwrap().len(), 4);
+}
+
+/// A corner put exactly on the middle of an edge cut no curve: deleting it leaves the handles beside it.
+#[test]
+fn a_mask_vertex_that_is_deleted_again_on_the_middle_of_an_edge_leaves_the_handles() {
+    use kition_film_geom::Vec2;
+    use kition_film_project::mask::{MaskPath, MaskVertex};
+
+    let vertex = |p: (f64, f64), t_in: (f64, f64), t_out: (f64, f64)| MaskVertex {
+        p: Vec2::new(p.0, p.1),
+        t_in: Vec2::new(t_in.0, t_in.1),
+        t_out: Vec2::new(t_out.0, t_out.1),
+    };
+    let vertices = vec![
+        vertex((0.0, 0.0), (0.0, 0.0), (50.0, 50.0)),
+        MaskVertex::corner(Vec2::new(50.0, 75.0)),
+        vertex((100.0, 0.0), (-50.0, 50.0), (0.0, 0.0)),
+        MaskVertex::corner(Vec2::new(100.0, 200.0)),
+        MaskVertex::corner(Vec2::new(0.0, 200.0)),
+    ];
+    let mut path = MaskPath { vertices: vertices.clone(), closed: true };
+    crate::masks::join_mask_edge(&mut path, 1);
+    let left: Vec<_> = [0, 2, 3, 4].map(|i| vertices[i]).to_vec();
+    assert_eq!(path.vertices, left);
+}
+
 #[test]
 fn curved_mask_edge_when_creating_the_second_key() {
     check_curved_mask_edge(0, false);

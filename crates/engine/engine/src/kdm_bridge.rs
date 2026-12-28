@@ -284,11 +284,13 @@ impl Session {
         let history_before = (outermost && !self.scratch).then(|| self.history.mark());
         // The commands inside a group skip the usual playback check. Settle the
         // person's trim before the group can switch tabs or start a separate edit.
-        let playing = if outermost && self.trim_play.active() {
-            let before = (self.project.clone(), self.state.active_sequence, self.state.edit_points.clone());
+        let looping = outermost && self.trim_play.around.is_some();
+        let (project, sequence, edits) = (self.project.clone(), self.state.active_sequence, self.state.edit_points.clone());
+        let playing = if outermost && self.trim_play.dynamic.is_some() {
             let playing = (self.history.clone(), self.trim_play.clone(), self.state.trim_shift);
             self.settle_trim_playback(label)?;
-            (!self.trim_play.active()).then_some((before, playing))
+            self.trim_play.settled = true;
+            Some(playing)
         } else {
             None
         };
@@ -296,12 +298,17 @@ impl Session {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crate::graphic_presets::grouped_edit(self, label, run)))
             .unwrap_or_else(|_| Err(EngineError::Other(format!("internal error in `{label}`; the command did not complete"))));
         self.exec_depth -= 1;
-        if let Some(((project, sequence, edits), playing)) = playing
-            && Arc::ptr_eq(&project, &self.project)
-            && sequence == self.state.active_sequence
+        let same = Arc::ptr_eq(&project, &self.project) && sequence == self.state.active_sequence;
+        if outermost {
+            self.trim_play.settled = false;
+        }
+        if let Some(playing) = playing
+            && same
             && edits == self.state.edit_points
         {
             (self.history, self.trim_play, self.state.trim_shift) = playing;
+        } else if looping && !same {
+            self.trim_play.around = None;
         }
         if outermost && let Some(history_before) = history_before {
             self.sync_kdm_after_command(history_before);

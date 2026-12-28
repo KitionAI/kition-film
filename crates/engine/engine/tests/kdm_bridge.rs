@@ -730,6 +730,74 @@ fn playing_trim_on_sequence_switch_ends_in_the_original_tab() {
         assert_eq!(s.project.sequence(first).unwrap().video_tracks[0].items[0].end(), rolled);
         assert!(s.undo().is_some());
         assert_eq!(s.project.sequence(first).unwrap().video_tracks[0].items[0].end(), end);
+        // The new sequence lies after the bins here. The KDM state keeps a bin's items before its bins.
+        assert_eq!(s.kdm_resets(), 0);
+        assert!(s.kdm().unwrap().holds(&s.project).unwrap(), "the project is the KDM state's");
+    }
+}
+
+/// Two edit points, one of which has reached the clip after it: both are where they were after the
+/// file is read again, and one undo takes both back.
+#[test]
+fn playing_trim_on_reread_keeps_an_edit_point_that_reached_its_limit() {
+    let mut s = new_session();
+    s.execute("sequence.new", json!({"name": "Two"})).unwrap();
+    let frames = |s: &Session, n: i64| s.sequence_rate().tick_of(n).0;
+    let long = frames(&s, 100);
+    let matte = s.execute("item.newColorMatte", json!({"color": {"rgb": "#FF0000"}, "duration": long})).unwrap()["item"].clone();
+    let place = |s: &mut Session, track: &str, time: i64| {
+        s.execute("timeline.place", json!({"item": matte, "track": track, "time": time})).unwrap()["clips"][0].as_u64().unwrap()
+    };
+    let (free, held) = (place(&mut s, "V1", 0), place(&mut s, "V2", 0));
+    for clip in [free, held] {
+        let shorter = -frames(&s, 50);
+        s.execute("timeline.trim", json!({"clip": clip, "edge": "out", "mode": "regular", "delta": shorter})).unwrap();
+    }
+    let after = frames(&s, 53);
+    place(&mut s, "V2", after);
+    let ends = |s: &Session| [free, held].map(|clip| s.active_sequence().unwrap().find_item(ClipId(clip)).unwrap().1.end().0);
+    let before = ends(&s);
+    assert_eq!(before, [frames(&s, 50); 2]);
+    let (snapshot, bytes) = (s.snapshot().unwrap(), s.file_bytes().unwrap());
+
+    s.execute("trim.selectEditPoint", json!({"clip": free, "edge": "out", "kind": "trim"})).unwrap();
+    s.execute("trim.selectEditPoint", json!({"clip": held, "edge": "out", "kind": "trim", "add": true})).unwrap();
+    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 10000})).unwrap();
+    s.execute("trim.tick", json!({"clock": 10500})).unwrap();
+    let rolled = ends(&s);
+    assert_eq!(rolled[1], after, "the clip after it is the limit");
+    assert!(rolled[0] > after);
+
+    let mut fresh = Session::default();
+    fresh.open_with_kdm_state(&bytes, &snapshot).unwrap();
+    fresh.execute("timeline.setTrack", json!({"track": "V3", "name": "Outside"})).unwrap();
+    assert!(s.reconcile_file(&fresh).unwrap());
+    assert_eq!(ends(&s), rolled);
+    let trim = s.trim_play.dynamic.as_ref().unwrap();
+    assert!(!trim.at_limit, "it goes on");
+    s.execute("trim.shuttleStop", json!({})).unwrap();
+    assert_eq!(ends(&s), rolled);
+    assert!(s.undo().is_some());
+    assert_eq!(ends(&s), before);
+    assert_same_as_kdm_state(&mut s);
+}
+
+/// A call of several commands makes the trim a step before the first of them, so none of them can
+/// stop or cancel it: it is refused, and the trim plays on.
+#[test]
+fn playing_trim_on_a_call_that_steers_it_plays_on() {
+    let person = Origin::person("person:local");
+    for command in ["trim.cancelDynamic", "trim.shuttleStop", "trim.shuttle", "trim.playAround"] {
+        let mut s = new_session();
+        let clip = first_video_clip(&s).0;
+        let rolled = playing_a_trim(&mut s, clip);
+        let steps = s.history.undo.len();
+        let refused = s.execute_grouped_as("Steer", &person, |s| s.execute(command, json!({"clock": 10500})));
+        assert!(refused.is_err(), "{command}");
+        assert!(s.trim_play.dynamic.is_some(), "{command}");
+        assert_eq!((cut_of(&s), s.history.undo.len()), (rolled, steps), "{command}");
+        s.execute("trim.shuttleStop", json!({})).unwrap();
+        assert_eq!((cut_of(&s), s.history.undo.len()), (rolled, steps + 1), "{command}");
         assert_same_as_kdm_state(&mut s);
     }
 }
