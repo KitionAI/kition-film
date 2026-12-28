@@ -982,7 +982,7 @@ pub const ROWS: &[Row] = &[
         resolves: "edit_points; snapshot current whole project",
         reads: "sequence frameRate; nonempty edit_points eligibility",
         editor: "part,selection(edit_points),mode(trim_play)",
-        writes: "begin dynamic trim session snapshot",
+        writes: "end the gesture before it (no part of the trim's step); begin dynamic trim session snapshot",
         proof: "trim.rs (shuttle)",
         blind: true,
     },

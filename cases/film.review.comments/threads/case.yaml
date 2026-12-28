@@ -3,13 +3,13 @@ id: film.review.comments/threads
 feature: film.review.comments
 intent: >-
   Comment threads on a project, apart from markers: a thread on a clip (`clip:<id>`, stored by the
-  KDM state's ids) shows at the clip's start plus its offset, and one at a time of a sequence at that
+  KDM state's ids) shows at the clip's start, and one at a time of a sequence at that
   time; neither changes anything of the edit or adds a marker. Replies, edits by the author only
   (another caller is refused), resolve and the open/resolved filter; a thread moved to another
   clip, and one undo takes the move back with the project unchanged; the threads are kept in the
-  .kfilm. Anchors that name no place, a sequence without a time, a clip or sequence that does not
+  .kfilm. Anchors that name no place, a sequence without a time, clips with a time, a clip or sequence that does not
   exist, or an unknown key are refused, as is a blank comment. A new thread takes no lease; a
-  thread's commands hold `thread:<id>`.
+  thread's commands, and those of a comment in it, hold `thread:<id>`.
 layer: gate
 source:
   kind: synthetic

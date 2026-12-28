@@ -55,7 +55,7 @@ pub use compare::normalize;
 pub use edits::check_model_edits;
 pub use ids::{Ids, Known};
 pub use read::read_document;
-pub use session::{FilmSession, decode_blobs, encode_blobs, slot_base};
+pub use session::{Comments, FilmSession, decode_blobs, encode_blobs, slot_base};
 pub use settle::settle_batch;
 pub use write::write_changes;
 pub use write::{replace_document, write_document};

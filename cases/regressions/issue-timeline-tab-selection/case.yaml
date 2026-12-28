@@ -5,9 +5,26 @@ intent: >-
   After a Timeline tab switch, commands use only selections in the new sequence.
   Closing a tab preserves what was copied. A simplified copy edits its own
   caption. A deleted sequence leaves no trim point behind. Masks and graphic
-  layers stay with their clips. Temporary calls restore the editor selection,
-  and creating a sequence from media keeps its newly placed clips selected.
-  A reread declines a selection moved to another sequence or a removed mask.
+  layers stay with their clips. Reopening the current sequence from the
+  Project panel, changing the selection or moving the playhead keeps a layer
+  selection only if it still targets that graphic, including in temporary calls.
+  Commands that name another title use that title's default layers or the
+  layers they specify. Keeping the selected clips cannot assign layers of
+  another title to the current one. Deleting a layer on a linked copy
+  updates the selection on its source graphic's other instance, keeping
+  the order of surviving layers and dropping the removed one.
+  Temporary calls, Undo and Redo follow a uniquely identifiable layer
+  even without a stable ID. A deleted layer or an ambiguous move must
+  not give its selection to a sibling. Editing text in place keeps the slot.
+  Pinning one layer assigns IDs to the whole title. After a reorder,
+  restore each selected layer once in its original selection order.
+  Keep known IDs ahead of ambiguous layer positions.
+  Restoring the editor brings back the original selection. A sequence made
+  from media keeps its newly placed clips selected.
+  On a reread, a clip moved to another sequence is still addressable by ID.
+  Drop only out-of-tab selections. Refuse a missing clip or a removed mask.
+  Deleting or reordering siblings must not give a different mask or graphic
+  layer the original selection. Keep edits to the selected object itself.
 layer: gate
 source:
   kind: synthetic

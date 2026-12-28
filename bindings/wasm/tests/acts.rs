@@ -44,6 +44,9 @@ const ACTIVE: &[&str] = &[
     "st.targeting",
     "state.graphic_layers",
     "st.graphic_layers",
+    "saved.graphic_clip",
+    "saved.graphic_layer_uids",
+    "saved.graphic_layer_fingerprints",
     "state.source_item",
     "st.source_item",
     "state.source_playhead",
@@ -54,6 +57,7 @@ const ACTIVE: &[&str] = &[
     "st.trim_shift",
     "state.selected_mask",
     "st.selected_mask",
+    "saved.mask_owner",
     "state.open_sequences",
     "st.open_sequences",
 ];
@@ -823,6 +827,11 @@ fn derived(ids: &[String]) -> BTreeMap<String, BTreeSet<&'static str>> {
             now.remove("part");
             now.remove("active");
         }
+        // kdm_bridge.rs `Session::step_in` settles a trim that is played for a host that steps the
+        // history itself. A command has raised `exec_depth` by then, and `execute` has settled the trim.
+        if id == "edit.undo" || id == "edit.redo" {
+            now.remove("mode");
+        }
         // multicam.rs:1069-1081 sets layout and page from parameters before
         // layout_name reads the newly assigned layout. No old view is an input.
         if id == "multicam.gridLayout" {
@@ -1013,7 +1022,12 @@ fn scanner_classifies_track_targeting_as_active_input() {
 
 #[test]
 fn scanner_classifies_selected_graphic_layers_as_active_input() {
-    for source in ["let layers = s.state.graphic_layers.clone();", "let first = st.graphic_layers.first();"] {
+    for source in [
+        "let layers = s.state.graphic_layers.clone();",
+        "let first = st.graphic_layers.first();",
+        "let owner = saved.graphic_clip;",
+        "let layers = &saved.graphic_layer_fingerprints;",
+    ] {
         assert!(reach(&code_only(source), source, &BTreeSet::new()).reads.contains("active"), "{source}");
     }
     let source = "st.graphic_layers = Vec::new();";
@@ -1079,9 +1093,9 @@ fn scanner_audits_every_other_receiver_of_a_session_method_name() {
     // kdm_bridge.rs:164-176: Session::blobs/add_blobs hand the KDM state's (FilmSession's) LUT
     // blobs through; `ensure_kdm()?` and `kdm` are the KDM state there too.
     // kdm_bridge.rs file_bytes / add_asset: `kdm` is the KDM state (FilmSession) there too;
-    // comments.rs: `thread` is the SDK's comment thread (reviewed 2026-12-04, owner delegated).
+    // lib.rs `Session::latest_comments`: `kdm` is the KDM state whose version the cached threads are of.
     let reviewed = BTreeSet::from([
-        ("comments", "thread", "anchor"),
+        ("lib", "kdm", "version"),
         ("kdm_bridge", "kdm", "add_asset"),
         ("kdm_bridge", "kdm", "blobs"),
         ("kdm_bridge", "kdm", "snapshot"),

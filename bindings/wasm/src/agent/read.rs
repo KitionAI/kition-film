@@ -7,7 +7,7 @@ use kition_film_engine::Session;
 use kition_film_engine::project::{ItemId, ItemKind, Project, ProjectItem, Sequence, Track, TrackItem, TrackKind, TransitionAlign, graphic};
 use serde_json::{Map, Value, json};
 
-use super::keys::{effect_json, layer_word};
+use super::keys::{effect_json, layer_word, param_json};
 use super::time::{rate_json, tick_json};
 use super::typed;
 
@@ -181,7 +181,8 @@ fn clip_json(it: &TrackItem) -> Value {
     out
 }
 
-/// A title's layers, back to front, as `graphics.set` takes them.
+/// A title's layers, back to front, as `graphics.add` and `graphics.set` take them. A shape's fill is
+/// read whatever it is: a new shape written without one is not its definition's white.
 pub(crate) fn layers_json(it: &TrackItem) -> Vec<Value> {
     it.effects
         .iter()
@@ -189,6 +190,11 @@ pub(crate) fn layers_json(it: &TrackItem) -> Vec<Value> {
         .map(|e| {
             let mut layer = effect_json(it, e);
             layer["kind"] = json!(layer_word(&e.effect));
+            if e.effect == graphic::SHAPE_LAYER
+                && let Some(fill) = e.params.get("fillColor")
+            {
+                layer["fillColor"] = param_json(it, e, "fillColor", fill);
+            }
             layer
         })
         .collect()

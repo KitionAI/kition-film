@@ -152,6 +152,11 @@ fn effect_index(effects: &[EffectInstance], v: Option<&Value>, sel: Option<MaskS
     }
 }
 
+// An omitted mask can only refer to the selection on this particular effect.
+fn mask_index(explicit: Option<usize>, sel: Option<MaskSel>, clip: ClipId, effect: usize) -> Option<usize> {
+    explicit.or_else(|| sel.filter(|x| x.clip == clip && x.effect == effect).map(|x| x.mask))
+}
+
 /// The mask default-shape size resolver (one media parent, unlike rendering's
 /// recursive source resolver). Keep its fallback visible to premise selection.
 fn picture_size(s: &Session, clip: ClipId) -> Option<(u32, u32)> {
@@ -231,7 +236,7 @@ fn edit_mask<R>(s: &mut Session, p: &Value, label: &str, f: impl FnOnce(&mut Mas
     let ph = time_p(s, p, "").unwrap_or(s.playhead());
     let to_clip = frame_to_clip(s, clip, media_time(s, clip, ph)).ok_or_else(|| collapsed(label))?;
     let eff = p.get("effect").cloned();
-    let mask_i = u64_p(p, "mask").map(|m| m as usize).or(sel.filter(|x| x.clip == clip).map(|x| x.mask));
+    let mask_i = u64_p(p, "mask").map(|m| m as usize);
     let seq_id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
     let body = move |pr: &mut kition_film_project::Project, _: &mut crate::EditorState| -> Result<R> {
         let q = pr.sequence_mut(seq_id).ok_or(EngineError::NoSequence)?;
@@ -243,7 +248,7 @@ fn edit_mask<R>(s: &mut Session, p: &Value, label: &str, f: impl FnOnce(&mut Mas
         let mt = it.source_time_at(ph.clamp(it.start, end - Tick(1)));
         let ei = effect_index(&it.effects, eff.as_ref(), sel, clip).ok_or_else(|| bad(label, "no such effect on clip"))?;
         let e = &mut it.effects[ei];
-        let mi = mask_i.ok_or_else(|| bad(label, "need `mask`"))?;
+        let mi = mask_index(mask_i, sel, clip, ei).ok_or_else(|| bad(label, "need `mask`"))?;
         let m = e.masks.get_mut(mi).ok_or_else(|| bad(label, format!("no mask {mi}")))?;
         f(m, mt, to_clip)
     };
@@ -320,14 +325,14 @@ fn remove(s: &mut Session, p: &Value) -> Result<Value> {
     let clip = target_clip(s, p)?;
     let sel = s.state.selected_mask;
     let eff = p.get("effect").cloned();
-    let mask_i =
-        u64_p(p, "mask").map(|m| m as usize).or(sel.filter(|x| x.clip == clip).map(|x| x.mask)).ok_or_else(|| bad("mask.remove", "need `mask`"))?;
+    let mask_i = u64_p(p, "mask").map(|m| m as usize);
     let seq_id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
     s.edit("Delete Mask", move |pr, st| {
         let q = pr.sequence_mut(seq_id).ok_or(EngineError::NoSequence)?;
         let (_, it) = q.find_item_mut(clip).ok_or(kition_film_edit::EditError::NoItem(clip))?;
         let ei = effect_index(&it.effects, eff.as_ref(), sel, clip).ok_or_else(|| bad("mask.remove", "no such effect on clip"))?;
         let e = &mut it.effects[ei];
+        let mask_i = mask_index(mask_i, sel, clip, ei).ok_or_else(|| bad("mask.remove", "need `mask`"))?;
         if mask_i >= e.masks.len() {
             return Err(bad("mask.remove", format!("no mask {mask_i}")));
         }
@@ -656,10 +661,7 @@ fn track(s: &mut Session, p: &Value) -> Result<Value> {
     let (track_id, it) = seq.find_item(clip).ok_or_else(|| bad("mask.track", "no such clip"))?;
     let it = it.clone();
     let ei = effect_index(&it.effects, p.get("effect"), sel, clip).ok_or_else(|| bad("mask.track", "no such effect on clip"))?;
-    let mi = u64_p(p, "mask")
-        .map(|m| m as usize)
-        .or(sel.filter(|x| x.clip == clip && x.effect == ei).map(|x| x.mask))
-        .ok_or_else(|| bad("mask.track", "need `mask`"))?;
+    let mi = mask_index(u64_p(p, "mask").map(|m| m as usize), sel, clip, ei).ok_or_else(|| bad("mask.track", "need `mask`"))?;
     let mask = it.effects[ei].masks.get(mi).cloned().ok_or_else(|| bad("mask.track", format!("no mask {mi}")))?;
     if s.mask_jobs.iter().any(|j| j.target.clip == clip && j.target.effect == ei && j.target.mask == mi) {
         return Err(bad("mask.track", "this mask is already being tracked"));

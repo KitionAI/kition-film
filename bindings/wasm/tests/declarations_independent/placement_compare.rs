@@ -444,6 +444,34 @@ fn a_sequence_placed_as_one_clip_for_want_of_room_rests_on_every_track() {
     assert_eq!((&placed["track"], placed["clips"].as_array().unwrap().len()), (&json!("V1"), 1), "one clip, on the track with room for it");
 }
 
+/// A source of two sounds placed on a named track: the second goes on a track below with room, so the
+/// placement rests on whether those it looked at are locked and where their clips are.
+#[test]
+fn a_named_track_for_several_sounds_rests_on_the_tracks_below_it() {
+    const SECOND: i64 = kition_media_time::TICKS_PER_SECOND;
+    let mut doc = FilmDocument::create("Placement.kfilm", 64, 36).unwrap();
+    let seq = doc.execute("sequence.new", json!({"width":64,"height":36,"fps":24,"video":1,"audio":4})).unwrap()["sequence"].as_u64().unwrap();
+    let source = |doc: &mut FilmDocument| doc.execute("item.newBarsAndTone", json!({"duration":SECOND})).unwrap()["item"].clone();
+    let (voice, pair) = (source(&mut doc), source(&mut doc));
+    doc.execute("clip.audioChannels", json!({"id":pair,"format":"mono","clips":[[0],[1]]})).unwrap();
+    doc.execute("timeline.place", json!({"item":voice,"track":"A2","time":0})).unwrap();
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    let tracks: Vec<_> = project.sequence(ItemId(seq)).unwrap().audio_tracks.iter().map(|track| json!(track.id.0)).collect();
+    let looked = |doc: &FilmDocument, insert: bool| {
+        let under = doc.under("timeline.place", &json!({"item":pair,"track":"V1","audioTrack":"A1","time":0,"insert":insert})).unwrap().unwrap();
+        let has = |track: &Value, field: &str| {
+            under.premises.iter().any(|p| p.id == *track && p.fields.as_ref().is_some_and(|fields| fields.iter().any(|name| name == field)))
+        };
+        let edges: Vec<_> = tracks.iter().map(|track| has(track, "~editEdges") && has(track, "props.locked")).collect();
+        let on: Vec<_> = tracks.iter().map(|track| under.within.iter().any(|window| window.parent == *track)).collect();
+        (edges, on)
+    };
+    assert_eq!(looked(&doc, false), (vec![false, true, true, false], vec![true, false, true, false]), "past the clip on A2");
+    assert_eq!(looked(&doc, true).1, [true, true, false, false], "an insert opens the track below");
+    doc.execute("timeline.setTrack", json!({"track":"A3","locked":true})).unwrap();
+    assert_eq!(looked(&doc, false), (vec![false, true, true, true], vec![true, false, false, true]), "past the locked A3");
+}
+
 /// An insert on V1 and A1 opens its gap on every sync-locked track: V2 loses a dissolve to it, and A2
 /// the crossfade at its time, and what comes later moves.
 #[test]

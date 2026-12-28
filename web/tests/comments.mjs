@@ -65,7 +65,7 @@ try {
   step('a new thread asks for its text', await newThread('Hold this shot longer?'))
   step('the engine holds the thread', await until(async () => (await threads()).length === 1))
   let [thread] = await threads()
-  step('on the clip', thread.clip === 10 && thread.anchor.ids?.length === 1 && !thread.orphaned, JSON.stringify(thread))
+  step('on the clip', thread.clip === 'clip:10' && thread.anchor.ids?.length === 1 && thread.anchor.ids[0] === 'clip:10' && !thread.orphaned, JSON.stringify(thread))
   step('with its text', thread.comments[0]?.body === 'Hold this shot longer?', JSON.stringify(thread.comments))
   const pin = () => kit.getByTestId(`film-comment-pin-${thread.id}`)
   step('its pin is on the ruler', await until(async () => (await pin().count()) === 1))
@@ -93,7 +93,7 @@ try {
   step('a second thread at the playhead', await newThread('A beat here'))
   step('the engine holds both', await until(async () => (await threads()).length === 2))
   const atTime = (await threads()).find((each) => each.id !== thread.id)
-  step('at a time of the sequence', atTime && atTime.clip === undefined && typeof atTime.time === 'number' && atTime.anchor.point != null, JSON.stringify(atTime))
+  step('at a time of the sequence', atTime && atTime.clip === undefined && typeof atTime.time === 'number' && atTime.anchor.time === atTime.time, JSON.stringify(atTime))
   step('its pin is on the ruler', await until(async () => (await kit.getByTestId(`film-comment-pin-${atTime.id}`).count()) === 1))
 
   // Pressing the clip's pin selects the clip.
@@ -101,7 +101,7 @@ try {
   step('pressing a pin goes to its clip', await until(async () => (await selected()).includes(10)))
   step('comments are no markers', JSON.stringify((await inspect()).sequence.markers ?? []) === markersBefore)
 
-  // Deleted by the person (comment.delete is the person's, closed to an agent): the pin goes.
+  // Deleted by the person: the pin goes.
   await page.frames().find((frame) => frame.url().includes('index.html')).evaluate((id) => window.filmPreview.run('comment.delete', { id }), thread.id)
   step('a thread deleted takes its pin away', await until(async () => (await pin().count()) === 0))
   ;[thread] = await threads()

@@ -425,8 +425,21 @@ fn write_sidecar(s: &Session, project: &Project, seq: ItemId, settings: &ExportS
 pub const NO_EXPORT_ROOM: &str =
     "the exported pictures are larger together than the editor can hold: choose a shorter time span, a smaller size, or a movie format";
 
+/// The files an export handed to [`crate::Services::write_file`], as they were written, each with the
+/// write that made it ([`crate::Services::held_write`]).
+pub type Written = Arc<std::sync::Mutex<Vec<(String, u64)>>>;
+
 /// Run an export of `seq` in `project` as a background job (or now, with `wait`); returns the job id.
-pub fn spawn_export(s: &mut Session, project: Arc<Project>, seq: ItemId, mut settings: ExportSettings, label: String, wait: bool) -> Result<u64> {
+/// What it hands to the host's [`crate::Services::write_file`] is listed in `written`.
+pub fn spawn_export(
+    s: &mut Session,
+    project: Arc<Project>,
+    seq: ItemId,
+    mut settings: ExportSettings,
+    label: String,
+    wait: bool,
+    written: &Written,
+) -> Result<u64> {
     let format = settings.format;
     if !kition_film_export::available(format) {
         return Err(EngineError::Other(format!("{} export is not available (no encoder registered)", format.label())));
@@ -438,7 +451,7 @@ pub fn spawn_export(s: &mut Session, project: Arc<Project>, seq: ItemId, mut set
     // already made in memory when it gets here.
     let room = s.services.export_room().filter(|_| settings.is_image_sequence());
     if s.services.export_in_memory() || s.host_files_only {
-        let services = s.services.clone();
+        let (services, written) = (s.services.clone(), written.clone());
         let made = AtomicU64::new(0);
         settings.sink = Some(kition_film_export::OutputSink(Arc::new(move |path: &str, data: Vec<u8>| {
             // A compressed picture says its size only now; the first is kept whatever its size.
@@ -447,7 +460,9 @@ pub fn spawn_export(s: &mut Session, project: Arc<Project>, seq: ItemId, mut set
             if before > 0 && room.is_some_and(|room| before.saturating_add(bytes) > room) {
                 return Err(std::io::Error::other(NO_EXPORT_ROOM));
             }
-            services.write_file(path, &data)
+            services.write_file(path, &data)?;
+            written.lock().unwrap_or_else(|e| e.into_inner()).push((path.to_owned(), services.held_write(path)));
+            Ok(())
         })));
     }
     if let Some(dir) =
@@ -461,7 +476,8 @@ pub fn spawn_export(s: &mut Session, project: Arc<Project>, seq: ItemId, mut set
     {
         return Err(EngineError::Other(NO_EXPORT_ROOM.into()));
     }
-    write_sidecar(s, &project, seq, &settings)?;
+    let sidecar = write_sidecar(s, &project, seq, &settings)?.map(|path| (path.clone(), s.services.held_write(&path)));
+    written.lock().unwrap_or_else(|e| e.into_inner()).extend(sidecar);
     let id = s.jobs.iter().map(|j| j.id).max().unwrap_or(0) + 1;
     let job = crate::Job { id, label, progress: Default::default(), result: Default::default() };
     // Export always renders full-resolution media, whatever the proxy toggle says.
@@ -614,14 +630,14 @@ pub const EXPORT_PARAMS: &str = concat!(
     r#""start":ticks? (start of a custom time span),"startFrame":i64?,"startTimecode":str?,"end":ticks? (end of a custom time span),"endFrame":i64?,"endTimecode":str?,"#,
     r#""wait":bool=false (encode before answering instead of as a background job)?,"#,
     r#""captionSidecar":"srt|vtt" (a caption file beside the export)?,"#,
-    r#""codec":"h264|hevc|prores|dnxhr|apv|mjpeg" (the video codec: mp4 h264 or hevc, default h264; mov prores, dnxhr, apv, mjpeg, h264 or hevc, default prores; mxf dnxhr, prores or h264, default dnxhr)?,"#,
+    r#""codec":"h264|prores|dnxhr|apv|mjpeg" (the video codec: mp4 h264; mov prores, dnxhr, apv, mjpeg or h264, default prores; mxf dnxhr, prores or h264, default dnxhr)?,"#,
     r#""opAtom":bool=false (OP-Atom, picture and each sound channel in files of their own, instead of OP1a)?,"#,
     r#""width":u32 (frame width, with height)?,"height":u32 (frame height, with width)?,"#,
     r#""fps":f64 (frame rate; default the sequence's)?,"scale":f32=1 (frame size as a factor of the sequence's)?,"#,
     r#""burnCaptions":bool=false (draw the captions into the picture)?,"#,
     r#""quality":0..100 (H.264 constant quality unless a bitrate is given; Motion JPEG quality)?,"#,
-    r#""bitrate":u64 (H.264 or HEVC average bitrate, bits per second)?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality" (H.264 or HEVC rate control)?,"#,
-    r#""maxBitrate":u64 (H.264 or HEVC maximum bitrate, bits per second)?,"keyframeDistance":u32 (frames between key frames)?,"#,
+    r#""bitrate":u64 (H.264 average bitrate, bits per second)?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality" (H.264 rate control)?,"#,
+    r#""maxBitrate":u64 (H.264 maximum bitrate, bits per second)?,"keyframeDistance":u32 (frames between key frames)?,"#,
     r#""hardwareEncoding":"off|auto" (a platform encoder when there is one)?,"audio":bool=true (sound beside the picture)?,"#,
     r#""sdr":bool (tone-map an HDR sequence to SDR)?,"#,
     r#""proresProfile":"proxy|lt|standard|hq" (ProRes flavour)?,"dnxProfile":"lb|sq|hq|hqx" (DNxHR profile)?,"#,
@@ -735,15 +751,16 @@ fn media_codec(p: &Value, format: &str) -> Result<(Format, Option<kition_film_ex
     let wrong = |c: &str, offered: &str| bad(EXPORT, format!("{format} has no codec `{c}`: use {offered}"));
     Ok(match (format, codec.as_deref()) {
         ("mp4", None | Some("h264")) => (Format::H264, Some(Multiplexer::Mp4), None),
-        ("mp4", Some("hevc")) => (Format::Hevc, Some(Multiplexer::Mp4), None),
-        ("mp4", Some(c)) => return Err(wrong(c, "h264 or hevc")),
+        // H.265 has no encoder of ours; one the host registered is taken, though no parameter lists it.
+        ("mp4", Some("hevc")) if kition_film_export::available(Format::Hevc) => (Format::Hevc, Some(Multiplexer::Mp4), None),
+        ("mp4", Some(c)) => return Err(wrong(c, "h264")),
         ("mov", None | Some("prores")) => (Format::ProRes, None, None),
         ("mov", Some("dnxhr")) => (Format::DnxHr, None, None),
         ("mov", Some("apv")) => (Format::Apv, None, None),
         ("mov", Some("mjpeg")) => (Format::Mjpeg, None, None),
         ("mov", Some("h264")) => (Format::H264, Some(Multiplexer::Mov), None),
-        ("mov", Some("hevc")) => (Format::Hevc, Some(Multiplexer::Mov), None),
-        ("mov", Some(c)) => return Err(wrong(c, "prores, dnxhr, apv, mjpeg, h264 or hevc")),
+        ("mov", Some("hevc")) if kition_film_export::available(Format::Hevc) => (Format::Hevc, Some(Multiplexer::Mov), None),
+        ("mov", Some(c)) => return Err(wrong(c, "prores, dnxhr, apv, mjpeg or h264")),
         ("mxf", c) => {
             let video = match c {
                 None => None,
@@ -803,7 +820,7 @@ fn export_media(s: &mut Session, p: &Value, format: &str) -> Result<Value> {
     settings.path = output_path(s, p, seq, &settings, None);
     let wait = bool_p(p, "wait").unwrap_or(false);
     let path = settings.path.clone();
-    let id = spawn_export(s, project, seq, settings, format!("Export {}", file_name(&path)), wait)?;
+    let id = spawn_export(s, project, seq, settings, format!("Export {}", file_name(&path)), wait, &Written::default())?;
     let mut out = json!({"job": id, "path": path});
     if let Some(pr) = preset {
         out["preset"] = json!(pr.name);
@@ -849,6 +866,20 @@ pub struct QueueItem {
     /// The project as it was when the item was queued.
     #[serde(skip)]
     pub project: Arc<Project>,
+    /// The files it left with the host, which waits in memory for them to be taken.
+    #[serde(skip)]
+    written: Written,
+}
+
+impl QueueItem {
+    /// Lets go of the files it left with the host: of an export that failed or was cancelled nobody
+    /// takes them, nor of one that is no longer in the queue. What another export wrote over them
+    /// since is that one's.
+    fn discard_files(&self, services: &dyn crate::Services) {
+        for (path, write) in std::mem::take(&mut *self.written.lock().unwrap_or_else(|e| e.into_inner())) {
+            services.discard_file(&path, write);
+        }
+    }
 }
 
 /// The export queue (session state).
@@ -912,6 +943,9 @@ pub fn pump_queue(s: &mut Session, wait: bool) {
                     it.error = Some(e);
                 }
             }
+            if it.status != QueueStatus::Done {
+                it.discard_files(&*s.services);
+            }
             finished_any = true;
         }
         if s.export_queue.items.iter().any(|i| i.status == QueueStatus::Encoding) || !s.export_queue.running {
@@ -928,7 +962,7 @@ pub fn pump_queue(s: &mut Session, wait: bool) {
         };
         let it = s.export_queue.items[i].clone();
         let label = format!("Queue: {} → {}", it.sequence_name, file_name(&it.settings.path));
-        match spawn_export(s, it.project.clone(), it.sequence, it.settings.clone(), label, wait) {
+        match spawn_export(s, it.project.clone(), it.sequence, it.settings.clone(), label, wait, &it.written) {
             Ok(job) => {
                 let x = &mut s.export_queue.items[i];
                 x.status = QueueStatus::Encoding;
@@ -939,6 +973,7 @@ pub fn pump_queue(s: &mut Session, wait: bool) {
                 let x = &mut s.export_queue.items[i];
                 x.status = QueueStatus::Failed;
                 x.error = Some(e.to_string());
+                x.discard_files(&*s.services);
             }
         }
         if !wait {
@@ -1005,6 +1040,7 @@ fn queue_add(s: &mut Session, p: &Value) -> Result<Value> {
             job: None,
             error: None,
             project: project.clone(),
+            written: Written::default(),
         });
         ids.push(id);
     }
@@ -1087,6 +1123,7 @@ fn queue_retry(s: &mut Session, p: &Value) -> Result<Value> {
     it.status = QueueStatus::Ready;
     it.error = None;
     it.job = None;
+    it.discard_files(&*s.services);
     if bool_p(p, "start").unwrap_or(false) {
         s.export_queue.running = true;
         pump_queue(s, bool_p(p, "wait").unwrap_or(false));
@@ -1100,7 +1137,7 @@ fn queue_remove(s: &mut Session, p: &Value) -> Result<Value> {
     if s.export_queue.items[i].status == QueueStatus::Encoding {
         return Err(bad(cmd, "cancel the export before removing it"));
     }
-    s.export_queue.items.remove(i);
+    s.export_queue.items.remove(i).discard_files(&*s.services);
     Ok(json!({"items": queue_list_json(s)}))
 }
 
@@ -1124,7 +1161,9 @@ fn queue_clear(s: &mut Session, p: &Value) -> Result<Value> {
     if all && s.export_queue.items.iter().any(|i| i.status == QueueStatus::Encoding) {
         return Err(bad("export.queue.clear", "an export is encoding; cancel it first"));
     }
-    s.export_queue.items.retain(|i| !all && matches!(i.status, QueueStatus::Ready | QueueStatus::Encoding));
+    let stays = |i: &QueueItem| !all && matches!(i.status, QueueStatus::Ready | QueueStatus::Encoding);
+    s.export_queue.items.iter().filter(|i| !stays(i)).for_each(|i| i.discard_files(&*s.services));
+    s.export_queue.items.retain(stays);
     Ok(json!({"items": queue_list_json(s)}))
 }
 
@@ -1331,7 +1370,7 @@ type Run = fn(&mut Session, &Value) -> Result<Value>;
 /// that takes them names them (engine rule E7a), instead of `…settings params`.
 macro_rules! settings_notation {
     () => {
-        r#""settings":ExportSettings?,"format":"h264|hevc|prores|dnxhr|apv|mjpeg|mxf-op1a|mxf-opatom|png|tiff|bmp|gif|wav|aiff"?,"width":u32?,"height":u32?,"fps":f64?,"bitrate":u64?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality"?,"maxBitrate":u64?,"keyframeDistance":u32?,"hardwareEncoding":"off|auto"?,"scale":f32?,"audio":bool?,"quality":0..100?,"burnCaptions":bool?,"alphaChannel":bool?,"sdr":bool?,"captionSidecar":"srt|vtt"?,"loudness":f64?,"proresProfile":"proxy|lt|standard|hq"?,"dnxProfile":"lb|sq|hq|hqx"?,"apvProfile":"422-10|422-12|444-10|444-12"?,"mxfVideoCodec":"dnxhr|proRes|h264"?"#
+        r#""settings":ExportSettings?,"format":"h264|prores|dnxhr|apv|mjpeg|mxf-op1a|mxf-opatom|png|tiff|bmp|gif|wav|aiff"?,"width":u32?,"height":u32?,"fps":f64?,"bitrate":u64?,"bitrateMode":"cbr|vbr1Pass|vbr2Pass|quality"?,"maxBitrate":u64?,"keyframeDistance":u32?,"hardwareEncoding":"off|auto"?,"scale":f32?,"audio":bool?,"quality":0..100?,"burnCaptions":bool?,"alphaChannel":bool?,"sdr":bool?,"captionSidecar":"srt|vtt"?,"loudness":f64?,"proresProfile":"proxy|lt|standard|hq"?,"dnxProfile":"lb|sq|hq|hqx"?,"apvProfile":"422-10|422-12|444-10|444-12"?,"mxfVideoCodec":"dnxhr|proRes|h264"?"#
     };
 }
 

@@ -463,6 +463,63 @@ fn ducking_generates_volume_keyframes_under_dialogue() {
     assert!(s.execute("audioMixing.generateDucking", json!({"clips": [c[0].0]})).is_err(), "dialogue does not duck");
 }
 
+/// A ramp written by hand on `clip`'s level: -20 dB at 0 s, -4 dB at 3 s.
+fn hand_written_ramp(s: &mut Session, clip: ClipId) -> Vec<kition_film_project::Keyframe> {
+    for (at, level) in [(0.0, -20.0), (3.0, -4.0)] {
+        let time = Tick::from_seconds_f64(at).0;
+        s.execute("effect.setParam", json!({"clip": clip.0, "effect": "volume", "param": "level", "value": level, "time": time})).unwrap();
+    }
+    let keys = item(s, clip).effect("volume").unwrap().param("level").unwrap().keyframes.clone();
+    assert_eq!(keys.iter().map(|key| key.value.as_f64().unwrap()).collect::<Vec<_>>(), [-20.0, -4.0]);
+    keys
+}
+
+/// Without a voice over the music there is nothing to duck under: a ramp written by hand stays.
+#[test]
+fn ducking_without_a_trigger_sound_leaves_the_levels_alone() {
+    let dialogue = speech(6.0, 0.4, |t| (2.0..4.0).contains(&t));
+    let quiet = speech(6.0, 0.00001, |t| (2.0..4.0).contains(&t));
+    for (voice, muted, triggers) in [(dialogue, true, 0), (quiet, false, 1)] {
+        let (mut s, c) = session_with(&[(voice, 0.0), (tone(6.0, 220.0, 0.2), 0.0)]);
+        s.execute("audioMixing.setType", json!({"clips": [c[0].0], "kind": "dialogue"})).unwrap();
+        s.execute("audioMixing.setType", json!({"clips": [c[1].0], "kind": "music"})).unwrap();
+        let ramp = hand_written_ramp(&mut s, c[1]);
+        s.execute("mixer.setStrip", json!({"strip": "A1", "muted": muted})).unwrap();
+        let (project, undo) = (s.project.clone(), s.history.undo.len());
+
+        let answer = s.execute("audioMixing.generateDucking", json!({"clips": [c[1].0]})).unwrap();
+        let found = &answer["clips"][0];
+        assert_eq!(found["skipped"], "no trigger sound was found", "{answer}");
+        assert_eq!((found["clip"].clone(), found["keyframes"].clone(), found["regions"].clone()), (json!(c[1].0), json!([]), json!([])));
+        assert_eq!(found["triggers"].as_array().unwrap().len(), triggers, "{answer}");
+        assert_eq!(item(&s, c[1]).effect("volume").unwrap().param("level").unwrap().keyframes, ramp, "the ramp stays");
+        assert_eq!(*s.project, *project, "nothing is written, the ducking switch neither");
+        assert_eq!(s.history.undo.len(), undo, "and Undo has no step for it");
+    }
+}
+
+/// Each clip of a run is ducked for itself: the one under the voice, not the one after it.
+#[test]
+fn ducking_several_clips_writes_only_the_ones_with_a_trigger_sound() {
+    let dialogue = speech(6.0, 0.4, |t| (2.0..4.0).contains(&t));
+    let (mut s, c) = session_with(&[(dialogue, 0.0), (tone(6.0, 220.0, 0.2), 0.0), (tone(6.0, 330.0, 0.2), 8.0)]);
+    s.execute("audioMixing.setType", json!({"clips": [c[0].0], "kind": "dialogue"})).unwrap();
+    s.execute("audioMixing.setType", json!({"clips": [c[1].0, c[2].0], "kind": "music"})).unwrap();
+    hand_written_ramp(&mut s, c[1]);
+    let at = item(&s, c[2]).start;
+    s.execute("effect.setParam", json!({"clip": c[2].0, "effect": "volume", "param": "level", "value": -7.0, "time": at.0})).unwrap();
+    let (later, undo) = (item(&s, c[2]), s.history.undo.len());
+    assert_eq!(later.effect("volume").unwrap().param("level").unwrap().keyframes.len(), 1);
+
+    let answer = s.execute("audioMixing.generateDucking", json!({"clips": [c[1].0, c[2].0]})).unwrap();
+    let of = |clip: ClipId| answer["clips"].as_array().unwrap().iter().find(|found| found["clip"] == clip.0).unwrap().clone();
+    assert!(of(c[1]).get("skipped").is_none() && of(c[1])["keyframes"].as_array().unwrap().len() == 4, "{answer}");
+    assert_eq!(of(c[2])["skipped"], "no trigger sound was found", "{answer}");
+    assert_eq!(item(&s, c[1]).effect("volume").unwrap().param("level").unwrap().keyframes.len(), 4, "its own ramp is replaced");
+    assert_eq!(item(&s, c[2]), later, "the clip with nothing over it stays as it is");
+    assert_eq!(s.history.undo.len(), undo + 1);
+}
+
 /// Run `sig` through one Dialogue repair setting and return (input, output) over 1…len−0.5 s.
 fn repair(sig: Vec<f32>, values: Value) -> (Vec<f32>, Vec<f32>) {
     let (mut s, c) = session_with(&[(sig.clone(), 0.0)]);
@@ -614,4 +671,24 @@ fn perf_full_dialogue_chain_realtime_factor() {
     let el = t0.elapsed().as_secs_f64();
     assert!(rms(&out[0]) > 0.0);
     println!("full Dialogue chain (9 effects), 60 s stereo 48 kHz: {el:.2} s → {:.1}× realtime", secs_len / el);
+}
+
+/// The lock of a track protects the levels ducking would write there. A locked voice is only listened to.
+#[test]
+fn ducking_leaves_music_on_a_locked_track_alone() {
+    let dialogue = speech(6.0, 0.4, |t| (2.0..4.0).contains(&t));
+    let (mut s, c) = session_with(&[(dialogue, 0.0), (tone(6.0, 220.0, 0.2), 0.0)]);
+    s.execute("audioMixing.setType", json!({"clips": [c[0].0], "kind": "dialogue"})).unwrap();
+    s.execute("audioMixing.setType", json!({"clips": [c[1].0], "kind": "music"})).unwrap();
+    let both = json!({"clips": [c[0].0, c[1].0]});
+    s.execute("timeline.setTrack", json!({"track": "A2", "locked": true})).unwrap();
+    let (music, undo) = (item(&s, c[1]), s.history.undo.len());
+    let refused = s.execute("audioMixing.generateDucking", both.clone()).unwrap_err().to_string();
+    assert_eq!(refused, "edit failed: track is locked");
+    assert_eq!((item(&s, c[1]), s.history.undo.len()), (music, undo));
+    for (track, locked) in [("A2", false), ("A1", true)] {
+        s.execute("timeline.setTrack", json!({"track": track, "locked": locked})).unwrap();
+    }
+    s.execute("audioMixing.generateDucking", both).unwrap();
+    assert_eq!(item(&s, c[1]).effect("volume").unwrap().param("level").unwrap().keyframes.len(), 4);
 }

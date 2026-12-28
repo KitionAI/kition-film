@@ -54,7 +54,7 @@ fn reviewed() -> Vec<u8> {
     run(
         &mut doc,
         "comment.add",
-        json!({ "anchor": { "page": format!("sequence:{sequence}"), "point": { "x": 1.0 } }, "body": "The client's logo goes here", "author": "user:ann" }),
+        json!({ "anchor": { "page": format!("sequence:{sequence}"), "time": 254_016_000_000_i64 }, "body": "The client's logo goes here", "author": "user:ann" }),
     );
     doc.save(None).unwrap()
 }

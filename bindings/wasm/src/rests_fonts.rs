@@ -102,10 +102,8 @@ impl Uses {
     }
 }
 
-pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Option<DerivedValues> {
-    if (!ids.is_empty() && !ids.iter().any(|id| id.as_str() == Some("project")))
-        || (!names.is_empty() && !names.iter().any(|name| name == "fontUses"))
-    {
+pub fn derived(session: &Session, request: &super::facts::Request<'_>) -> Option<DerivedValues> {
+    if !request.key("project") || !request.named("fontUses") {
         return None;
     }
     let mut uses = Uses::default();

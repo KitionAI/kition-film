@@ -91,7 +91,7 @@ async fn track_renumbering_guards_observed_names_and_rebases_a_distant_append() 
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn track_names_keep_intermediate_colleague_assignments_separate_from_our_own() {
+async fn a_track_name_assigned_after_the_basis_refuses_a_renumbering_whoever_assigned_it() {
     for colleague in [false, true] {
         let f = Fixture::new(2);
         let (q, basis) = f.inspect().await;
@@ -107,12 +107,10 @@ async fn track_names_keep_intermediate_colleague_assignments_separate_from_our_o
         let answer = f
             .call("run", json!({"basis":basis,"steps":[{"command":"sequence.addTracks","params":{"sequence":sequence,"kind":"video","before":v1}}]}))
             .await;
-        if colleague {
-            let error = answer.expect_err("restoring a name does not erase the colleague's assignment");
-            assert!(error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["reason"] == "changed"), "{error}");
-        } else {
-            answer.unwrap_or_else(|error| panic!("our own assignment is not an outside change: {error}"));
-        }
+        // The colleague's name restored does not erase that it was assigned; our own earlier call may be
+        // another agent's on this connection, so an older basis meets it too.
+        let error = answer.expect_err("a name was assigned after the basis");
+        assert!(error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["reason"] == "changed"), "{colleague}: {error}");
         f.shutdown().await;
     }
 }

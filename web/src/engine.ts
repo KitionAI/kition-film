@@ -11,5 +11,7 @@ export function engineManifest(): KitModuleManifest {
     // The commands that write only comment threads (kit.json `collaboration.comments.commands`): a
     // person who may only comment runs them on a read-only project.
     commentCommands: kit.collaboration.comments.commands,
+    // They are kition-sdk's shared ones: the editor names a comment by its own `comment:…` id.
+    sharedComments: kit.collaboration.comments.shared,
   }
 }

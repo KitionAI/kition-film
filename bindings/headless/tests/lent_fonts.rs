@@ -22,7 +22,7 @@ struct OneFont(PathBuf);
 
 impl FontSource for OneFont {
     fn families(&self) -> Vec<FontFamilyEntry> {
-        vec![FontFamilyEntry { font_family: "Lora".into(), local_name: None }]
+        vec![FontFamilyEntry { font_family: "Lora".into(), local_names: Vec::new() }]
     }
 
     fn faces(&self, wanted: &FontUse) -> Vec<FontFace> {

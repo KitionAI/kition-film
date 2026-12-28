@@ -28,6 +28,30 @@ fn hostile_export_ranges_are_rejected_without_panicking() {
     }
 }
 
+/// What the commands' parameters list as a codec or a format can be written: H.265, for which there is
+/// no encoder, was listed and every export of it failed.
+#[test]
+fn every_codec_the_parameters_list_has_an_encoder() {
+    let listed = |params: &str, key: &str| -> Vec<String> {
+        let Some((_, rest)) = params.split_once(&format!("\"{key}\":\"")) else { return Vec::new() };
+        rest.split('"').next().unwrap_or_default().split('|').map(str::to_owned).collect()
+    };
+    let mut seen = 0;
+    for spec in crate::commands::command_specs() {
+        if spec.id != "file.export" && !spec.id.starts_with("export.") {
+            continue;
+        }
+        for name in listed(spec.params, "codec").iter().chain(&listed(spec.params, "format")) {
+            let Some(format) = kition_film_export::Format::from_name(name) else { continue };
+            assert!(kition_film_export::available(format), "{}: {name} has no encoder", spec.id);
+            seen += 1;
+        }
+    }
+    assert!(seen > 20, "{seen} names read");
+    let refused = demo().execute("file.export", json!({"format": "mp4", "codec": "hevc", "wait": true})).unwrap_err().to_string();
+    assert!(refused.contains("use h264"), "{refused}");
+}
+
 /// A scratch directory under the workspace `target/`, removed when dropped.
 struct Scratch(PathBuf);
 
@@ -661,6 +685,7 @@ fn ranges_resolve_and_sidecar_captions_are_written() {
 struct InMemory {
     room: u64,
     files: Mutex<BTreeMap<String, usize>>,
+    writes: Mutex<Vec<String>>,
 }
 
 impl Services for InMemory {
@@ -669,10 +694,19 @@ impl Services for InMemory {
     }
     fn write_file(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
         self.files.lock().unwrap().insert(path.into(), data.len());
+        self.writes.lock().unwrap().push(path.into());
         Ok(())
     }
     fn export_in_memory(&self) -> bool {
         true
+    }
+    fn held_write(&self, path: &str) -> u64 {
+        self.writes.lock().unwrap().iter().rposition(|written| written == path).map_or(0, |at| at as u64 + 1)
+    }
+    fn discard_file(&self, path: &str, write: u64) {
+        if self.held_write(path) == write {
+            self.files.lock().unwrap().remove(path);
+        }
     }
     fn export_room(&self) -> Option<u64> {
         Some(self.room)
@@ -681,7 +715,7 @@ impl Services for InMemory {
 
 /// The demo project on such a host.
 fn demo_in_memory(room: u64) -> (Session, Arc<InMemory>) {
-    let host = Arc::new(InMemory { room, files: Mutex::default() });
+    let host = Arc::new(InMemory { room, files: Mutex::default(), writes: Mutex::default() });
     let mut s = Session::new(host.clone());
     s.execute("file.openDemoProject", json!({})).unwrap();
     (s, host)
@@ -725,6 +759,67 @@ fn numbered_pictures_of_one_export_have_the_room_there_is() {
     let (mut s, host) = demo_in_memory(1000);
     too_many(&s.execute("file.export", pictures("bmp")).unwrap_err().to_string());
     assert!(host.files.lock().unwrap().is_empty());
+}
+
+/// What a queued export left in the host's memory goes when it failed or was cancelled, and with it when
+/// it leaves the queue or is made again. A finished one's files wait for the host till then.
+#[test]
+fn a_queued_export_leaves_nothing_in_memory_that_nobody_takes() {
+    let pictures = json!({"format": "png", "path": "p", "width": 64, "height": 36, "timeSpan": "custom", "start": 0, "end": HALF_SECOND,
+                          "captionSidecar": "srt"});
+    let held = |host: &InMemory| host.files.lock().unwrap().len();
+    let run = |s: &mut Session| {
+        s.execute("export.queue.add", pictures.clone()).unwrap();
+        s.execute("export.queue.start", json!({"wait": true})).unwrap();
+        queue(s).pop().unwrap()
+    };
+    let (mut s, host) = demo_in_memory(u64::MAX);
+    s.execute("caption.add", json!({"time": 0, "duration": HALF_SECOND, "text": "Said"})).unwrap();
+    let done = run(&mut s);
+    assert_eq!(done["status"], "done", "{done}");
+    let (files, together) = (held(&host), host.files.lock().unwrap().values().sum::<usize>() as u64);
+    assert!(files > 2, "the pictures and their captions wait: {files}");
+    s.execute("export.queue.retry", json!({"id": done["id"]})).unwrap();
+    assert_eq!(held(&host), 0, "made again");
+    s.execute("export.queue.start", json!({"wait": true})).unwrap();
+    assert_eq!(held(&host), files);
+    s.execute("export.queue.remove", json!({"id": done["id"]})).unwrap();
+    assert_eq!(held(&host), 0, "removed from the queue");
+    run(&mut s);
+    s.execute("export.queue.clear", json!({})).unwrap();
+    assert_eq!(held(&host), 0, "cleared from it");
+
+    let (mut s, host) = demo_in_memory(together / 2);
+    s.execute("caption.add", json!({"time": 0, "duration": HALF_SECOND, "text": "Said"})).unwrap();
+    let failed = run(&mut s);
+    assert_eq!(failed["status"], "failed", "{failed}");
+    assert_eq!(held(&host), 0, "the pictures made before it failed");
+}
+
+/// Two queued exports of one name: when the first leaves the queue, or is made again, what the second one
+/// wrote over its files still waits for the page, and goes with that one alone.
+#[test]
+fn an_export_that_leaves_the_queue_takes_no_files_of_another() {
+    let pictures = json!({"format": "png", "path": "p", "width": 64, "height": 36, "timeSpan": "custom", "start": 0, "end": HALF_SECOND});
+    let (mut s, host) = demo_in_memory(u64::MAX);
+    let held = || host.files.lock().unwrap().len();
+    let run = |s: &mut Session| {
+        s.execute("export.queue.add", pictures.clone()).unwrap();
+        s.execute("export.queue.start", json!({"wait": true})).unwrap();
+        queue(s).pop().unwrap()["id"].clone()
+    };
+    let first = run(&mut s);
+    let files = held();
+    // The page takes them.
+    host.files.lock().unwrap().clear();
+    let second = run(&mut s);
+    assert_eq!(held(), files);
+    s.execute("export.queue.retry", json!({"id": first})).unwrap();
+    assert_eq!(held(), files, "made again");
+    s.execute("export.queue.remove", json!({"id": first})).unwrap();
+    assert_eq!(held(), files, "removed");
+    s.execute("export.queue.remove", json!({"id": second})).unwrap();
+    assert_eq!(held(), 0);
 }
 
 /// A sound or a movie is one file, made in memory before it is kept: the captions written beside it

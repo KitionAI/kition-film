@@ -341,16 +341,9 @@ fn edit_points<'a>(tracks: impl Iterator<Item = &'a Track>) -> Value {
     json!(points.into_iter().map(|point| point.to_string()).collect::<Vec<_>>())
 }
 
-pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<DerivedValues> {
-    let wanted = |id: &Value| {
-        ids.is_empty()
-            || ids.iter().any(|wanted| {
-                wanted == id || wanted.as_str().is_some_and(|wanted| id.as_u64().is_some_and(|id| wanted.parse::<u64>().ok() == Some(id)))
-            })
-    };
-    let named = |name: &str| names.is_empty() || names.iter().any(|wanted| wanted == name);
+pub fn derived(session: &Session, request: &super::facts::Request<'_>) -> Vec<DerivedValues> {
     let mut result = Vec::new();
-    if wanted(&json!("project")) && named("itemIds") {
+    if request.key("project") && request.named("itemIds") {
         result.push(DerivedValues {
             id: json!("project"),
             values: serde_json::Map::from_iter([("itemIds".into(), json!(session.project.items.keys().map(|id| id.0).collect::<Vec<_>>()))]),
@@ -359,9 +352,9 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<Derive
     for item in session.project.items.values() {
         let mut values = serde_json::Map::new();
         let q = item.as_sequence();
-        if wanted(&json!(item.id.0)) {
+        if request.wants(item.id.0) {
             let source_names = ["sourceStart", "sourceEnd", "sourceRate", "sourceMarkIn", "sourceMarkOut", "sourceMedia", "sourceMarkerStarts"];
-            if source_names.iter().any(|name| named(name)) {
+            if source_names.iter().any(|name| request.named(name)) {
                 let view = kition_film_engine::clip_ops::source_view(session, item.id);
                 for (name, value) in [
                     ("sourceStart", json!(view.as_ref().map(|view| view.start.0.to_string()))),
@@ -375,38 +368,38 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<Derive
                         json!(view.as_ref().map(|view| view.markers.iter().map(|marker| marker.start.0.to_string()).collect::<Vec<_>>())),
                     ),
                 ] {
-                    if named(name) {
+                    if request.named(name) {
                         values.insert(name.into(), value);
                     }
                 }
             }
-            if named("clipIds") {
+            if request.named("clipIds") {
                 values.insert(
                     "clipIds".into(),
                     json!(q.map(|q| q.all_tracks().flat_map(|track| &track.items).map(|clip| clip.id.0).collect::<Vec<_>>())),
                 );
             }
-            if named("duckingSourceIds") {
+            if request.named("duckingSourceIds") {
                 let sources = q.map(|seq| kition_film_engine::audio_mixing::ducking_sources(seq).map(|clip| clip.id.0).collect::<Vec<_>>());
                 values.insert("duckingSourceIds".into(), json!(sources));
             }
-            if named("audioClipIds") {
+            if request.named("audioClipIds") {
                 values.insert(
                     "audioClipIds".into(),
                     json!(q.map(|q| q.audio_tracks.iter().flat_map(|track| &track.items).map(|clip| clip.id.0).collect::<Vec<_>>())),
                 );
             }
-            if named("editPoints") {
+            if request.named("editPoints") {
                 values.insert("editPoints".into(), q.map(|q| edit_points(q.all_tracks())).unwrap_or(Value::Null));
             }
         }
         if !values.is_empty() {
             result.push(DerivedValues { id: json!(item.id.0), values });
         }
-        if named("editPoints")
+        if request.named("editPoints")
             && let Some(q) = q
         {
-            for track in q.all_tracks().filter(|track| wanted(&json!(track.id.0))) {
+            for track in q.all_tracks().chain(&q.submix_tracks).filter(|track| request.wants(track.id.0)) {
                 result.push(DerivedValues {
                     id: json!(track.id.0),
                     values: serde_json::Map::from_iter([("editPoints".into(), edit_points(std::iter::once(track)))]),

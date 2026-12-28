@@ -167,86 +167,77 @@ pub(super) fn dimensions(session: &Session, mut id: ItemId, out: &mut Vec<Premis
     }
 }
 
-pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition_kit::DerivedValues> {
+pub fn derived(session: &Session, request: &super::facts::Request<'_>) -> Vec<kition_kit::DerivedValues> {
     let mut out = Vec::new();
-    let wanted = |id: &Value| ids.is_empty() || ids.iter().any(|requested| requested == id || requested.as_str() == Some(id.to_string().as_str()));
-    if names.is_empty() || METADATA_RULES.iter().any(|(name, _)| names.iter().any(|wanted| wanted == name)) {
-        for item in session.project.items.values().filter(|item| wanted(&json!(item.id.0))) {
-            let values = METADATA_RULES
-                .iter()
-                .zip(metadata_read_only(session, item.id))
-                .filter(|((name, _), _)| names.is_empty() || names.iter().any(|wanted| wanted == name))
-                .map(|((name, _), value)| ((*name).to_owned(), json!(value)))
-                .collect();
+    let metadata = METADATA_RULES.iter().any(|(name, _)| request.named(name));
+    let audio = request.named("sourceAudioPlacement");
+    if metadata || audio {
+        for item in session.project.items.values().filter(|item| request.wants(item.id.0)) {
+            let mut values = serde_json::Map::new();
+            if metadata {
+                for ((name, _), value) in METADATA_RULES.iter().zip(metadata_read_only(session, item.id)) {
+                    if request.named(name) {
+                        values.insert((*name).into(), json!(value));
+                    }
+                }
+            }
+            if audio {
+                // Use the same default channels and limits as the placement command.
+                let placement = item.as_media().map(|media| {
+                    if !media.info.has_audio() {
+                        return Vec::new();
+                    }
+                    let clips = media.interpret.audio_channels.as_ref().map_or(&[][..], |map| map.clips.as_slice());
+                    kition_film_engine::commands::audio_placement_specs(clips, media.info.audio_streams.len())
+                        .into_iter()
+                        .map(|spec| {
+                            let channels = if spec.audio_stream > 0 {
+                                Vec::new()
+                            } else {
+                                spec.source_channels.unwrap_or_else(|| clips.first().cloned().unwrap_or_default())
+                            };
+                            json!({"stream":spec.audio_stream,"channels":channels})
+                        })
+                        .collect::<Vec<_>>()
+                });
+                values.insert("sourceAudioPlacement".into(), json!(placement));
+            }
             out.push(kition_kit::DerivedValues { id: json!(item.id.0), values });
         }
     }
-    if names.is_empty() || names.iter().any(|name| name == "sourceAudioPlacement") {
-        for item in session.project.items.values().filter(|item| wanted(&json!(item.id.0))) {
-            // Use the handler's planner: format is unused; absent/empty maps
-            // produce the same default channels, and supported limits match.
-            let placement = item.as_media().map(|media| {
-                if !media.info.has_audio() {
-                    return Vec::new();
-                }
-                let clips = media.interpret.audio_channels.as_ref().map_or(&[][..], |map| map.clips.as_slice());
-                kition_film_engine::commands::audio_placement_specs(clips, media.info.audio_streams.len())
-                    .into_iter()
-                    .map(|spec| {
-                        let channels = if spec.audio_stream > 0 {
-                            Vec::new()
-                        } else {
-                            spec.source_channels.unwrap_or_else(|| clips.first().cloned().unwrap_or_default())
-                        };
-                        json!({"stream":spec.audio_stream,"channels":channels})
-                    })
-                    .collect::<Vec<_>>()
-            });
-            let value = kition_kit::DerivedValues {
-                id: json!(item.id.0),
-                values: serde_json::Map::from_iter([("sourceAudioPlacement".to_owned(), json!(placement))]),
-            };
-            if let Some(existing) = out.iter_mut().find(|values| values.id == value.id) {
-                existing.values.extend(value.values);
-            } else {
-                out.push(value);
-            }
-        }
-    }
-    if wanted(&json!("project")) {
+    if request.key("project") {
         let mut values = serde_json::Map::new();
-        if names.is_empty() || names.iter().any(|n| n == "sequenceCount") {
+        if request.named("sequenceCount") {
             values.insert("sequenceCount".to_owned(), json!(session.project.sequences().count()));
         }
-        if names.is_empty() || names.iter().any(|n| n == "processedBin") {
+        if request.named("processedBin") {
             let bin = session.project.root.children.iter().find_map(|entry| match entry {
                 BinEntry::Bin(bin) if bin.name == "Processed Clips" => Some(bin.id.0),
                 _ => None,
             });
             values.insert("processedBin".to_owned(), json!(bin));
         }
+        if request.named("metadataColumns") {
+            use kition_film_engine::project_panel::{BUILTIN_COLUMNS, is_internal_key};
+            // The map already groups repeated keys. The display order does not matter here.
+            let metadata = session.project.items.values().flat_map(|item| item.metadata.keys()).map(String::as_str);
+            let mut columns = serde_json::Map::new();
+            for column in BUILTIN_COLUMNS.into_iter().chain(metadata.filter(|key| !is_internal_key(key))) {
+                columns.entry(column_key(column)).or_insert_with(|| json!(column));
+            }
+            values.insert("metadataColumns".into(), Value::Object(columns));
+        }
         if !values.is_empty() {
             out.push(kition_kit::DerivedValues { id: json!("project"), values });
         }
     }
-    if wanted(&json!("project")) && (names.is_empty() || names.iter().any(|name| name == "metadataColumns")) {
-        let mut columns = serde_json::Map::new();
-        for column in kition_film_engine::project_panel::all_columns(&session.project) {
-            columns.entry(column_key(&column)).or_insert(json!(column));
-        }
-        if let Some(project) = out.iter_mut().find(|values| values.id == json!("project")) {
-            project.values.insert("metadataColumns".to_owned(), Value::Object(columns));
-        } else {
-            out.push(kition_kit::DerivedValues {
-                id: json!("project"),
-                values: serde_json::Map::from_iter([("metadataColumns".to_owned(), Value::Object(columns))]),
-            });
-        }
+    if !request.named("entryOrder") {
+        return out;
     }
     let mut bins = vec![&session.project.root];
     while let Some(bin) = bins.pop() {
         let id = json!(bin.id.0);
-        if wanted(&id) && (names.is_empty() || names.iter().any(|name| name == "entryOrder")) {
+        if request.wants(bin.id.0) {
             out.push(kition_kit::DerivedValues {
                 id,
                 values: serde_json::Map::from_iter([(

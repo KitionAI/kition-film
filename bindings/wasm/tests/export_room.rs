@@ -49,3 +49,32 @@ fn queued_pictures_that_cannot_be_held_together_are_refused_too() {
     let made = queued(&mut doc, json!({ "fps": 1, "width": 64, "height": 36 }));
     assert_eq!(made["status"], "done", "{made}");
 }
+
+/// A queued export's pictures wait for the page to take them, and leave its memory when the export is
+/// cleared from the queue.
+#[test]
+fn queued_pictures_leave_the_memory_with_their_export() {
+    let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
+    let span = json!({ "mode": "custom", "start": 0, "end": SECOND });
+    let queue = json!({ "format": "bmp", "path": "Edit.bmp", "fps": 4, "width": 64, "height": 36, "timeSpans": [span] });
+    let made = |doc: &mut FilmDocument| {
+        doc.execute("export.queue.add", queue.clone()).unwrap();
+        doc.execute("export.queue.start", json!({ "wait": true })).unwrap();
+        let item = doc.execute("export.queue.list", json!({})).unwrap()["items"].as_array().unwrap().last().unwrap().clone();
+        assert_eq!(item["status"], "done", "{item}");
+    };
+    let taken = |doc: &FilmDocument| (0..10).filter(|n| doc.take_file(&format!("Edit{n:03}.bmp")).is_some()).count();
+    made(&mut doc);
+    assert_eq!(taken(&doc), 4);
+    made(&mut doc);
+    doc.execute("export.queue.clear", json!({})).unwrap();
+    assert_eq!(taken(&doc), 0);
+
+    // Another export of that name made them anew: they are its own, and wait.
+    made(&mut doc);
+    assert_eq!(taken(&doc), 4);
+    made(&mut doc);
+    let first = doc.execute("export.queue.list", json!({})).unwrap()["items"][0]["id"].clone();
+    doc.execute("export.queue.remove", json!({ "id": first })).unwrap();
+    assert_eq!(taken(&doc), 4);
+}

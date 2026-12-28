@@ -180,6 +180,82 @@ fn auto_save_ring_rotates_and_can_save_the_project() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+/// A comment is in the project's file but not in the project: an auto-save, the recovery journal and
+/// the project file auto-save writes over all keep the comments, on the clips they are on.
+#[test]
+fn what_auto_save_writes_has_the_comments() {
+    let d = temp_dir("comments");
+    let proj = d.join("notes.kfilm").to_string_lossy().to_string();
+    let mut s = demo();
+    start(&mut s, &d);
+    s.execute("file.saveAs", json!({"path": proj})).unwrap();
+    let clip = s.active_sequence().unwrap().video_tracks[0].items[0].id.0;
+    comments::say(&mut s, clip, "Trim this");
+    let holds = |path: &str| {
+        let mut t = Session::default();
+        t.execute("file.open", json!({"path": path})).unwrap();
+        let threads = t.listed_comments(&json!({})).unwrap()["threads"].clone();
+        assert_eq!(threads.as_array().unwrap().len(), 1, "{path}: {threads}");
+        assert_eq!((&threads[0]["comments"][0]["body"], &threads[0]["clips"]), (&json!("Trim this"), &json!([clip])), "{path}");
+    };
+    let rev = s.revision;
+    wait_for("journal", || journaled(&mut s) == rev);
+    holds(&s.persistence.as_ref().unwrap().session_dir.join("snapshot.kfilm").to_string_lossy());
+    let saved = s.execute("file.autoSaveNow", json!({})).unwrap();
+    holds(saved["path"].as_str().unwrap());
+    s.execute("prefs.set", json!({"key": "autoSave.saveCurrentProject", "value": true})).unwrap();
+    s.execute("timeline.setTrack", json!({"track": "V1", "name": "Picture"})).unwrap();
+    s.execute("file.autoSaveNow", json!({})).unwrap();
+    wait_for("project saved", || {
+        s.poll_persistence();
+        !s.is_dirty()
+    });
+    holds(&proj);
+    s.shutdown();
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// A state whose comments cannot be read is not written without them: the last whole one stays, the
+/// editor is told, once, and the next change tries again.
+#[test]
+fn a_state_whose_comments_cannot_be_read_waits() {
+    let d = temp_dir("comments-unread");
+    let mut s = demo();
+    start(&mut s, &d);
+    let clip = s.active_sequence().unwrap().video_tracks[0].items[0].id.0;
+    comments::say(&mut s, clip, "Trim this");
+    let whole = s.revision;
+    wait_for("journal", || journaled(&mut s) == whole);
+    let snapshot = s.persistence.as_ref().unwrap().session_dir.join("snapshot.kfilm").to_string_lossy().to_string();
+    let told = |s: &mut Session| {
+        let events = s.drain_events();
+        events.iter().filter(|event| matches!(event, Event::Toast { message, error: true } if message.contains("comments cannot be read"))).count()
+    };
+    assert_eq!(told(&mut s), 0);
+
+    s.unreadable_comments = true;
+    for name in ["One", "Two"] {
+        s.execute("timeline.setTrack", json!({"track": "V1", "name": name})).unwrap();
+        s.poll_persistence();
+    }
+    assert_eq!(told(&mut s), 1);
+    assert!(s.execute("file.autoSaveNow", json!({})).unwrap_err().to_string().contains("comments cannot be read"));
+    s.persistence.as_ref().unwrap().flush();
+    assert_eq!(journaled(&mut s), whole, "the last state with its comments stays");
+    assert_eq!(comments::said_in(&snapshot), ["Trim this"]);
+    assert!(s.is_dirty());
+
+    s.unreadable_comments = false;
+    s.execute("timeline.setTrack", json!({"track": "V1", "name": "Three"})).unwrap();
+    let rev = s.revision;
+    wait_for("journal", || journaled(&mut s) == rev);
+    assert_eq!(comments::said_in(&snapshot), ["Trim this"]);
+    assert!(s.execute("file.autoSaveNow", json!({})).unwrap()["path"].is_string());
+    assert_eq!(told(&mut s), 0);
+    s.shutdown();
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 #[test]
 fn portable_marker_keeps_data_next_to_the_executable() {
     // A portable install must not write to %APPDATA%.

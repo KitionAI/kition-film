@@ -23,10 +23,12 @@ pub mod comments;
 pub mod context;
 pub mod demo;
 pub mod drag_limits;
+pub mod effect_locks;
 pub mod export_tools;
 pub mod font_needs;
 pub mod graphic_presets;
 pub mod graphics;
+pub mod insert_cuts;
 pub mod interchange;
 pub mod kdm_bridge;
 pub mod keyboard;
@@ -141,6 +143,15 @@ pub trait Services: Send + Sync {
     fn export_in_memory(&self) -> bool {
         false
     }
+    /// Which of its writes the file is that [`Services::write_file`] keeps in memory at `path` for the
+    /// host to take, a number of its own; 0 where none is kept.
+    fn held_write(&self, _path: &str) -> u64 {
+        0
+    }
+    /// Lets go of the file `write` ([`Services::held_write`]) left at `path`, which nobody will take: a
+    /// queued export's that failed, was cancelled or left the queue. One written there since stays,
+    /// and so does a file that went to its place.
+    fn discard_file(&self, _path: &str, _write: u64) {}
     /// How many bytes of numbered pictures one export may leave here until it ends, where every
     /// file waits in memory till then. `None`: each goes to its place as it is made.
     fn export_room(&self) -> Option<u64> {
@@ -212,11 +223,15 @@ impl Services for FsServices {
 /// Undo history of whole-project snapshots. Each entry's third field is how many of the KDM
 /// KDM state's own undo steps this engine-level step is worth ([`kdm_bridge`]): 0 for a step taken
 /// that changed nothing the KDM state keeps, [`kdm_bridge::BY_SNAPSHOT`] for one it does not hold (no
-/// longer, or never did), undone from its own snapshot.
+/// longer, or never did), undone from its own snapshot. The fourth names the bins whose list of items
+/// and sub-bins the step changed, in what they hold or in its order.
+pub type HistoryStep = (String, Arc<Project>, u32, std::collections::BTreeSet<kition_film_project::BinId>);
+
+/// The steps done and the steps undone ([`HistoryStep`]).
 #[derive(Clone, Default)]
 pub struct History {
-    pub undo: Vec<(String, Arc<Project>, u32)>,
-    pub redo: Vec<(String, Arc<Project>, u32)>,
+    pub undo: Vec<HistoryStep>,
+    pub redo: Vec<HistoryStep>,
     /// Labels of all applied states, oldest first (History panel).
     pub limit: usize,
     /// Key of the last [`Session::edit_merged`] step: a continuous gesture (a fader drag) with the
@@ -249,10 +264,10 @@ impl History {
     /// Pushes a new undo step (dropping the oldest ones past the limit): there is nothing to redo
     /// after it. Every push of a new step goes through here, so [`History::pushed`],
     /// [`History::dropped`] and the counts of outdated steps stay true.
-    pub fn push(&mut self, entry: (String, Arc<Project>, u32)) {
+    pub fn push(&mut self, (label, before, steps): (String, Arc<Project>, u32)) {
         self.redo.clear();
         self.count_outdated();
-        self.undo.push(entry);
+        self.undo.push((label, before, steps, Default::default()));
         self.pushed = self.pushed.saturating_add(1);
         while self.undo.len() > self.limit && !self.undo.is_empty() {
             self.undo.remove(0);
@@ -422,6 +437,8 @@ pub struct Session {
     /// The other scope's history, swapped with `history` when the origin changes scope.
     pub(crate) other_history: History,
     pub(crate) history_scope: UndoScope,
+    /// Whose gesture the KDM state's undo group was last opened for.
+    pub(crate) grouped: Option<UndoScope>,
     pub revision: u64,
     pub saved_revision: u64,
     /// Moves each time the project is replaced (`file.newProject`, `file.open`, Revert,
@@ -447,6 +464,11 @@ pub struct Session {
     pub prefs_revision: u64,
     /// Auto-save ring + crash-recovery journal (native frontends start it; None = off).
     pub persistence: Option<autosave::Persistence>,
+    /// The comments the worker was last given, and the KDM state's version they were read at.
+    read_comments: Option<(Version, Option<kdm_model::Comments>)>,
+    /// The comments cannot be read, for a test of what is then not written.
+    #[cfg(test)]
+    unreadable_comments: bool,
     /// Render preview files + render-bar segments (shared with the frontend's frame workers).
     pub previews: Arc<previews::PreviewStore>,
     /// Audio Track Mixer automation pass in progress.
@@ -526,6 +548,8 @@ pub struct Session {
     /// The files the host wrote for the sounds an AAF or OMF document carries, by the document's
     /// path and in [`interchange::carried_sounds`]' order: its import takes them.
     pub written_sounds: std::collections::HashMap<String, Vec<String>>,
+    /// Those documents, as they were read for their sounds.
+    pub carried_documents: std::collections::HashMap<String, Arc<interchange::CarriedDocument>>,
 }
 
 /// A job advanced a step at a time on the host's thread ([`Session::pump_jobs`]).
@@ -617,6 +641,7 @@ impl Session {
             history: History { limit: 200, ..Default::default() },
             other_history: History { limit: 200, ..Default::default() },
             history_scope: UndoScope::Person,
+            grouped: None,
             revision: 1,
             saved_revision: 1,
             epoch: 0,
@@ -631,6 +656,9 @@ impl Session {
             prefs_path: None,
             prefs_revision: 0,
             persistence: None,
+            read_comments: None,
+            #[cfg(test)]
+            unreadable_comments: false,
             previews: Arc::new(if host_files_only { previews::PreviewStore::off_disk() } else { previews::PreviewStore::temp() }),
             mixrec: Default::default(),
             mcrec: Default::default(),
@@ -659,6 +687,7 @@ impl Session {
             scratch: false,
             host_files_only,
             written_sounds: Default::default(),
+            carried_documents: Default::default(),
         }
     }
 
@@ -681,6 +710,7 @@ impl Session {
             history: History { limit: self.history.limit, ..Default::default() },
             other_history: History { limit: self.history.limit, ..Default::default() },
             history_scope: self.history_scope,
+            grouped: None,
             revision: self.revision,
             saved_revision: self.saved_revision,
             epoch: self.epoch,
@@ -695,6 +725,9 @@ impl Session {
             prefs_path: None,
             prefs_revision: self.prefs_revision,
             persistence: None,
+            read_comments: None,
+            #[cfg(test)]
+            unreadable_comments: false,
             previews: Arc::new(if self.host_files_only { previews::PreviewStore::off_disk() } else { previews::PreviewStore::default() }),
             mixrec: Default::default(),
             mcrec: Default::default(),
@@ -729,6 +762,7 @@ impl Session {
             scratch: true,
             host_files_only: self.host_files_only,
             written_sounds: self.written_sounds.clone(),
+            carried_documents: self.carried_documents.clone(),
         }
     }
 
@@ -823,22 +857,55 @@ impl Session {
         self.persistence.as_ref().map(|p| p.candidates.as_slice()).unwrap_or(&[])
     }
 
-    /// Tell the worker about the current project state if it changed (cheap: an `Arc` clone and a
-    /// channel send; serialization happens on the worker). Called after every command.
+    /// Tell the worker about the current project state if it changed (cheap: an `Arc` clone, a read of
+    /// the comments when the KDM state changed, and a channel send; serialization happens on the
+    /// worker). Called after every command. A state whose comments cannot be read is not sent, as
+    /// what the worker wrote of it would lack them: it is tried again, and the editor told once.
     pub fn sync_persistence(&mut self) {
-        let dirty = self.is_dirty();
-        let doc = self.held_kdm().map(|kdm| kdm.kdm_state().doc_id());
-        let Some(p) = self.persistence.as_mut() else { return };
         let cur = autosave::Sent { revision: self.revision, saved_revision: self.saved_revision, path: self.path.clone() };
-        if p.last_sent.as_ref() == Some(&cur) {
+        if self.persistence.as_ref().is_none_or(|p| p.last_sent.as_ref() == Some(&cur) || p.waits(&cur)) {
             return;
         }
-        if dirty {
-            p.send_dirty(self.project.clone(), self.revision, self.path.clone(), doc.map(|doc| doc.to_string()));
-        } else {
-            p.send_clean();
+        if !self.is_dirty() {
+            if let Some(p) = self.persistence.as_mut() {
+                p.send_clean();
+                (p.last_sent, p.unread) = (Some(cur), None);
+            }
+            return;
         }
-        p.last_sent = Some(cur);
+        let doc = self.held_kdm().map(|kdm| kdm.kdm_state().doc_id().to_string());
+        let comments = self.latest_comments();
+        let Some(p) = self.persistence.as_mut() else { return };
+        match comments {
+            Ok(comments) => {
+                p.send_dirty(self.project.clone(), self.revision, self.path.clone(), doc, comments);
+                (p.last_sent, p.unread) = (Some(cur), None);
+            }
+            Err(why) => {
+                let told = p.unread.replace(autosave::Unread::new(cur, &why)).is_some();
+                if !told {
+                    self.error_toast("autosave", autosave::unread_comments(&why));
+                }
+            }
+        }
+    }
+
+    /// The project's comments for the worker, read again only when the KDM state changed.
+    fn latest_comments(&mut self) -> std::result::Result<Option<kdm_model::Comments>, String> {
+        #[cfg(test)]
+        if self.unreadable_comments {
+            return Err("made unreadable by the test".into());
+        }
+        let Some(kdm) = self.held_kdm() else { return Ok(None) };
+        let version = kdm.version();
+        if let Some((read, comments)) = &self.read_comments
+            && *read == version
+        {
+            return Ok(comments.clone());
+        }
+        let comments = kdm.comments().map_err(|e| e.to_string())?;
+        self.read_comments = Some((version, comments.clone()));
+        Ok(comments)
     }
 
     /// Apply worker notifications (call regularly, e.g. once per UI frame). Also applies the
@@ -947,13 +1014,21 @@ impl Session {
             return Err(e);
         }
         let editing_context = (self.epoch, self.state.active_sequence);
-        let graphics_before = (spec.journal && id.starts_with("graphics.") && !self.project.source_graphics.is_empty()).then(|| self.project.clone());
+        // Reopening the active tab can move the target from a selected title to the one under
+        // the playhead. Graphics commands can explicitly select layers on a new title.
+        let graphics_command = id.starts_with("graphics.");
+        let inherited_layers = (spec.journal && !graphics_command && !self.state.graphic_layers.is_empty()).then(|| self.graphic_layer_owner());
+        let graphics_before = (spec.journal && graphics_command && !self.project.source_graphics.is_empty()).then(|| self.project.clone());
         self.exec_depth += 1;
         // Last-resort guard: a panic in a command (a bug that escaped the never-crash rules)
         // becomes an error for the caller (the editor or an agent) instead of taking the session
         // and its unsaved project down.
-        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (spec.run)(self, &params)))
-            .unwrap_or_else(|_| Err(EngineError::Other(format!("internal error in `{id}`; the command did not complete"))));
+        let r = if self.effect_locks(id, &params).is_empty() {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (spec.run)(self, &params)))
+                .unwrap_or_else(|_| Err(EngineError::Other(format!("internal error in `{id}`; the command did not complete"))))
+        } else {
+            Err(kition_film_edit::EditError::Locked.into())
+        };
         self.exec_depth -= 1;
         if editing_context != (self.epoch, self.state.active_sequence) {
             self.left_editing_context();
@@ -962,6 +1037,8 @@ impl Session {
             if editing_context.0 == self.epoch {
                 self.retain_timeline_selection(editing_context.1);
             }
+        } else if let Some(owner) = inherited_layers {
+            self.retain_graphic_layers(owner);
         }
         // source graphics: an edited instance updates the shared layers and the other instances
         if r.is_ok()
@@ -1200,13 +1277,14 @@ impl Session {
         if !self.can_step(true) {
             return None;
         }
-        let (label, prev, steps) = self.history.undo.pop()?;
+        let others = self.history.undo.len() <= self.history.outdated_undo;
+        let (label, prev, steps, bins) = self.history.undo.pop()?;
         self.history.count_outdated();
         self.history.merge_key = None;
         let floor = self.project.next_id;
         let cur = std::mem::replace(&mut self.project, prev);
-        self.history.redo.push((label.clone(), cur.clone(), steps));
-        self.step_kdm(steps, true, floor);
+        self.history.redo.push((label.clone(), cur.clone(), steps, bins.clone()));
+        self.step_kdm(steps, true, floor, others.then(|| cur.clone()), &bins);
         self.fix_state();
         self.show_restored_sequence(&cur);
         self.bump();
@@ -1223,13 +1301,14 @@ impl Session {
         if !self.can_step(false) {
             return None;
         }
-        let (label, next, steps) = self.history.redo.pop()?;
+        let others = self.history.redo.len() <= self.history.outdated_redo;
+        let (label, next, steps, bins) = self.history.redo.pop()?;
         self.history.count_outdated();
         self.history.merge_key = None;
         let floor = self.project.next_id;
         let cur = std::mem::replace(&mut self.project, next);
-        self.history.undo.push((label.clone(), cur.clone(), steps));
-        self.step_kdm(steps, false, floor);
+        self.history.undo.push((label.clone(), cur.clone(), steps, bins.clone()));
+        self.step_kdm(steps, false, floor, others.then(|| cur.clone()), &bins);
         self.fix_state();
         self.show_restored_sequence(&cur);
         self.bump();
@@ -1479,6 +1558,8 @@ mod clip_ops_tests;
 mod color_tests;
 #[cfg(test)]
 mod drag_limits_tests;
+#[cfg(test)]
+mod effect_locks_tests;
 #[cfg(test)]
 mod explicit_targets_tests;
 #[cfg(test)]

@@ -202,7 +202,7 @@ fn a_font_the_host_lends_comes_first_and_fills_in_for_no_other() {
     assert!(face(resolve("Opened Before", "Regular").face).has_char('ก'));
 
     // Told by the name its own language gives it, as the host's list has it.
-    set_lendable(vec![("Host Kai".into(), Some("楷体".into()))]);
+    set_lendable(vec![("Host Kai".into(), vec!["楷体".into()])]);
     assert_eq!(lend(TestFont::new("Host Kai").chars("楷")), 1);
     assert_eq!(face(resolve("楷体", "Regular").face).info.family, "Host Kai");
     // One whose licence keeps it from being embedded is not written into a file.

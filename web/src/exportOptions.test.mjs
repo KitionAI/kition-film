@@ -71,3 +71,18 @@ test('bitrates are shown and typed in kbit/s and sent in bits per second', () =>
   options.fields({ format: 'mp4', bitrateMode: 'quality', bitrateShown: 5000 }, '6', made)
   assert.deepEqual(options.scopes[0].params(), {})
 })
+
+test('the codecs are those Film can write: no H.265, and a remembered one is the default again', () => {
+  const options = filmExportOptions({
+    sequenceSize: () => ({ width: 1280, height: 720 }),
+    phrase: (label) => label,
+    presets: () => [],
+    active: () => ({ id: 6, inOut: false }),
+  })
+  const made = [{ name: 'codec', kind: 'choice', label: 'Codec', options: [] }, { name: 'quality', kind: 'number', label: 'Quality' }]
+  const codecs = (format) => options.fields({ format }, '6', made).find((field) => field.name === 'codec').options.map((row) => row.value)
+  assert.deepEqual(codecs('mp4'), ['', 'h264'])
+  assert.deepEqual(codecs('mov'), ['', 'prores', 'dnxhr', 'apv', 'mjpeg', 'h264'])
+  // The quality field is H.264's: it is there although the dialog still remembers the other codec.
+  assert.ok(options.fields({ format: 'mp4', codec: 'hevc' }, '6', made).some((field) => field.name === 'quality'))
+})

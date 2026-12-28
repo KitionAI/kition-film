@@ -358,10 +358,10 @@ pub(crate) fn layer_word(effect: &str) -> &'static str {
 
 /// A client can spell an inspected coordinate as 120 instead of 120.0. Compare without
 /// rounding large integer ticks or allowing any tolerance for a changed key.
-fn same_animation(a: &Value, b: &Value) -> bool {
+fn same_reading(a: &Value, b: &Value) -> bool {
     match (a, b) {
-        (Value::Array(a), Value::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same_animation(x, y)),
-        (Value::Object(a), Value::Object(b)) => a.len() == b.len() && a.iter().all(|(k, x)| b.get(k).is_some_and(|y| same_animation(x, y))),
+        (Value::Array(a), Value::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same_reading(x, y)),
+        (Value::Object(a), Value::Object(b)) => a.len() == b.len() && a.iter().all(|(k, x)| b.get(k).is_some_and(|y| same_reading(x, y))),
         (Value::Number(a), Value::Number(b)) if a.is_f64() != b.is_f64() => {
             let integer = if a.is_f64() { b } else { a };
             integer.as_i64().is_some_and(|n| n.unsigned_abs() <= 1 << 53) && a.as_f64() == b.as_f64()
@@ -370,15 +370,28 @@ fn same_animation(a: &Value, b: &Value) -> bool {
     }
 }
 
+/// Whether member `name` of a written effect is `value` in `e` of clip `it` already, as an agent reads it.
+fn reads_as(it: &TrackItem, e: &EffectInstance, name: &str, value: &Value) -> bool {
+    if name == "enabled" {
+        return *value == json!(e.enabled);
+    }
+    e.params.get(name).is_some_and(|param| same_reading(&param_json(it, e, name, param), value))
+}
+
+/// How many of the written `members` (the kind aside) `e` of clip `it` has as they are written.
+pub(crate) fn members_alike(it: &TrackItem, e: &EffectInstance, members: &Map<String, Value>) -> usize {
+    members.iter().filter(|(name, value)| *name != "kind" && reads_as(it, e, name, value)).count()
+}
+
 /// Writes the members of a written effect (`{kind, enabled?, <parameter>: value | {keys}}`) onto
-/// `e` of clip `it`: each named parameter takes its value (and loses its keys) or its keys.
+/// `e` of clip `it`: each named parameter takes its value (and loses its keys) or its keys, and the
+/// others stay as they are in `e`.
 pub(crate) fn write_members(
     command: &str,
     it: &TrackItem,
     rate: FrameRate,
     e: &mut EffectInstance,
     members: &Map<String, Value>,
-    previous: Option<&EffectInstance>,
 ) -> Result<(), EngineError> {
     for (name, value) in members {
         match name.as_str() {
@@ -392,14 +405,10 @@ pub(crate) fn write_members(
         if e.def().and_then(|d| d.param(name)).is_none() && !e.params.contains_key(name) {
             return Err(no_param(command, e, name));
         }
-        // A trim or razor cut keeps the original source keys, including keys outside the
-        // visible range. Preserve the stored curve only when every inspected key matches.
-        if let Some(layer) = previous
-            && let Some(param) = layer.params.get(name)
-            && !param.keyframes.is_empty()
-            && same_animation(&param_json(it, layer, name, param), value)
-        {
-            e.params.insert(name.clone(), param.clone());
+        // Written as it reads, a parameter stays as it is stored. A trim or razor cut keeps the
+        // original source keys, including keys outside the visible range, which cannot be written:
+        // the stored curve stays only when every inspected key matches.
+        if reads_as(it, e, name, value) {
             continue;
         }
         set_param(command, it, rate, e, name, value)?;

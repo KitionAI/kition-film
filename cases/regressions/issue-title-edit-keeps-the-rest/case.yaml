@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-title-edit-keeps-the-rest
+feature: film.agent.act
+intent: >-
+  An agent changes the words of a title of a white shape and of words with a red first word,
+  pinned to the shape. The white fill, the red word, the pin and everything else that is not
+  written stay. A layer added behind takes nothing from the ones there, one left out is removed,
+  and the layers read from a title make the same title again.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/read_graphics.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film, test: read_graphics, filter: an_agent_edit_of_a_title_keeps_what_it_does_not_name }
+  - cargo-test: { package: kition-film, test: read_graphics, filter: a_new_layer_of_a_title_takes_nothing_from_the_ones_there }
+  - cargo-test: { package: kition-film, test: read_graphics, filter: a_title_read_and_made_again_has_the_same_layers }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

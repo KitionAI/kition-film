@@ -16,7 +16,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
             && include_str!("../../../../crates/engine/engine/src/color.rs")
                 .bytes()
                 .fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3))
-                == 0x8c29a3db2c8e003f;
+                == 0x9451e85846277fe4;
     }
     PATHS.contains(&(command, path))
         && super::patches_compare::matches_source(

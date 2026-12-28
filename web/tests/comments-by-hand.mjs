@@ -121,7 +121,11 @@ const details = async () => {
   return answer?.details ?? answer
 }
 const read = async (command, params = {}) => (await page.evaluate(async (s) => window.devHost.connection().ai.run([s], false), { command, params })).completed[0]?.result
-const threads = async () => (await read('comment.list'))?.threads ?? []
+const threads = async () => {
+  const listed = (await read('comment.list'))?.threads
+  if (!Array.isArray(listed)) throw new Error('comment.list answered no threads')
+  return listed
+}
 const threadOf = async (id) => (await threads()).find((t) => t.id === id)
 const selection = async () => ((await details()).sequence?.selection ?? []).filter((each) => typeof each === 'number')
 const playhead = async () => (await details()).sequence?.playhead ?? 0
@@ -134,8 +138,12 @@ const clipInfo = async (id) => {
   }
   return null
 }
-/** The clips a thread is on, as `comment.list` says (`clips`, else its one `clip`). */
-const clipsOf = (thread) => (thread?.clips ?? (thread?.clip != null ? [thread.clip] : [])).slice().sort((a, b) => a - b)
+/** The clips a thread is on (`clips`, else its one `clip`), by the editor's own numbers: `comment.list` names each to an agent as `clip:<n>`. */
+const clipsOf = (thread) => (thread?.clips ?? (thread?.clip != null ? [thread.clip] : [])).map((clip) => {
+  const number = /^clip:(\d+)$/.exec(clip)?.[1]
+  if (!number) throw new Error(`comment.list names a clip ${JSON.stringify(clip)}`)
+  return Number(number)
+}).sort((a, b) => a - b)
 const sameSet = (a, b) => JSON.stringify([...a].sort((x, y) => x - y)) === JSON.stringify([...b].sort((x, y) => x - y))
 const near = (a, b, by) => Math.abs(a - b) <= by
 const visible = async (locator) => (await locator.count()) > 0 && (await locator.first().isVisible())

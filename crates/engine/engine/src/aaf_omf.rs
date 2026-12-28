@@ -480,5 +480,5 @@ pub fn import_document(s: &mut Session, p: &Value, cmd: &str) -> Result<Value> {
     let format = crate::interchange::detect(&path, &bytes)
         .filter(|f| matches!(f, kition_film_interchange::Format::Aaf | kition_film_interchange::Format::Omf));
     let format = format.ok_or_else(|| bad(cmd, format!("{path} is not an AAF or OMF file")))?;
-    crate::interchange::import(s, &path, &bytes, format)
+    crate::interchange::import_file(s, &path, &bytes, format)
 }

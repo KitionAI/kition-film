@@ -1,0 +1,31 @@
+format: 1
+id: regressions/issue-several-sounds-keep-tracks-below
+feature: film.timeline.edit
+intent: >-
+  A source of several sounds placed on a chosen track overwrites that track alone. Each further
+  sound goes on the next track below that is not locked and has room for it, or on a new one.
+  They took the tracks right below the chosen one and cleared what those held, a voice-over for
+  example. What the placement rests on holds the tracks it looked at, and clips set in a row
+  still overlap on the tracks they share.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/audio_placement_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "audio_placement_tests::further_sounds_of_a_source_on_a_chosen_track_clear_nothing_below_it"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "audio_placement_tests::sources_of_several_sounds_in_a_row_keep_to_their_tracks"
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "placement_compare::a_named_track_for_several_sounds_rests_on_the_tracks_below_it"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

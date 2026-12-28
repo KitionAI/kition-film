@@ -658,11 +658,20 @@ async fn fifty_rounds_of_mixed_editing() {
         let track = f.track("V1").await;
         f.colleague(std::slice::from_ref(&theirs));
         let now_cut = cut_at(&f.file(), t);
-        // (A) by id.
-        let a = f
-            .call("run", json!({ "basis": basis, "steps": [{ "command": "clip.set", "params": { "ids": [clip_id(mine)], "enabled": false } }] }))
+        // (A) by id, on a fresh project with the same change of the colleague's: the agent's own write
+        // counts against its next one with the same basis.
+        let alone = Fixture::new(N);
+        let (same, alone_basis) = alone.inspect().await;
+        assert_eq!(v1(&same), clips, "the same project");
+        alone.colleague(std::slice::from_ref(&theirs));
+        let a = alone
+            .call(
+                "run",
+                json!({ "basis": alone_basis, "steps": [{ "command": "clip.set", "params": { "ids": [clip_id(mine)], "enabled": false } }] }),
+            )
             .await;
-        // (B) by place, after (A): the agent's own write does not count against it.
+        alone.shutdown().await;
+        // (B) by place.
         let b =
             f.call("run", json!({ "basis": basis, "steps": [{ "command": "timeline.razor", "params": { "id": track, "time": seconds } }] })).await;
         for (write, answer, necessary) in [('A', a, false), ('B', b, seen_cut != now_cut)] {

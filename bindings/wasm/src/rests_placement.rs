@@ -126,6 +126,8 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         commands::item_p(params, "item").into_iter().collect()
     };
     let explicit_length = command == "timeline.place" && params.get("duration").and_then(Value::as_i64).is_some();
+    // A sequence that goes as its clips keeps its tracks side by side.
+    let copies = session.state.sequences_as_clips && ids.iter().any(|id| session.project.sequence(*id).is_some_and(|q| q.multicam.is_none()));
     for id in ids {
         source(session, id, explicit_length, source_command, &mut answer);
     }
@@ -140,13 +142,26 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             answer.premises.push(leaf(json!(track.0), &[]).positions([field]));
         }
     }
+    // The track the first sound goes on. A source's further sounds go below it (commands.rs,
+    // `sound_tracks`): on the next tracks when each clip is inserted, else on tracks with room.
+    let marked = params.get("placement").and_then(Value::as_str) == Some("unnumberedMarkers");
+    let opens = insert && (!automated || marked);
+    let named = |key: &str| {
+        let id = super::rests_sequences::track_id(session, params.get(key))?;
+        q.audio_tracks.iter().position(|track| track.id == id)
+    };
+    let patched = session.targeting().audio_dest;
+    let first_sound = named("audioTrack").or_else(|| named("track")).or_else(|| q.audio_tracks.iter().position(|track| Some(track.id) == patched));
+    let below = first_sound.filter(|_| !opens && !copies && params.get("audioTrack").and_then(Value::as_str) != Some("auto"));
     // Execution on a scratch session is bounded by the command's own validation.
-    // Unlock only for layout discovery, so a newly locked recipient is retained.
+    // Unlock only for layout discovery, so a newly locked recipient is retained. A lock below the
+    // first sound's track sends a further sound to another one: it stays.
     let mut preview = session.scratch();
     if let Some(q) = std::sync::Arc::make_mut(&mut preview.project).sequence_mut(seq) {
+        let looked: BTreeSet<_> = below.iter().flat_map(|first| q.audio_tracks.iter().skip(first + 1)).map(|track| track.id).collect();
         for track in q.all_tracks_mut() {
             let auto = if track.kind == TrackKind::Video { "track" } else { "audioTrack" };
-            if params.get(auto).and_then(Value::as_str) != Some("auto") {
+            if params.get(auto).and_then(Value::as_str) != Some("auto") && !looked.contains(&track.id) {
                 track.locked = false;
             }
         }
@@ -164,8 +179,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     // An insert (edit::insert, edit/src/lib.rs:247-266) opens its gap on every unlocked
     // sync-locked caption track too. Automate's sequential insert opens it on the clip tracks
     // alone and then overwrites (project_tools.rs:1200-1225).
-    let marked = params.get("placement").and_then(Value::as_str) == Some("unnumberedMarkers");
-    if insert && (!automated || marked) && first.is_some() {
+    if opens && first.is_some() {
         caption_inputs(q, seq.0, &mut answer);
     }
     let targets = placed.iter().map(|(owner, _)| *owner).collect::<BTreeSet<_>>();
@@ -191,6 +205,15 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     // on, or of the last one when that is new too: what it keeps of it.
     let adds_audio =
         placed.iter().any(|(id, _)| q.track(*id).is_none() && after.and_then(|q| q.track(*id)).is_some_and(|t| t.kind == TrackKind::Audio));
+    // The tracks a source's further sounds looked at: down to the last one of them, or all of those
+    // below the first sound's when one is added.
+    if let Some(first) = below {
+        let lowest = q.audio_tracks.iter().rposition(|track| targets.contains(&track.id)).unwrap_or(first);
+        let end = if adds_audio { q.audio_tracks.len() } else { lowest + 1 };
+        for track in q.audio_tracks.iter().take(end).skip(first + 1) {
+            answer.premises.push(leaf(json!(track.id.0), &["props.locked", "~editEdges"]));
+        }
+    }
     if adds_audio && let Some(model) = q.audio_tracks.iter().find(|track| targets.contains(&track.id)).or(q.audio_tracks.last()) {
         answer.premises.push(leaf(json!(model.id.0), &["props.channels", "props.enabled", "props.syncLock", "volume", "pan", "effects"]));
     }
@@ -247,10 +270,8 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
                 answer.premises.push(Premise::on(json!(clip.id.0)).positions(["start", "clipId"]));
             }
         }
-        let starts = after
-            .and_then(|q| q.track(track.id))
-            .map(|track| track.transitions.iter().map(|t| (t.id, t.start)).collect::<BTreeMap<_, _>>())
-            .unwrap_or_default();
+        let Some(after) = after.and_then(|q| q.track(track.id)) else { continue };
+        let starts = after.transitions.iter().map(|t| (t.id, t.start)).collect::<BTreeMap<_, _>>();
         for transition in &track.transitions {
             match starts.get(&transition.id) {
                 Some(at) if *at != transition.start => answer.premises.push(leaf(json!(transition.id.0), &["start"])),
@@ -295,19 +316,21 @@ fn snap_targets(session: &Session, command: &str, params: &Value, answer: &mut U
 
 /// `projectOrder` of every item: its index in the bins' order (`Bin::all_items`), which
 /// Automate to Sequence's `sort` ordering reads.
-pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition_kit::DerivedValues> {
-    if !names.is_empty() && !names.iter().any(|name| name == "projectOrder") {
+pub fn derived(session: &Session, request: &super::facts::Request<'_>) -> Vec<kition_kit::DerivedValues> {
+    if !request.named("projectOrder") {
         return Vec::new();
     }
     let mut order = Vec::new();
     session.project.root.all_items(&mut order);
-    order
-        .iter()
-        .enumerate()
-        .filter(|(_, id)| ids.is_empty() || ids.iter().any(|value| value.as_u64() == Some(id.0) || value.as_str() == Some(id.0.to_string().as_str())))
-        .map(|(index, id)| kition_kit::DerivedValues {
+    let positions: std::collections::HashMap<_, _> = order.into_iter().enumerate().map(|(index, id)| (id, index)).collect();
+    session
+        .project
+        .items
+        .keys()
+        .filter(|id| request.wants(id.0))
+        .map(|id| kition_kit::DerivedValues {
             id: json!(id.0),
-            values: serde_json::Map::from_iter([("projectOrder".to_owned(), json!(index))]),
+            values: serde_json::Map::from_iter([("projectOrder".to_owned(), json!(positions.get(id)))]),
         })
         .collect()
 }

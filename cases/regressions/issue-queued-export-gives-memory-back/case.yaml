@@ -1,0 +1,30 @@
+format: 1
+id: regressions/issue-queued-export-gives-memory-back
+feature: film.export.media
+intent: >-
+  The files a queued export leaves in the host's memory go with it: at once when it failed or
+  was cancelled, and when a finished one is removed or cleared from the queue or made again.
+  Until then a finished export's files wait for the host to take them, also when another export
+  of the same name leaves the queue. They stayed in memory for as long as the project was open.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/export_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "export_tests::a_queued_export_leaves_nothing_in_memory_that_nobody_takes"
+  - cargo-test:
+      package: kition-film-kit
+      test: export_room
+      filter: queued_pictures_leave_the_memory_with_their_export
+  - cargo-test:
+      package: kition-film-engine
+      filter: "export_tests::an_export_that_leaves_the_queue_takes_no_files_of_another"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

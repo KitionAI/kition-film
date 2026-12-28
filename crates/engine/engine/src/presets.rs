@@ -480,17 +480,27 @@ fn save(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(out)
 }
 
+/// The clips `preset.apply` names, else the selected ones.
+pub(crate) fn apply_clips(s: &Session, p: &Value) -> Vec<ClipId> {
+    match p.get("clips").and_then(Value::as_array) {
+        Some(a) => a.iter().filter_map(|v| v.as_u64().map(ClipId)).collect(),
+        None => s.state.selection.clone(),
+    }
+}
+
+/// Whether `preset` goes on the clips of audio tracks; every other one goes on those of video tracks.
+pub(crate) fn is_audio(preset: &EffectPreset) -> bool {
+    preset.effects.iter().all(|e| e.def().is_some_and(|d| d.kind == kition_film_project::EffectKind::Audio))
+}
+
 fn apply(s: &mut Session, p: &Value) -> Result<Value> {
     let name = str_p(p, "preset").ok_or_else(|| bad("preset.apply", "need `preset`: a preset's name"))?;
     let preset = s.presets.find(name).ok_or_else(|| bad("preset.apply", format!("no preset `{name}`")))?;
-    let clips: Vec<ClipId> = match p.get("clips").and_then(Value::as_array) {
-        Some(a) => a.iter().filter_map(|v| v.as_u64().map(ClipId)).collect(),
-        None => s.state.selection.clone(),
-    };
+    let clips = apply_clips(s, p);
     if clips.is_empty() {
         return Err(bad("preset.apply", "select clips first"));
     }
-    let audio = preset.effects.iter().all(|e| e.def().is_some_and(|d| d.kind == kition_film_project::EffectKind::Audio));
+    let audio = is_audio(&preset);
     let sizes: Vec<(ClipId, (u32, u32))> = {
         let seq = s.active_sequence().ok_or(EngineError::NoSequence)?;
         clips.iter().filter_map(|c| seq.find_item(*c).map(|(_, it)| (*c, clip_size(s, it)))).collect()

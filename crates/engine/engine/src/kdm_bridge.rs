@@ -28,7 +28,7 @@
 //! `execute` calls of one continuous gesture (a fader drag) still undo on the KDM state as the one
 //! step the engine's own history already made them.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
 use kdm_model::FilmSession;
@@ -74,7 +74,11 @@ impl Session {
         check.reread(&fresh.project, file).map_err(kdm_error)?;
         kdm.reread(&fresh.project, file).map_err(kdm_error)?;
         self.file_base = Some(base.clone());
+        let graphic = self.graphic_layer_owner();
         self.follow_kdm();
+        if graphic != self.graphic_layer_owner() {
+            self.state.graphic_layers.clear();
+        }
         self.saved_revision = self.revision;
         Ok(true)
     }
@@ -89,6 +93,13 @@ impl Session {
     /// ([`Session::kdm`]), else the one it left and the next one goes on from.
     pub fn held_kdm(&self) -> Option<&FilmSession> {
         self.kdm.as_ref().or(self.left_kdm.as_ref())
+    }
+
+    /// The comments a copy of `part` of the project has: those on the sequences it holds
+    /// ([`kdm_model::Comments::of_part`]).
+    pub(crate) fn comments_of_part(&self, part: &Project) -> Result<Option<kdm_model::Comments>> {
+        let comments = self.held_kdm().map_or(Ok(None), FilmSession::comments).map_err(kdm_error)?;
+        Ok(comments.map(|comments| comments.of_part(&self.project, part)))
     }
 
     /// A KDM state of `project`: the one the project left, gone on from on a new line of changes
@@ -171,12 +182,17 @@ impl Session {
 
     /// Makes `history` the one of `scope` (Kition platform KitModel 1.1 M12a: the person's and
     /// the agents' steps undo separately).
-    /// A coalescing gesture never spans two scopes: its open KDM state undo group ends here.
+    /// A gesture of the person goes on as the one step it is after a call of an agent's, which
+    /// comes between two of its moves: only a change of the agent's ends its open KDM state undo
+    /// group, and the next move opens another for the same step
+    /// ([`Session::sync_kdm_after_command`]). An agent's ends with its call.
     pub(crate) fn use_scope(&mut self, scope: UndoScope) {
         if self.history_scope != scope {
-            self.history.merge_key = None;
-            if let Some(kdm) = self.kdm.as_mut() {
-                kdm.end_undo_group();
+            if self.history_scope == UndoScope::Agent {
+                self.history.merge_key = None;
+                if self.grouped == Some(UndoScope::Agent) {
+                    self.open_or_close_kdm_group(false);
+                }
             }
             std::mem::swap(&mut self.history, &mut self.other_history);
             self.history_scope = scope;
@@ -197,10 +213,15 @@ impl Session {
     /// comment that cannot be taken back, or taken again, is an error with that reason
     /// ([`Session::lost_comment`]).
     pub fn step_in(&mut self, scope: Option<UndoScope>, undo: bool) -> Result<Option<String>> {
+        if self.exec_depth == 0 {
+            // A trim being played becomes the person's step first, as by the command.
+            self.settle_trim_playback("edit.undo")?;
+        }
+        if !self.scratch {
+            // What is not written yet is of the caller's scope, whichever is stepped.
+            self.flush_kdm();
+        }
         self.in_scope(scope, |s| {
-            if !s.scratch {
-                s.flush_kdm();
-            }
             let lost = s.lost_comment(undo);
             let done = if undo { s.undo() } else { s.redo() };
             lost.map_or(Ok(done), |why| Err(EngineError::Other(why.into())))
@@ -255,12 +276,28 @@ impl Session {
     /// state cannot hold is undone from its own snapshots, which would drop the change, so there it
     /// is a step like any other; and a command that opened another project leaves that one's history.
     fn run_as<T>(&mut self, id: &str, origin: &Origin, edits: bool, run: impl FnOnce(&mut Session) -> Result<T>) -> Result<T> {
-        let stepless = edits && UndoScope::of(origin.kind).is_none() && self.exec_depth == 0 && !self.scratch;
-        if !stepless {
+        let (scope, outermost) = (UndoScope::of(origin.kind), self.exec_depth == 0 && !self.scratch);
+        if scope == Some(UndoScope::Agent) && outermost && self.trim_play.dynamic.is_some() {
+            if edits {
+                let playing = (self.history.clone(), self.trim_play.clone(), self.state.trim_shift);
+                self.settle_trim_playback(id)?;
+                return self.run_over_trim(origin, playing, run);
+            }
+            if matches!(id, "edit.undo" | "edit.redo") {
+                // It comes after the trim, which is no step of the agent's.
+                self.settle_trim_playback(id)?;
+                self.flush_kdm();
+            }
+        }
+        if !(edits && scope.is_none() && outermost) {
             let previous = self.set_origin(Some(origin.clone()));
             let result = run(self);
             self.set_origin(previous);
             return result;
+        }
+        if self.trim_play.dynamic.is_some() && matches!(id, "trim.shuttleStop" | "trim.playAround") {
+            // They end the trim, which is the step of the person who plays it.
+            return run(self);
         }
         if self.trim_play.active() {
             let playing = (self.history.clone(), self.trim_play.clone(), self.state.trim_shift);
@@ -273,19 +310,21 @@ impl Session {
         self.run_stepless(origin, run)
     }
 
-    /// A host's call while the person plays a trim, committed for it (`playing`: the history, the
-    /// trim and its counters from before). A call that leaves the project and the edit points as they
-    /// are, a read or one that is refused, leaves the trim playing and the steps, done and undone, as
-    /// they were; one that changes them comes after the trim, which is then the person's step.
+    /// A host's or an agent's call while the person plays a trim, committed for it (`playing`: the
+    /// person's history, the trim and its counters from before). A call that leaves the project and
+    /// the edit points as they are, a read or one that is refused, leaves the trim playing and the
+    /// steps, done and undone, as they were; one that changes them comes after the trim, which is
+    /// then the person's step.
     fn run_over_trim<T>(
         &mut self,
         origin: &Origin,
         playing: (crate::History, crate::trim::TrimPlayback, crate::trim::TrimShift),
         run: impl FnOnce(&mut Session) -> Result<T>,
     ) -> Result<T> {
-        let (project, settled, mark) = (self.project.clone(), self.history.clone(), self.history.mark());
+        let (project, settled) = (self.project.clone(), self.history.clone());
         let (epoch, sequence, edits) = (self.epoch, self.state.active_sequence, self.state.edit_points.clone());
         let previous = self.set_origin(Some(origin.clone()));
+        let mark = self.history.mark();
         self.history.merge_key = None;
         // As inside another command: nothing is written before it is known what the call does.
         self.exec_depth += 1;
@@ -303,6 +342,15 @@ impl Session {
         }
         let after = std::mem::replace(&mut self.project, project);
         let ran = std::mem::replace(&mut self.history, settled);
+        if UndoScope::of(origin.kind).is_some() {
+            // The trim is written as the person's, then what the call did as its own scope's step.
+            self.flush_kdm();
+            let previous = self.set_origin(Some(origin.clone()));
+            self.project = after;
+            self.sync_kdm_after_command(mark);
+            self.set_origin(previous);
+            return result;
+        }
         self.run_stepless(origin, |s| {
             let before = s.history.mark();
             (s.project, s.history) = (after, ran);
@@ -341,20 +389,20 @@ impl Session {
     }
 
     /// The KDM state, made now from the current project if there is none yet (for a host that asks
-    /// for [`Session::version`]/[`Session::snapshot`]/etc. before any edit).
+    /// for [`Session::version`]/[`Session::snapshot`]/etc. before any edit), with everything written
+    /// to it but the trim a person plays: that is written once, as their step, when it ends. A half
+    /// of it written before would be no part of that step's undo.
     pub fn ensure_kdm(&mut self) -> Option<&mut FilmSession> {
-        self.flush_kdm();
-        if self.kdm.is_none() {
-            match self.new_kdm(&self.project) {
-                Ok(kdm) => {
-                    self.kdm = Some(kdm);
-                    self.left_kdm = None;
-                    self.synced = self.project.clone();
-                }
-                Err(_) => return None,
-            }
-        }
+        self.flush_but_trim();
+        self.ensure_kdm_baseline();
         self.kdm.as_mut()
+    }
+
+    /// [`Session::flush_kdm`] unless a trim is being played ([`Session::ensure_kdm`]).
+    pub(crate) fn flush_but_trim(&mut self) {
+        if self.trim_play.dynamic.is_none() {
+            self.flush_kdm();
+        }
     }
 
     /// The text of every LUT the KDM state references, encoded for a peer's [`Session::add_blobs`].
@@ -396,12 +444,16 @@ impl Session {
     /// step, no change). Answers whether the project changed (it was waiting for them). Bytes that
     /// do not hash to `hash` are refused.
     pub fn add_asset(&mut self, hash: &str, bytes: &[u8]) -> Result<bool> {
+        self.without_trim(|s| s.keep_asset(hash, bytes))
+    }
+
+    fn keep_asset(&mut self, hash: &str, bytes: &[u8]) -> Result<bool> {
         self.flush_kdm();
         let kdm = self.kdm.as_mut().ok_or_else(no_kdm_state)?;
         if !kdm.add_asset(hash, bytes).map_err(kdm_error)? {
             return Ok(false);
         }
-        let project = arranged_view(kdm, self.project.next_id, &self.project);
+        let project = arranged_view(kdm, self.project.next_id, &self.project, None);
         self.project = project.clone();
         self.synced = project;
         // The steps' snapshots lack the text.
@@ -410,6 +462,18 @@ impl Session {
         self.fix_state();
         self.bump();
         Ok(true)
+    }
+
+    /// Runs `run`, which writes to the KDM state itself or takes the project from it, without the
+    /// trim a person plays ([`Session::ensure_kdm`]): it is taken off for that and goes on upon what
+    /// `run` leaves, also when that failed, still the one step it will be.
+    fn without_trim<T>(&mut self, run: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        let playing = crate::trim::lift(self);
+        let result = run(self);
+        if let Some(playing) = playing {
+            crate::trim::put_back(self, playing)?;
+        }
+        result
     }
 
     /// The KDM state's version (its own actor's and every peer's it has merged).
@@ -439,14 +503,23 @@ impl Session {
     /// collaborator's changes back out; when even the view could not be loaded, the project
     /// leaves the KDM state ([`Session::kdm_resets`]) rather than diff against one it no longer
     /// matches.
+    ///
+    /// The changes follow the state without the trim a person plays, which goes on upon them.
     pub fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage> {
+        self.without_trim(|s| s.import_written(bytes))
+    }
+
+    fn import_written(&mut self, bytes: &[u8]) -> Result<Damage> {
         self.flush_kdm();
         let kdm = self.ensure_kdm().ok_or_else(no_kdm_state)?;
         let before = kdm.version();
         match kdm.import_changes(bytes) {
             Ok(damage) => {
                 if damage != Damage::None {
+                    // A gesture of the person goes on after it, still the one step it is.
+                    let gesture = self.history.merge_key.take();
                     self.follow_kdm();
+                    self.history.merge_key = gesture;
                 }
                 Ok(damage)
             }
@@ -560,12 +633,7 @@ impl Session {
         self.open_or_close_kdm_group(false);
         let origin = self.origin();
         let after = self.project.clone();
-        let steps = self.record_kdm(&origin, &after);
-        if steps > 0
-            && let Some(top) = self.history.undo.last_mut()
-        {
-            top.2 = top.2.saturating_add(steps);
-        }
+        self.record_in_top_step(&origin, &after);
     }
 
     /// After [`Session::execute`] runs one top-level command (or [`Session::poll_persistence`]
@@ -583,6 +651,10 @@ impl Session {
         let merging = self.history.merge_key.is_some();
         let pushed = self.history.pushed_since(before);
         if pushed.is_empty() {
+            if self.trim_play.dynamic.is_some() {
+                // The trim a person plays is written when it ends, as one step of its own.
+                return;
+            }
             // Whether this is a continuation of the open coalescing group (left open by the
             // group's first call, below) is asked of the KDM state's own group, not of
             // `self.history.merge_key`: a command that ends the group itself (clearing the key
@@ -590,20 +662,19 @@ impl Session {
             // `record_stop`, among others) is still that same group's own last transaction, due
             // now, not a live gesture deferred to a commit that will never come.
             //
-            // Otherwise only a live, uncommitted trim-mode gesture (a `trim.tick`) is deferred to
-            // its own commit, which will diff against this same `synced` and capture the whole
-            // change. Anything else is added to the top entry: a command that pushes and pops
+            // Anything else is added to the top entry: a command that pushes and pops
             // again to fold its edit into the entry below (Edit Text's typing, a graphics
             // preset export's bookkeeping) — deferring it would hand it to the next, unrelated command,
             // whose undo would then take it back too.
-            if !self.kdm.as_ref().is_some_and(FilmSession::group_open) && self.trim_play.active() {
-                return;
+            if !(self.kdm.as_ref().is_some_and(FilmSession::group_open) && self.grouped == Some(self.history_scope)) {
+                if self.trim_play.active() {
+                    return;
+                }
+                // A gesture whose group ended under it (an agent's call, a collaborator's change).
+                self.open_or_close_kdm_group(merging);
             }
             let after = self.project.clone();
-            let steps = self.record_kdm(&origin, &after);
-            if let Some(top) = self.history.undo.last_mut() {
-                top.2 = top.2.saturating_add(steps);
-            }
+            self.record_in_top_step(&origin, &after);
             return;
         }
         let end = pushed.end;
@@ -618,10 +689,21 @@ impl Session {
             // hold it), and `record_kdm`'s own lazy creation runs too late for that decision.
             self.ensure_kdm_baseline();
             self.open_or_close_kdm_group(is_last && merging);
+            let bins = changed_bins(&self.synced, &after);
             let steps = self.record_kdm(&origin, &after);
             if let Some(e) = self.history.undo.get_mut(i) {
-                e.2 = steps;
+                (e.2, e.3) = (steps, bins);
             }
+        }
+    }
+
+    /// [`Session::record_kdm`] of a change that belongs to the history's top step.
+    fn record_in_top_step(&mut self, origin: &Origin, after: &Arc<Project>) {
+        let bins = changed_bins(&self.synced, after);
+        let steps = self.record_kdm(origin, after);
+        if let Some(top) = self.history.undo.last_mut() {
+            top.2 = top.2.saturating_add(steps);
+            top.3.extend(bins);
         }
     }
 
@@ -637,10 +719,17 @@ impl Session {
         }
     }
 
+    /// Ends the gesture under way: what follows is no part of its step.
+    pub(crate) fn end_gesture(&mut self) {
+        self.history.merge_key = None;
+        self.open_or_close_kdm_group(false);
+    }
+
     /// Begins a fresh coalescing undo group (ending any open one) when `open_new`, else just ends
     /// whatever is open. A no-op before the KDM state exists: its first transaction needs no group
     /// either way.
     fn open_or_close_kdm_group(&mut self, open_new: bool) {
+        self.grouped = open_new.then_some(self.history_scope);
         let Some(kdm) = self.kdm.as_mut() else { return };
         if open_new {
             let _ = kdm.begin_undo_group();
@@ -709,19 +798,27 @@ impl Session {
         if entry.0 != crate::comments::STEP || self.holds_top(undo) {
             return None;
         }
-        Some(if undo {
+        Some(if undo && self.undo_goes_on() {
+            "the next step to undo was a comment, and too many steps were made since to take it back: delete or edit the comment itself. Undo goes on with the step before it"
+        } else if undo {
             "the next step to undo is a comment, and too many steps were made since to take it back: delete or edit the comment itself"
         } else {
             "the next step to redo was a comment, and it can no longer be made again: write the comment itself. Redo goes on with the step after it"
         })
     }
 
+    /// Whether the steps under the one on top can still be taken back, by their own snapshots.
+    fn undo_goes_on(&self) -> bool {
+        self.history.undo.len() > self.history.outdated_undo.saturating_add(1)
+    }
+
     /// Whether the history's step on top can be taken back (`undo`) or taken again. One the KDM
     /// state does not hold goes by its own snapshot, and going back to a snapshot from before the
     /// other scope's, a host's or a collaborator's change would take that change too: then this step
     /// and the ones beyond it leave the history. A comment has no snapshot to go by
-    /// ([`Session::lost_comment`]): its undo stays where it is, and its redo leaves the history, so
-    /// that the edits after it can still be made again.
+    /// ([`Session::lost_comment`]): it leaves the history, so that the edits before it can still be
+    /// taken back, or those after it made again. The undo of one with nothing under it to go on with
+    /// stays where it is.
     pub(crate) fn can_step(&mut self, undo: bool) -> bool {
         if self.holds_top(undo) {
             return true;
@@ -729,8 +826,10 @@ impl Session {
         if self.lost_comment(undo).is_some() {
             if !undo {
                 self.history.redo.pop();
-                self.history.count_outdated();
+            } else if self.undo_goes_on() {
+                self.history.undo.pop();
             }
+            self.history.count_outdated();
             return false;
         }
         let (stack, outdated) =
@@ -775,12 +874,15 @@ impl Session {
     /// ([`Session::step_to_snapshot`]).
     ///
     /// `floor` is the project's `next_id` before the step: the KDM state's own reconstruction never
-    /// lowers it (see [`view_of`]).
-    pub(crate) fn step_kdm(&mut self, steps: u32, undo: bool, floor: u64) {
+    /// lowers it (see [`view_of`]). `now` is the project before the step when somebody else changed
+    /// it after the step was made: a bin that is not one of `bins`, the ones the step changed, stays
+    /// as it is there.
+    pub(crate) fn step_kdm(&mut self, steps: u32, undo: bool, floor: u64, now: Option<Arc<Project>>, bins: &BTreeSet<BinId>) {
         self.other_history.outdate();
+        let now = now.as_deref().map(|now| (now, bins));
         if steps == 0 {
             if let Some(kdm) = self.kdm.as_ref() {
-                self.project = arranged_view(kdm, floor, &self.project);
+                self.project = arranged_view(kdm, floor, &self.project, now);
             }
             self.synced = self.project.clone();
             return;
@@ -825,7 +927,7 @@ impl Session {
         take_steps_below(below, beyond);
         self.history.count_outdated();
         // The project is the history entry's snapshot here: its bins keep their order.
-        self.project = arranged_view(kdm, floor, &self.project);
+        self.project = arranged_view(kdm, floor, &self.project, now);
         self.synced = self.project.clone();
     }
 
@@ -844,7 +946,7 @@ impl Session {
     /// entries) runs inside the merge's step, the id counter is the session's and never replicated,
     /// and the person's state ([`Session::fix_state`]) is not replicated either.
     pub fn merge_draft(&mut self, bytes: &[u8], origin: &Origin) -> Result<(Option<UndoScope>, Damage)> {
-        self.take_in("Merge Draft", |kdm| kdm.merge_changes(bytes, origin))
+        self.without_trim(|s| s.take_in("Merge Draft", |kdm| kdm.merge_changes(bytes, origin)))
     }
 
     /// Writes the state a snapshot holds (a checkpoint of this project, `kdm_state/restore`) over
@@ -854,11 +956,13 @@ impl Session {
     /// records no step, and the history gets no entry. Another document's snapshot is refused.
     /// Add the blobs it references first.
     pub fn restore_version(&mut self, snapshot: &[u8], origin: &Origin) -> Result<Damage> {
-        self.take_in("Restore Version", |kdm| {
-            // The restore answers only its damage: `Damage::None` is a restore that wrote nothing
-            // (no change, no step); any other is one step of `origin`'s scope (none for a `system`
-            // or `import` origin).
-            kdm.restore_state(snapshot, origin).map(|damage| (if damage == Damage::None { None } else { UndoScope::of(origin.kind) }, damage))
+        self.without_trim(|s| {
+            s.take_in("Restore Version", |kdm| {
+                // The restore answers only its damage: `Damage::None` is a restore that wrote nothing
+                // (no change, no step); any other is one step of `origin`'s scope (none for a `system`
+                // or `import` origin).
+                kdm.restore_state(snapshot, origin).map(|damage| (if damage == Damage::None { None } else { UndoScope::of(origin.kind) }, damage))
+            })
         })
         .map(|(_, damage)| damage)
     }
@@ -873,6 +977,7 @@ impl Session {
         label: &str,
         write: impl FnOnce(&mut FilmSession) -> kdm_model::kition_kit::session::Result<(Option<UndoScope>, Damage)>,
     ) -> Result<(Option<UndoScope>, Damage)> {
+        self.flush_kdm();
         let kdm = self.ensure_kdm().ok_or_else(no_kdm_state)?;
         kdm.end_undo_group();
         let before = kdm.version();
@@ -886,10 +991,14 @@ impl Session {
                 let previous = self.project.clone();
                 let outdated = self.history_of(*scope).map(|history| history.outdated_undo);
                 self.follow_kdm();
+                let bins = changed_bins(&previous, &self.project);
                 if let Some(history) = self.history_of(*scope) {
                     // The step is this history's own: the ones under it still lead up to it.
                     history.outdated_undo = outdated.unwrap_or_default();
                     history.push((label.to_owned(), previous, 1));
+                    if let Some(step) = history.undo.last_mut() {
+                        step.3 = bins;
+                    }
                 }
             }
             Err(_) if changed => {
@@ -914,7 +1023,7 @@ impl Session {
     /// [`Session::fix_state`] already does for undo/redo.
     fn follow_kdm(&mut self) {
         let Some(kdm) = self.kdm.as_ref() else { return };
-        let project = arranged_view(kdm, self.project.next_id, &self.project);
+        let project = arranged_view(kdm, self.project.next_id, &self.project, None);
         self.project = project.clone();
         self.synced = project;
         self.history.outdate();
@@ -941,52 +1050,85 @@ fn view_of(kdm: &FilmSession, floor: u64) -> Arc<Project> {
 /// its sub-bins in two lists, not how a person interleaved them (`kdm_model` reads the items, then
 /// the sub-bins), so a view alone would move every sub-bin after the items on each undo, redo or
 /// received change. The order within each list is the KDM state's: another's move of an item since
-/// `like` stays.
-fn arranged_view(kdm: &FilmSession, floor: u64, like: &Project) -> Arc<Project> {
+/// `like` stays, and with `now`, the project as it is and the bins to be taken from `like`, every
+/// other bin is left as it is there.
+fn arranged_view(kdm: &FilmSession, floor: u64, like: &Project, now: Option<(&Project, &BTreeSet<BinId>)>) -> Arc<Project> {
     let mut project = view_of(kdm, floor);
-    arrange_bin(&mut Arc::make_mut(&mut project).root, &like.root);
+    arrange_bin(&mut Arc::make_mut(&mut project).root, Some(&like.root), now.map(|(now, bins)| (&now.root, bins)));
     project
 }
 
-fn arrange_bin(bin: &mut Bin, like: &Bin) {
-    #[derive(PartialEq, Eq, Hash)]
-    enum Key {
-        Item(ItemId),
-        Bin(BinId),
-    }
-    let key = |entry: &BinEntry| match entry {
+/// What a bin lists: an item or a sub-bin.
+#[derive(PartialEq, Eq, Hash)]
+enum Key {
+    Item(ItemId),
+    Bin(BinId),
+}
+
+fn key(entry: &BinEntry) -> Key {
+    match entry {
         BinEntry::Item(id) => Key::Item(*id),
         BinEntry::Bin(child) => Key::Bin(child.id),
-    };
-    let known: HashSet<Key> = like.children.iter().map(key).collect();
-    let here: HashSet<Key> = bin.children.iter().map(key).collect();
-    let (mut bins, mut items): (VecDeque<_>, VecDeque<_>) =
-        std::mem::take(&mut bin.children).into_iter().partition(|entry| matches!(entry, BinEntry::Bin(_)));
-    for place in like.children.iter().filter(|entry| here.contains(&key(entry))) {
-        // The next entry of the place's kind that `like` has, after the ones it lacks.
-        let list = if matches!(place, BinEntry::Bin(_)) { &mut bins } else { &mut items };
-        while let Some(entry) = list.pop_front() {
-            let placed = known.contains(&key(&entry));
-            bin.children.push(entry);
-            if placed {
-                break;
+    }
+}
+
+/// The bins that list something else, or in another order, in `after` than in `before`.
+fn changed_bins(before: &Project, after: &Project) -> BTreeSet<BinId> {
+    fn lists<'a>(bin: &'a Bin, out: &mut HashMap<BinId, &'a [BinEntry]>) {
+        out.insert(bin.id, &bin.children);
+        for entry in &bin.children {
+            if let BinEntry::Bin(child) = entry {
+                lists(child, out);
             }
         }
     }
-    bin.children.extend(items.into_iter().chain(bins));
+    let (mut was, mut is) = (HashMap::new(), HashMap::new());
+    lists(&before.root, &mut was);
+    lists(&after.root, &mut is);
+    is.into_iter().filter(|(id, now)| was.get(id).is_none_or(|was| !was.iter().map(key).eq(now.iter().map(key)))).map(|(id, _)| id).collect()
+}
+
+fn arrange_bin(bin: &mut Bin, like: Option<&Bin>, now: Option<(&Bin, &BTreeSet<BinId>)>) {
+    let kept = now.filter(|(_, changed)| !changed.contains(&bin.id)).map(|(now, _)| now);
+    if let Some(order) = kept.or(like) {
+        let known: HashSet<Key> = order.children.iter().map(key).collect();
+        let here: HashSet<Key> = bin.children.iter().map(key).collect();
+        let (mut bins, mut items): (VecDeque<_>, VecDeque<_>) =
+            std::mem::take(&mut bin.children).into_iter().partition(|entry| matches!(entry, BinEntry::Bin(_)));
+        for place in order.children.iter().filter(|entry| here.contains(&key(entry))) {
+            // The next entry of the place's kind that `order` has, after the ones it lacks.
+            let list = if matches!(place, BinEntry::Bin(_)) { &mut bins } else { &mut items };
+            while let Some(entry) = list.pop_front() {
+                let placed = known.contains(&key(&entry));
+                bin.children.push(entry);
+                if placed {
+                    break;
+                }
+            }
+        }
+        bin.children.extend(items.into_iter().chain(bins));
+    }
     for entry in &mut bin.children {
         let BinEntry::Bin(child) = entry else { continue };
-        if let Some(BinEntry::Bin(was)) = like.children.iter().find(|old| matches!(old, BinEntry::Bin(old) if old.id == child.id)) {
-            arrange_bin(child, was);
-        }
+        let like = sub_bin(like, child.id);
+        let now = now.and_then(|(now, changed)| Some((sub_bin(Some(now), child.id)?, changed)));
+        arrange_bin(child, like, now);
     }
+}
+
+/// The bin `id` right in `parent`.
+fn sub_bin(parent: Option<&Bin>, id: BinId) -> Option<&Bin> {
+    parent?.children.iter().find_map(|entry| match entry {
+        BinEntry::Bin(bin) if bin.id == id => Some(bin),
+        _ => None,
+    })
 }
 
 /// Takes `beyond` KDM state steps off the history entries on top of `stack` (the ones below the
 /// entry just undone or redone): the KDM state took them with that entry, passed over or taken back
 /// together with it. An entry left with none leaves the history; one the KDM state took only some
 /// steps of keeps the rest. An entry that holds no KDM state step stays where it is.
-fn take_steps_below(stack: &mut Vec<(String, Arc<Project>, u32)>, mut beyond: usize) {
+fn take_steps_below(stack: &mut Vec<crate::HistoryStep>, mut beyond: usize) {
     let mut at = stack.len();
     while beyond > 0 && at > 0 {
         at -= 1;

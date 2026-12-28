@@ -72,6 +72,41 @@ fn collect_files_copies_used_media_and_opens() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// The copy has the comments people wrote on the project, on the clips they are on.
+#[test]
+fn a_collected_project_keeps_its_comments() {
+    let root = tmp_dir("pm-comments");
+    let (mut s, _, _) = project(&root);
+    let clip = s.active_sequence().unwrap().video_tracks[0].items[0].id.0;
+    crate::comments::say(&mut s, clip, "Trim this");
+    let dest = root.join("Collected");
+    let r = s.execute("file.projectManager", json!({"destination": dest.to_string_lossy(), "wait": true})).unwrap();
+    let threads = opened(r["project"].as_str().unwrap()).listed_comments(&json!({})).unwrap()["threads"].clone();
+    assert_eq!(threads.as_array().unwrap().len(), 1, "{threads}");
+    assert_eq!((&threads[0]["comments"][0]["body"], &threads[0]["clips"]), (&json!("Trim this"), &json!([clip])));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A copy of some sequences has the comments on those, and none of the others'.
+#[test]
+fn a_copy_of_one_sequence_has_only_its_comments() {
+    let root = tmp_dir("pm-comments-of-one");
+    let mut s = Session::default();
+    s.execute("file.openDemoProject", json!({})).unwrap();
+    let main = s.state.active_sequence.unwrap();
+    let rough = s.project.sequences().find(|item| item.name == "Rough Cut").unwrap().id;
+    let clip = s.active_sequence().unwrap().video_tracks[0].items[0].id.0;
+    crate::comments::say(&mut s, clip, "On a clip");
+    crate::comments::say_on(&mut s, &json!({"page": format!("sequence:{}", rough.0), "time": 127_008_000_000_i64}), "Between us");
+    for (name, sequences, said) in [("one", vec![main.0], vec!["On a clip"]), ("both", vec![main.0, rough.0], vec!["Between us", "On a clip"])] {
+        let dest = root.join(name);
+        let params = json!({"destination": dest.to_string_lossy(), "sequences": sequences, "wait": true});
+        let r = s.execute("file.projectManager", params).unwrap();
+        assert_eq!(crate::comments::said_in(r["project"].as_str().unwrap()), said, "{name}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn consolidate_trims_to_used_ranges_with_handles() {
     let root = tmp_dir("pm-consolidate");

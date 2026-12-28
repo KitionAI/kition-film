@@ -8,7 +8,71 @@
   Switching tabs also drops clip, caption, trim, mask and layer selections from the old
   sequence. Copy no longer empties the clipboard after closing a tab, and editing a caption
   in a simplified copy finds the caption under its own playhead. Temporary calls restore
-  the Trim Monitor counters with the original cut.
+  the Trim Monitor counters with the original cut. Reopening the current sequence from
+  the Project panel, changing the clip selection or following the playhead to another
+  title no longer carries over the previous title's layer selection. This also applies
+  to temporary calls. Editing another title by ID uses its own default layers unless
+  you specify layers. Deleting a layer on an independent title keeps the original
+  title's selection. On a linked copy of a source graphic, surviving layers stay
+  selected when a sibling is deleted.
+  After a script, Undo or Redo, a selected layer follows its ID or, for layers
+  without IDs, its unique content and settings. If a change to the stack makes
+  the selection ambiguous, the editor drops it. Editing text in place keeps
+  the layer selected. When pinning assigns IDs and the layers change order,
+  the selection keeps its original order. Previously the same layer could
+  appear twice in the selection and the next text edit could land on the wrong layer.
+  Undoing a title no longer gives its layer selection to the title below.
+  If another editor moves a clip to a different sequence,
+  edits by ID still reach it and its old tab drops the selection.
+  After a temporary call, undo or redo, a surviving mask stays selected when its neighbours
+  move. Removing the selected mask could leave the next one selected and send edits to it.
+  Moving or inserting effects keeps the selection on the same effect. Removing the effect
+  clears its selection. Even two blurs with identical masks keep their own selections
+  when their settings differ. A mask edit naming a different effect must specify its own mask.
+  When one blur replaces another in a stack of the same size, the next edit follows a
+  uniquely identifiable survivor. Otherwise the selection clears. A reread refuses a
+  replacement or a moved selection even when the number of masks stays the same.
+
+## 0.2.2026122801
+
+- The comment commands are the ones of every kit: `comment.add` and `comment.reply` answer `{id}`, the id of the
+  thread or of the comment; `comment.edit` and `comment.delete` take the comment's own id (`comment:…`), the
+  latter also a thread's, to delete it whole. An agent can move and delete threads and comments too.
+- A comment at a time of a sequence is anchored by `time` (`{page: "sequence:<n>", time}`), as every other time of
+  Film is written. A thread on clips shows at the start of the earliest of them.
+- File > Export and the parameters an agent reads no longer list HEVC (H.265): Film has no encoder for it, so every
+  such export failed.
+- Undo leaves a sub-bin where it is among the items of a bin when the undone step has nothing to do with that bin.
+  After somebody else had moved something in the bin, the sub-bin went back to its old place. A step that moved an
+  item past a sub-bin is undone and done again as it was made.
+- A trim being played when an agent edits the project is an undo step of the person who plays it, and the agent's
+  edit one of its own. Both were the agent's step: its Undo took the trim back, and the person's could not.
+- A trim being played that a host ends with `trim.shuttleStop` or `trim.playAround` is an undo step of the person
+  who plays it, as when they end it themselves; it could not be undone. A host that reads the project's version or
+  its stored state meanwhile finds it as it was before the trim, which is written once, when it ends: a part that
+  was read early was not undone with it. So it is when a colleague's change arrives: the trim goes on upon it.
+  When the change took a clip at the edit away, the trim ends, and where it leaves less room, the trim holds; a
+  message says how many frames it had been moved. A trim after a drag was undone together with the drag.
+- A drag stays one undo step when an agent reads or edits the project meanwhile, or a colleague's change arrives.
+  Each cut it in two, so one Undo took back only its last part.
+- An AAF or OMF that is saved again while the sounds it carries are written comes in as it was when the import
+  began, and an import refused after they were written takes the same files when it is asked for again. Both left
+  sound files beside the project that no clip plays.
+- A queued export that failed or was cancelled gives back the memory of the pictures it had made, and a finished
+  one when it leaves the queue. They stayed in the page's memory for as long as the project was open.
+- A clip shorter than half a frame of the sequence it is pasted into takes a whole frame there, and the paste is
+  checked against other people's changes of what is in that frame. It was checked against nothing.
+- A comment that can no longer be undone, as more than 100 steps came after it, is refused once: Undo then goes on
+  with the edits made before it. It stood in the way of every one of them.
+- Insert, Paste Insert, a drop or a move that inserts, and Automate to Sequence answer in `cut` which clips and
+  captions they cut in two and which go on with the rest, and their descriptions say that an insert opens room on
+  every unlocked track with its sync lock on. Only an agent's `timeline.place` and `timeline.move` said so.
+- An auto-save, the copy kept for recovery and a project copied with the Project Manager have the project's
+  comments, and so has a project made of a selection. They were left out, and an auto-save set to save the project
+  too took them out of its file. A copy of some of the sequences has the comments on those only. When the comments
+  cannot be read, no auto-save is written without them: the editor says so and tries again.
+- A recording with several sounds placed on a track you choose overwrites that track only: its further sounds go
+  on the next tracks below that have room for them, or on new ones. They overwrote what was on the tracks below.
 - Adding a vertex to make a second Mask Path keyframe moves it smoothly from the original edge.
   The mask used to hold its first shape and jump to the new one at the second keyframe.
   Adding a corner also keeps curved edges intact at the other keyframes, and the outline between two
@@ -68,6 +132,8 @@
   the tracks after it.
 - An agent's `timeline.place` that needs new audio tracks is refused when somebody changed the track they copy
   (its volume, pan, effects or channels) after the agent read the project. The new tracks took the change over.
+- An agent's insert at a cut is refused when somebody changed the transition on that cut after the agent read
+  the project. The insert takes the transition away, and the change went with it.
 - An agent's `timeline.place` without `sourceIn` starts at the item's own start. It started at the In point a
   person had marked on the item, which an agent does not see. Without `duration` it goes to the item's end,
   past a marked Out point too.
@@ -181,6 +247,18 @@
 - Insert and Overwrite of a sequence as its clips ignore the split points of a sound channel with nothing in the
   copied range. An overwrite shorter than a frame of the sequence moves the playhead one frame on.
 - Mark Selection without a clip of the open sequence is refused. It stored a range that ends before it starts.
+- An agent's `graphics.set` changes only what it names. A layer the title has keeps what is left out of it,
+  the styles of single characters and its pin. They were lost, and a white shape came back red. The other
+  titles of the same source graphic change with it, as in the editor. They kept the old layers.
+  `film_inspect` always gives a shape's fill, so a white one read and added again with `graphics.add` is white.
+- Generate Ducking leaves a clip over which no dialogue is heard as it is, with the level keyframes written by
+  hand, and its answer says that no trigger sound was found. It cleared them. Of several clips, each is ducked
+  or left for itself.
+- Synchronize refuses to put a clip over the reference clip on the same track, and says which clip and track.
+  It cut the reference or replaced it. With an offset that keeps the two apart it works as before.
+- A locked track keeps the effects of its clips. Applying, changing, keyframing, resetting and turning off
+  an effect, masks, colour, presets, pasted attributes, Fit to Frame, clip volume and Audio Mixing are refused
+  there, for an agent and in the editor. Only removing and reordering an effect were.
 
 ## 0.2.2026122601
 

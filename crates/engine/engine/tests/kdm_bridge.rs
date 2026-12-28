@@ -6,8 +6,11 @@
 //! over keeps the history in step with it, and a KDM state the write depth limit refuses is left (a
 //! visible reset) and rebuilt by the next edit that fits.
 
-use kition_film_engine::{Origin, Session, UndoScope};
+use kdm_model::kition_kit::kdm::live_port::LiveRequest;
+use kition_film_engine::comments::Caller;
+use kition_film_engine::{Event, Origin, Session, UndoScope, Version};
 use kition_film_project::ClipId;
+use kition_media_time::Tick;
 use serde_json::{Value, json};
 
 fn new_session() -> Session {
@@ -288,6 +291,93 @@ fn what_a_host_changes_stays_out_of_the_persons_gesture() {
     assert_eq!(s.kdm_resets(), 0);
 }
 
+/// An agent's call in the middle of the person's fader drag, a read, one that is refused or an edit,
+/// leaves the drag the one step it is, in a project edited live too: one Undo takes all of it back and
+/// keeps what the agent did.
+// regressions/issue-agent-call-in-persons-drag
+#[test]
+fn what_an_agent_calls_leaves_the_persons_drag_one_step() {
+    for live in [false, true] {
+        let mut s = new_session();
+        let (person, agent) = (Origin::person("person:local"), Origin::agent("test"));
+        let items = &s.active_sequence().unwrap().video_tracks[0].items;
+        let (c, d) = (items[0].id.0, items[1].id.0);
+        let (scale, rotation) = (scale_of(&s, c), rotation_of(&s, d));
+        if live {
+            LiveRequest::Start(0).through(|ticket| s.import_changes(ticket).map_err(|e| e.to_string()), str::to_owned).unwrap();
+        }
+        set_motion(&mut s, d, "rotation", 10.0, false, &person);
+        let steps = s.history.undo.len();
+        set_motion(&mut s, c, "scale", 0.9, true, &person);
+        s.execute_as("effect.list", json!({}), &agent).unwrap();
+        set_motion(&mut s, c, "scale", 0.8, true, &person);
+        s.execute_as("effect.setParam", json!({"clip": d, "effect": "motion", "param": "nothing", "value": 1.0}), &agent).unwrap_err();
+        set_motion(&mut s, c, "scale", 0.7, true, &person);
+        // More moves than the KDM state keeps steps, with an agent's call after each: reads, refusals, and
+        // one that edits.
+        for step in 1..=130 {
+            set_motion(&mut s, c, "scale", 0.7 - f64::from(step) * 0.004, true, &person);
+            match step {
+                65 => set_motion(&mut s, d, "scale", 0.25, false, &agent),
+                _ if step % 10 == 0 => {
+                    let nothing = json!({"clip": d, "effect": "motion", "param": "nothing", "value": 1.0});
+                    s.execute_as("effect.setParam", nothing, &agent).unwrap_err();
+                }
+                _ => {
+                    s.execute_as("effect.list", json!({}), &agent).unwrap();
+                }
+            }
+        }
+        let end = scale_of(&s, c);
+        assert_eq!(s.history.undo.len(), steps + 1, "the drag is one step, live: {live}");
+        assert_same_as_kdm_state(&mut s);
+        assert!(s.undo().is_some());
+        assert_eq!((scale_of(&s, c), scale_of(&s, d)), (scale, 0.25), "live: {live}");
+        assert_same_as_kdm_state(&mut s);
+        assert!(s.redo().is_some());
+        assert_eq!((scale_of(&s, c), scale_of(&s, d)), (end, 0.25), "live: {live}");
+        assert!(s.undo().is_some() && s.undo().is_some());
+        assert_eq!((scale_of(&s, c), rotation_of(&s, d)), (scale, rotation), "the step under it is still its own");
+        s.execute_as("edit.undo", json!({}), &agent).unwrap();
+        assert_ne!(scale_of(&s, d), 0.25, "and so is the agent's");
+        assert_same_as_kdm_state(&mut s);
+        assert_eq!(s.kdm_resets(), 0);
+    }
+}
+
+/// A colleague's change that arrives between two moves of the person's drag leaves the drag the one
+/// step it is: Undo takes all of it back, and nothing of the colleague's.
+// regressions/issue-agent-call-in-persons-drag
+#[test]
+fn a_colleagues_change_leaves_the_persons_drag_one_step() {
+    let mut s = new_session();
+    let person = Origin::person("person:local");
+    let items = &s.active_sequence().unwrap().video_tracks[0].items;
+    let (c, d) = (items[0].id.0, items[1].id.0);
+    let scale = scale_of(&s, c);
+    let mut colleague = peer(&mut s);
+    let theirs = colleague.active_sequence().unwrap().video_tracks[0].items[1].id.0;
+    set_motion(&mut s, d, "rotation", 10.0, false, &person);
+    let steps = s.history.undo.len();
+    set_motion(&mut s, c, "scale", 0.9, true, &person);
+    set_motion(&mut s, c, "scale", 0.8, true, &person);
+    sync(&mut s, &mut colleague);
+    set_motion(&mut colleague, theirs, "scale", 0.25, false, &person);
+    sync(&mut s, &mut colleague);
+    assert_eq!(scale_of(&s, d), 0.25);
+    set_motion(&mut s, c, "scale", 0.7, true, &person);
+    set_motion(&mut s, c, "scale", 0.6, true, &person);
+    assert_eq!(s.history.undo.len(), steps + 1, "the drag is one step");
+    assert_same_as_kdm_state(&mut s);
+    assert!(s.undo().is_some());
+    assert_eq!((scale_of(&s, c), scale_of(&s, d), rotation_of(&s, d)), (scale, 0.25, 10.0));
+    assert!(s.redo().is_some());
+    assert_eq!((scale_of(&s, c), scale_of(&s, d)), (0.6, 0.25));
+    sync(&mut s, &mut colleague);
+    assert_same(&mut s, &mut colleague, "after the drag");
+    assert_eq!(s.kdm_resets(), 0);
+}
+
 /// The KDM state keeps fewer steps than the history. Past them a step from before the host's change has
 /// only its own snapshot to go back to, which lacks that change: there is then nothing more to undo,
 /// rather than the host's change undone with it. The person's steps and an agent's alike.
@@ -349,7 +439,7 @@ fn what_a_host_changes_in_a_bins_order_stays() {
     s.execute_as("project.moveToBin", json!({"items": [matte], "bin": bin}), &Origin::system("sync")).unwrap();
 
     let (matte, bars) = (before[0].as_str(), before[2].as_str());
-    for (step, shown) in [("undone", [bars, "Inner", matte]), ("redone", ["Inner", bars, matte])] {
+    for (step, shown) in [("undone", ["Inner", bars, matte]), ("redone", ["Inner", bars, matte])] {
         assert!(if step == "undone" { s.undo() } else { s.redo() }.is_some());
         assert_eq!(listed(&s.project), shown, "{step}");
         assert_eq!(canonical(&s.project), canonical(&kdm_state_project(&mut s)), "{step}: as the KDM state has it");
@@ -425,6 +515,385 @@ fn what_a_host_reads_or_is_refused_leaves_the_persons_trim_playing() {
     assert_eq!(cut(&s), end);
     assert_same_as_kdm_state(&mut s);
     assert_eq!(s.kdm_resets(), 0);
+}
+
+/// Undoing a step that has nothing to do with a bin leaves it as it is by then, its sub-bins among its
+/// items too, when somebody else moved things in it since; a step that moved something in it takes it
+/// back to what it was.
+// regressions/issue-undo-keeps-sub-bin-place
+#[test]
+fn an_undo_leaves_the_sub_bins_of_a_bin_it_does_not_touch() {
+    use kition_film_project::BinEntry;
+    let mut s = new_session();
+    let duration = 508_032_000_000_i64;
+    let red = s.execute("item.newColorMatte", json!({"name": "Red", "color": {"rgb": "#FF0000"}, "duration": duration})).unwrap()["item"].clone();
+    let blue = s.execute("item.newColorMatte", json!({"name": "Blue", "color": {"rgb": "#0000FF"}, "duration": duration})).unwrap()["item"].clone();
+    let bin = s.execute("bin.add", json!({"name": "Picks"})).unwrap()["bin"].clone();
+    s.execute("project.moveToBin", json!({"items": [red], "bin": bin})).unwrap();
+    s.execute("bin.add", json!({"name": "Inner", "parent": bin})).unwrap();
+    s.execute("project.moveToBin", json!({"items": [blue], "bin": bin})).unwrap();
+    // What "Picks" lists, in order: an item by its id, "Inner" by nothing.
+    let listed = |s: &Session| -> Vec<Value> {
+        let picks = s.project.root.children.iter().find_map(|entry| match entry {
+            BinEntry::Bin(bin) if bin.name == "Picks" => Some(bin.clone()),
+            _ => None,
+        });
+        let entry = |entry: &BinEntry| if let BinEntry::Item(id) = entry { json!(id.0) } else { Value::Null };
+        picks.unwrap().children.iter().map(entry).collect()
+    };
+    assert_eq!(listed(&s), [red.clone(), Value::Null, blue.clone()]);
+    let agent = Origin::agent("test");
+    let name = |name: &str| json!({"track": "V1", "name": name});
+
+    s.execute("timeline.setTrack", name("Mine")).unwrap();
+    s.execute_as("project.moveToBin", json!({"items": [red], "bin": bin}), &agent).unwrap();
+    let moved = [Value::Null, blue.clone(), red.clone()];
+    assert_eq!(listed(&s), moved);
+    assert!(s.undo().is_some());
+    assert_eq!(listed(&s), moved, "undone");
+    assert!(s.redo().is_some());
+    assert_eq!(listed(&s), moved, "done again");
+
+    s.execute("project.moveToBin", json!({"items": [blue], "bin": bin})).unwrap();
+    s.execute_as("timeline.setTrack", name("Theirs"), &agent).unwrap();
+    assert_eq!(listed(&s), [Value::Null, red.clone(), blue.clone()]);
+    assert!(s.undo().is_some());
+    assert_eq!(listed(&s), moved, "the move in it is undone");
+    assert_eq!(canonical(&s.project), canonical(&kdm_state_project(&mut s)));
+    assert_eq!(s.kdm_resets(), 0);
+}
+
+/// A move of the person's in a bin is undone and done again as it was made, an item past a sub-bin too,
+/// whatever an agent did elsewhere since; and a step that has nothing to do with the bin leaves it as
+/// the agent's own move has it, however many steps are undone.
+// regressions/issue-undo-keeps-sub-bin-place
+#[test]
+fn a_move_past_a_sub_bin_is_undone_as_it_was_made() {
+    use kition_film_project::BinEntry;
+    // What a bin at the top lists: the names of its sub-bins and the ids of its items.
+    let listed = |s: &Session| -> Vec<Value> {
+        let picks = s.project.root.children.iter().find_map(|entry| match entry {
+            BinEntry::Bin(bin) if bin.name == "Picks" => Some(&bin.children),
+            _ => None,
+        });
+        let entry = |entry: &BinEntry| match entry {
+            BinEntry::Item(id) => json!(id.0),
+            BinEntry::Bin(bin) => json!(bin.name),
+        };
+        picks.unwrap().iter().map(entry).collect()
+    };
+    let agent = Origin::agent("test");
+    let mut s = new_session();
+    let matte = |s: &mut Session, name: &str| {
+        let color = json!({"name": name, "color": {"rgb": "#FF0000"}, "duration": 508_032_000_000_i64});
+        s.execute("item.newColorMatte", color).unwrap()["item"].clone()
+    };
+    // The person names one track, the agent another.
+    let mine = |s: &mut Session, name: &str| s.execute("timeline.setTrack", json!({"track": "V1", "name": name})).unwrap();
+    let theirs = |s: &mut Session, name: &str| s.execute_as("timeline.setTrack", json!({"track": "V2", "name": name}), &agent).unwrap();
+    let (red, blue) = (matte(&mut s, "Red"), matte(&mut s, "Blue"));
+    let bin = s.execute("bin.add", json!({"name": "Picks"})).unwrap()["bin"].clone();
+    s.execute("project.moveToBin", json!({"items": [red], "bin": bin})).unwrap();
+    s.execute("bin.add", json!({"name": "Inner", "parent": bin})).unwrap();
+    let (before, after) = ([red.clone(), json!("Inner")], [json!("Inner"), red.clone()]);
+    assert_eq!(listed(&s), before);
+
+    s.execute("project.moveToBin", json!({"items": [red], "bin": bin})).unwrap();
+    assert_eq!(listed(&s), after);
+    theirs(&mut s, "One");
+    assert!(s.undo().is_some());
+    assert_eq!(listed(&s), before, "undone");
+    theirs(&mut s, "Two");
+    assert!(s.redo().is_some());
+    assert_eq!(listed(&s), after, "done again");
+
+    s.execute("project.moveToBin", json!({"items": [blue], "bin": bin})).unwrap();
+    mine(&mut s, "One");
+    s.execute_as("project.moveToBin", json!({"items": [red], "bin": bin}), &agent).unwrap();
+    mine(&mut s, "Two");
+    theirs(&mut s, "Three");
+    for step in ["the second name", "the first name"] {
+        assert!(s.undo().is_some());
+        assert_eq!(listed(&s), [json!("Inner"), blue.clone(), red.clone()], "{step} undone");
+    }
+    assert_eq!(canonical(&s.project), canonical(&kdm_state_project(&mut s)));
+    assert_eq!(s.kdm_resets(), 0);
+}
+
+/// The person plays a trim of the end of the first clip of V1: where it is by then.
+fn playing_a_trim(s: &mut Session, clip: u64) -> Tick {
+    let start = cut_of(s);
+    s.execute("trim.selectEditPoint", json!({"clip": clip, "edge": "out", "kind": "roll"})).unwrap();
+    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 10000})).unwrap();
+    s.execute("trim.tick", json!({"clock": 10500})).unwrap();
+    assert_ne!(cut_of(s), start);
+    cut_of(s)
+}
+
+/// The end of the first clip of V1.
+fn cut_of(s: &Session) -> Tick {
+    s.active_sequence().unwrap().video_tracks[0].items[0].end()
+}
+
+/// The transport commands a host sends to end the trim the person plays leave it the person's step, as
+/// their own do.
+// regressions/issue-host-and-persons-trim
+#[test]
+fn a_host_that_ends_the_persons_trim_leaves_it_their_step() {
+    let host = Origin::system("sync");
+    for command in ["trim.shuttleStop", "trim.playAround"] {
+        let mut s = new_session();
+        let (c, end) = (first_video_clip(&s).0, cut_of(&s));
+        let steps = s.history.undo.len();
+        let rolled = playing_a_trim(&mut s, c);
+        s.execute_as(command, json!({"clock": 10500}), &host).unwrap();
+        assert!(s.trim_play.dynamic.is_none(), "{command}");
+        assert_eq!((cut_of(&s), s.history.undo.len()), (rolled, steps + 1), "{command}: the trim is a step");
+        assert_same_as_kdm_state(&mut s);
+        assert!(s.undo().is_some());
+        assert_eq!(cut_of(&s), end, "{command}: undone");
+        assert!(s.redo().is_some());
+        assert_eq!(cut_of(&s), rolled, "{command}: done again");
+        assert_same_as_kdm_state(&mut s);
+    }
+}
+
+/// A host that reads the project's stored state while the person plays a trim finds the one from before
+/// it: the trim is written once, as the one step it is, when it ends, and Undo takes all of it back.
+// regressions/issue-host-and-persons-trim
+#[test]
+fn what_a_host_reads_of_the_state_leaves_the_playing_trim_unwritten() {
+    let mut s = new_session();
+    let (person, c, end) = (Origin::person("person:local"), first_video_clip(&s).0, cut_of(&s));
+    set_motion(&mut s, c, "scale", 0.5, false, &person);
+    let steps = s.history.undo.len();
+    let (version, state) = (s.version().unwrap(), s.state_hash().unwrap());
+    playing_a_trim(&mut s, c);
+    assert_eq!(s.version().unwrap(), version);
+    assert_eq!(s.state_hash().unwrap(), state);
+    assert!(!s.snapshot().unwrap().is_empty());
+    assert!(!s.export_changes(&Version::empty()).unwrap().is_empty());
+    let caller = Caller::at(&person, "2026-12-26T00:00:00Z");
+    s.comment("comment.list", &json!({}), &person, &caller).unwrap();
+    assert_eq!(s.kdm().unwrap().version(), version, "the trim is not written before it ends");
+
+    s.execute("trim.tick", json!({"clock": 11000})).unwrap();
+    s.execute("trim.shuttleStop", json!({"clock": 11000})).unwrap();
+    assert_eq!(s.history.undo.len(), steps + 1);
+    assert_same_as_kdm_state(&mut s);
+    assert!(s.undo().is_some());
+    assert_eq!((cut_of(&s), scale_of(&s, c)), (end, 0.5), "one Undo takes the whole trim back, and only it");
+    assert_same_as_kdm_state(&mut s);
+    assert_eq!(s.kdm_resets(), 0);
+}
+
+/// An agent's edit while the person plays a trim comes after it: the trim is the person's step and
+/// the edit the agent's, each undone alone. Its Undo then takes nothing of the trim.
+// regressions/issue-agent-edit-in-persons-trim
+#[test]
+fn an_agents_edit_comes_after_the_trim_the_person_plays() {
+    let agent = Origin::agent("test");
+    let mut s = new_session();
+    let (c, d, end) = (first_video_clip(&s).0, s.active_sequence().unwrap().video_tracks[0].items[1].id.0, cut_of(&s));
+    let (scale, steps) = (scale_of(&s, d), s.history.undo.len());
+    let param = |value: f64| json!({"clip": d, "effect": "motion", "param": "scale", "value": value});
+    let edit = |s: &mut Session, value: f64| s.execute_grouped_as("clip.setMotion", &agent, |s| s.execute("effect.setParam", param(value)));
+
+    let rolled = playing_a_trim(&mut s, c);
+    edit(&mut s, 0.25).unwrap();
+    assert!(s.trim_play.dynamic.is_none());
+    assert_eq!((cut_of(&s), scale_of(&s, d), s.history.undo.len()), (rolled, 0.25, steps + 1), "the trim is the person's step");
+    assert_same_as_kdm_state(&mut s);
+    assert!(s.undo().is_some());
+    assert_eq!((cut_of(&s), scale_of(&s, d)), (end, 0.25), "the person's Undo takes the trim");
+    assert!(s.redo().is_some());
+    s.execute_as("edit.undo", json!({}), &agent).unwrap();
+    assert_eq!((cut_of(&s), scale_of(&s, d)), (rolled, scale), "the agent's takes its edit");
+    assert_same_as_kdm_state(&mut s);
+
+    assert!(s.undo().is_some());
+    edit(&mut s, 0.5).unwrap();
+    let rolled = playing_a_trim(&mut s, c);
+    s.execute_as("edit.undo", json!({}), &agent).unwrap();
+    assert_eq!((cut_of(&s), scale_of(&s, d)), (rolled, scale), "the agent's Undo leaves the trim");
+    assert_eq!(s.history.undo.len(), steps + 1);
+    assert!(s.undo().is_some());
+    assert_eq!(cut_of(&s), end);
+    assert_same_as_kdm_state(&mut s);
+    assert_eq!(s.kdm_resets(), 0);
+}
+
+/// A colleague's change that arrives while the person plays a trim follows the state without it, also
+/// on the clip that is trimmed: the trim goes on upon the change, is one step in the end, and Undo
+/// takes back all of it and nothing of the colleague's.
+// regressions/issue-host-and-persons-trim
+#[test]
+fn a_colleagues_change_leaves_the_playing_trim_one_step() {
+    let mut s = new_session();
+    let (person, c, end) = (Origin::person("person:local"), first_video_clip(&s).0, cut_of(&s));
+    let mut colleague = peer(&mut s);
+    let steps = s.history.undo.len();
+    let rolled = playing_a_trim(&mut s, c);
+    let theirs = first_video_clip(&colleague).0;
+    set_motion(&mut colleague, theirs, "scale", 0.25, false, &person);
+    send(&mut colleague, &mut s);
+    assert_eq!((cut_of(&s), scale_of(&s, c)), (rolled, 0.25), "the trim is where it was, on the change");
+    assert_eq!(s.version().unwrap(), colleague.version().unwrap(), "nothing of the trim is written");
+    s.execute("trim.tick", json!({"clock": 11000})).unwrap();
+    s.execute("trim.shuttleStop", json!({"clock": 11000})).unwrap();
+    assert!(cut_of(&s) > rolled, "it went on");
+    assert_eq!(s.history.undo.len(), steps + 1);
+    assert_same_as_kdm_state(&mut s);
+    assert!(s.undo().is_some());
+    assert_eq!((cut_of(&s), scale_of(&s, c)), (end, 0.25), "one Undo takes the whole trim back, and only it");
+    assert_same_as_kdm_state(&mut s);
+    assert_eq!(s.kdm_resets(), 0);
+}
+
+/// What an agent only asks, and what is refused to it, leaves the trim the person plays as it is,
+/// whichever way the host runs it: playing, unwritten, and with the steps that can be done again.
+// regressions/issue-agent-edit-in-persons-trim
+#[test]
+fn what_an_agent_asks_leaves_the_persons_trim_playing() {
+    let agent = Origin::agent("test");
+    let mut s = new_session();
+    let (person, c, end) = (Origin::person("person:local"), first_video_clip(&s).0, cut_of(&s));
+    set_motion(&mut s, c, "scale", 0.5, false, &person);
+    assert!(s.undo().is_some());
+    let version = s.version().unwrap();
+    let rolled = playing_a_trim(&mut s, c);
+    for (command, params, works) in [
+        ("font.list", json!({"system": false}), true),
+        ("file.properties", json!({}), true),
+        ("effect.list", json!({}), true),
+        ("effect.setParam", json!({"clip": c, "effect": "motion", "param": "nothing", "value": 1.0}), false),
+        ("no.suchCommand", json!({}), false),
+    ] {
+        assert_eq!(s.execute_as(command, params, &agent).is_ok(), works, "{command}");
+        assert!(s.trim_play.dynamic.is_some(), "{command} leaves the trim playing");
+        assert_eq!(cut_of(&s), rolled, "{command}");
+        assert_eq!(s.kdm().unwrap().version(), version, "{command}: the trim is not written");
+        assert_eq!(s.history.redo.len(), 1, "{command}: what was undone can be done again");
+    }
+    s.execute("trim.cancelDynamic", json!({})).unwrap();
+    assert_eq!(cut_of(&s), end);
+    assert!(s.redo().is_some());
+    assert_eq!(scale_of(&s, c), 0.5);
+    assert_same_as_kdm_state(&mut s);
+}
+
+/// What the host's own calls write or step while the person plays a trim: a step undone is the trim
+/// alone, not the one before it with it, and what the host is refused leaves the trim playing.
+// regressions/issue-host-and-persons-trim
+#[test]
+fn a_hosts_own_call_leaves_the_playing_trim_one_step() {
+    let (person, host) = (Origin::person("person:local"), Origin::system("sync"));
+    let mut s = new_session();
+    let (c, end) = (first_video_clip(&s).0, cut_of(&s));
+    set_motion(&mut s, c, "scale", 0.5, false, &person);
+    let steps = s.history.undo.len();
+    let version = s.version().unwrap();
+    playing_a_trim(&mut s, c);
+    s.add_asset("no such hash", b"bytes").unwrap_err();
+    s.merge_draft(b"no changes", &host).unwrap_err();
+    s.restore_version(b"no snapshot", &host).unwrap_err();
+    assert!(s.trim_play.dynamic.is_some());
+    assert_eq!(s.kdm().unwrap().version(), version, "the trim is not written before it ends");
+
+    assert!(s.step_in(None, true).unwrap().is_some());
+    assert!(s.trim_play.dynamic.is_none());
+    assert_eq!((cut_of(&s), scale_of(&s, c), s.history.undo.len()), (end, 0.5, steps), "the trim alone is undone");
+    assert_same_as_kdm_state(&mut s);
+    assert!(s.step_in(None, false).unwrap().is_some());
+    assert_ne!(cut_of(&s), end);
+    assert_same_as_kdm_state(&mut s);
+    assert_eq!(s.kdm_resets(), 0);
+}
+
+/// A trim played after a drag is no part of the drag's step, also when it is stopped where it is.
+// regressions/issue-host-and-persons-trim
+#[test]
+fn a_trim_after_a_drag_is_a_step_of_its_own() {
+    for stop in [Origin::person("person:local"), Origin::system("sync")] {
+        let mut s = new_session();
+        let (person, c, end) = (Origin::person("person:local"), first_video_clip(&s).0, cut_of(&s));
+        let scale = scale_of(&s, c);
+        set_motion(&mut s, c, "scale", 0.9, true, &person);
+        set_motion(&mut s, c, "scale", 0.8, true, &person);
+        let steps = s.history.undo.len();
+        let rolled = playing_a_trim(&mut s, c);
+        s.execute_as("trim.shuttleStop", json!({"clock": 10500}), &stop).unwrap();
+        assert_eq!((cut_of(&s), s.history.undo.len()), (rolled, steps + 1));
+        assert_same_as_kdm_state(&mut s);
+        assert!(s.undo().is_some());
+        assert_eq!((cut_of(&s), scale_of(&s, c)), (end, 0.8), "Undo takes the trim back");
+        assert_same_as_kdm_state(&mut s);
+        assert!(s.undo().is_some());
+        assert_eq!(scale_of(&s, c), scale, "then the drag");
+        assert_same_as_kdm_state(&mut s);
+        assert_eq!(s.kdm_resets(), 0);
+    }
+}
+
+/// The errors the editor was told of since it was last asked.
+fn errors_of(s: &mut Session) -> Vec<String> {
+    let error = |event| if let Event::Toast { message, error: true } = event { Some(message) } else { None };
+    s.drain_events().into_iter().filter_map(error).collect()
+}
+
+/// A colleague removes a clip at the edit the person is trimming: the trim ends and trims no clip that
+/// came into its place, and the person is told how far they had moved it.
+// regressions/issue-host-and-persons-trim
+#[test]
+fn a_trim_ends_when_a_colleague_takes_its_clip_away() {
+    let mut s = new_session();
+    let (person, c) = (Origin::person("person:local"), first_video_clip(&s).0);
+    let end = cut_of(&s);
+    let mut colleague = peer(&mut s);
+    let ends = |s: &Session| -> Vec<Tick> { s.active_sequence().unwrap().video_tracks[0].items.iter().map(|item| item.end()).collect() };
+    let theirs = colleague.active_sequence().unwrap().video_tracks[0].items[1].id;
+    let steps = s.history.undo.len();
+    playing_a_trim(&mut s, c);
+    errors_of(&mut s);
+    // A ripple shifts every sync-locked track: only this one is to move.
+    for name in ["V2", "V3", "A1", "A2", "A3"] {
+        let _ = colleague.execute("timeline.setTrack", json!({"track": name, "syncLock": false}));
+    }
+    colleague.execute_as("edit.rippleDelete", json!({"clips": [theirs.0]}), &person).unwrap();
+    send(&mut colleague, &mut s);
+    assert!(s.trim_play.dynamic.is_none());
+    assert_eq!(cut_of(&s), end);
+    assert_eq!(ends(&s), ends(&colleague), "no other clip is trimmed");
+    let told = errors_of(&mut s);
+    assert!(matches!(&told[..], [one] if one.contains("trim ended") && one.contains("frame")), "{told:?}");
+    assert_eq!(s.history.undo.len(), steps);
+    assert_same_as_kdm_state(&mut s);
+}
+
+/// A colleague shortens the clip the person's trim goes into: the trim holds as far as it still goes,
+/// and the person is told of the difference.
+// regressions/issue-host-and-persons-trim
+#[test]
+fn a_trim_holds_where_a_colleagues_change_leaves_it_no_room() {
+    let mut s = new_session();
+    let (person, c, end) = (Origin::person("person:local"), first_video_clip(&s).0, cut_of(&s));
+    let mut colleague = peer(&mut s);
+    let next = colleague.active_sequence().unwrap().video_tracks[0].items[1].clone();
+    let shorter = colleague.sequence_rate().tick_of(5) - next.duration;
+    let rolled = playing_a_trim(&mut s, c);
+    errors_of(&mut s);
+    colleague.execute_as("timeline.trim", json!({"clip": next.id.0, "edge": "out", "mode": "regular", "delta": shorter.0}), &person).unwrap();
+    send(&mut colleague, &mut s);
+    let holds = cut_of(&s);
+    assert!(holds < rolled, "{holds:?} {rolled:?}");
+    assert!(s.trim_play.dynamic.as_ref().is_some_and(|trim| trim.at_limit), "it is still the trim being played");
+    let told = errors_of(&mut s);
+    assert!(matches!(&told[..], [one] if one.contains("trim holds") && one.contains("frame")), "{told:?}");
+    s.execute("trim.tick", json!({"clock": 20000})).unwrap();
+    assert_eq!(cut_of(&s), holds, "it does not run on");
+    s.execute("trim.cancelDynamic", json!({})).unwrap();
+    assert_eq!(cut_of(&s), end);
+    assert_same_as_kdm_state(&mut s);
 }
 
 /// The Motion parameters of `clip`, as JSON (an automatic point is `null`).

@@ -1,0 +1,33 @@
+format: 1
+id: regressions/issue-undo-keeps-sub-bin-place
+feature: film.edit.history
+intent: >-
+  Undoing or redoing a step that has nothing to do with a bin leaves the bin as it is by then,
+  its sub-bins among its items too, when somebody else moved things in it after the step was
+  made. The sub-bin went back to the place it had when the step was made. A step that moved
+  something in the bin still takes it back to what it was, an item past a sub-bin too, and Redo
+  makes the move again.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/kdm_bridge.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: an_undo_leaves_the_sub_bins_of_a_bin_it_does_not_touch
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: what_a_host_changes_in_a_bins_order_stays
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: a_move_past_a_sub_bin_is_undone_as_it_was_made
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

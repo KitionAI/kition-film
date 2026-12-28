@@ -4,14 +4,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kition_film_engine::commands::with_links;
+use kition_film_engine::insert_cuts::{Cut, cut_by_insert};
 use kition_film_engine::project::{
-    CaptionTrack, ClipId, EffectInstance, EffectKind, ItemId, ItemKind, Label, MarkerKind, Sequence, Track, TrackId, TrackItem, TrackKind, graphic,
+    ClipId, EffectInstance, EffectKind, ItemId, ItemKind, Label, MarkerKind, ParamValue, Sequence, Track, TrackId, TrackItem, TrackKind, graphic,
 };
 use kition_film_engine::time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 use kition_film_engine::{EngineError, Session};
 use serde_json::{Map, Value, json};
 
-use super::keys::{set_param, write_members};
+use super::keys::{members_alike, set_param, write_members};
 use super::read::{layers_json, plays};
 use super::time::{duration_of, on_frame, rate_of, text as time_text, tick_json, tick_member, ticks_of, time_of};
 use super::{Res, Spec, TrackOf, bad, caption, clip, focus, item, marker, need, number_of, sequence, track, transition, typed};
@@ -433,35 +434,25 @@ fn place(s: &mut Session, p: &Value) -> Res {
 type Room = (Tick, Tick);
 
 /// Adds to the answer `out` of an insert into the sequence `before`, which is now `after`, what it did
-/// beside placing `placed` (their numbers): `cut` ([`cut_by_insert`]) of the tracks other than the ones
+/// beside placing `placed` (their numbers): `cut` ([`cut_json`]) of the tracks other than the ones
 /// `asked` for, and `unsynced` ([`told_unsynced`]).
 fn told_of_insert(out: &mut Value, before: &Sequence, after: &Sequence, placed: &[u64], asked: &[TrackId]) {
     let spans: Vec<TimeRange> = after.all_tracks().flat_map(|t| &t.items).filter(|it| placed.contains(&it.id.0)).map(TrackItem::range).collect();
     let room = spans.iter().map(|span| span.start).min().zip(spans.iter().map(|span| span.end()).max()).map(|(at, end)| (at, end - at));
-    out["cut"] = room.map_or_else(|| json!([]), |room| cut_by_insert(before, after, room, asked));
+    out["cut"] = room.map_or_else(|| json!([]), |room| cut_json(before, after, room, asked));
     told_unsynced(out, before, after, room);
 }
 
 /// The clips and captions the `room` an insert opened cut in two, on the tracks other than the ones
 /// `asked` for: `[{id, rest, start, duration}]`, the clip `id` that now ends at `start`, the one that
 /// goes on with the `rest` of it, and the `duration` the insert opened between them.
-fn cut_by_insert(before: &Sequence, after: &Sequence, (at, length): Room, asked: &[TrackId]) -> Value {
-    // Each its number, start and end, before and after.
-    let cut_on = |kind: &str, old: &[(u64, Tick, Tick)], new: &[(u64, Tick, Tick)]| {
-        let across = old.iter().find(|clip| clip.1 < at && at < clip.2)?;
-        let rest = new.iter().find(|clip| clip.1 == at + length && !old.iter().any(|old| old.0 == clip.0))?;
-        let ends = new.iter().any(|clip| clip.0 == across.0 && clip.2 == at);
-        ends.then(|| json!({ "id": typed(kind, across.0), "rest": typed(kind, rest.0), "start": tick_json(at), "duration": tick_json(length) }))
+fn cut_json(before: &Sequence, after: &Sequence, room: Room, asked: &[TrackId]) -> Value {
+    let cuts = cut_by_insert(before, after, room, asked);
+    let named = |cut: &Cut| {
+        let kind = if cut.caption { "caption" } else { "clip" };
+        json!({ "id": typed(kind, cut.id), "rest": typed(kind, cut.rest), "start": tick_json(cut.start), "duration": tick_json(cut.duration) })
     };
-    let clips = |track: &Track| track.items.iter().map(|it| (it.id.0, it.start, it.end())).collect::<Vec<_>>();
-    let captions = |track: &CaptionTrack| track.captions.iter().map(|c| (c.id.0, c.start, c.end())).collect::<Vec<_>>();
-    let tracks = after.all_tracks().filter(|track| !asked.contains(&track.id));
-    let of_clips = tracks.filter_map(|track| cut_on("clip", &clips(before.track(track.id)?), &clips(track)));
-    let of_captions = after.caption_tracks.iter().filter_map(|track| {
-        let old = before.caption_tracks.iter().find(|old| old.id == track.id)?;
-        cut_on("caption", &captions(old), &captions(track))
-    });
-    json!(of_clips.chain(of_captions).collect::<Vec<_>>())
+    json!(cuts.iter().map(named).collect::<Vec<_>>())
 }
 
 /// Adds to the answer `out` of a move or an insert (which opened `room`) in the sequence `before`, which
@@ -1175,9 +1166,20 @@ fn edit_clip<T>(
     })
 }
 
+/// Refuses a change of the effects of `id`, a clip of `track`, while that is locked. As clip.set: the
+/// change rests on a lock that stops it, not on that of an open track, which somebody may have made
+/// since and moved the clip to.
+fn effects_unlocked(s: &Session, command: &str, seq: ItemId, track: TrackId, id: ClipId) -> Result<(), EngineError> {
+    if track_in(s, seq, track).is_some_and(|track| track.locked) {
+        unlocked(s, command, seq, &[id], &[id])?;
+    }
+    Ok(())
+}
+
 fn effect_apply(s: &mut Session, p: &Value) -> Res {
     const C: &str = "effect.apply";
-    let (seq, _, id, kind) = clip(s, C, need(C, p, "id")?, "id")?;
+    let (seq, track, id, kind) = clip(s, C, need(C, p, "id")?, "id")?;
+    effects_unlocked(s, C, seq, track, id)?;
     let effect = need(C, p, "effect")?.as_object().ok_or_else(|| bad(C, "`effect` is an object {kind, <parameter>: value, …}"))?.clone();
     let kind_word = effect
         .get("kind")
@@ -1206,7 +1208,7 @@ fn effect_apply(s: &mut Session, p: &Value) -> Res {
     let index = edit_clip(s, "Apply Effect", seq, id, |it, rate| {
         let at = it.effects.iter().rposition(|e| e.effect == kind_word).ok_or_else(|| EngineError::Other("the effect was not applied".into()))?;
         let snapshot = it.clone();
-        write_members(C, &snapshot, rate, &mut it.effects[at], &effect, None)?;
+        write_members(C, &snapshot, rate, &mut it.effects[at], &effect)?;
         Ok(it.effects[..at].iter().filter(|e| !graphic::is_layer(e)).count())
     })?;
     Ok(json!({ "effect": index }))
@@ -1214,7 +1216,8 @@ fn effect_apply(s: &mut Session, p: &Value) -> Res {
 
 fn effect_set(s: &mut Session, p: &Value) -> Res {
     const C: &str = "effect.setParam";
-    let (seq, _, id, _) = clip(s, C, need(C, p, "id")?, "id")?;
+    let (seq, track, id, _) = clip(s, C, need(C, p, "id")?, "id")?;
+    effects_unlocked(s, C, seq, track, id)?;
     let param =
         str_of(C, p, "param")?.ok_or_else(|| bad(C, "`param` is missing: the parameter's id, as film_inspect reads it in the effect"))?.to_owned();
     let (value, keys) = (p.get("value").filter(|v| !v.is_null()), p.get("keys").filter(|v| !v.is_null()));
@@ -1257,11 +1260,7 @@ fn effect_set(s: &mut Session, p: &Value) -> Res {
 fn effect_remove(s: &mut Session, p: &Value) -> Res {
     const C: &str = "effect.remove";
     let (seq, track, id, _) = clip(s, C, need(C, p, "id")?, "id")?;
-    // As clip.set: it rests on a lock that stops it, not on that of an open track, which somebody may
-    // have made since and moved the clip to.
-    if track_in(s, seq, track).is_some_and(|track| track.locked) {
-        unlocked(s, C, seq, &[id], &[id])?;
-    }
+    effects_unlocked(s, C, seq, track, id)?;
     let it = clip_in(s, seq, id).ok_or_else(|| bad(C, "no such clip"))?;
     let at = effect_index(C, it, need(C, p, "effect")?)?;
     if it.effects[at].def().is_some_and(|d| d.intrinsic) {
@@ -1318,39 +1317,118 @@ fn effect_list(s: &mut Session, p: &Value) -> Res {
 
 // ---------- titles ----------
 
+/// The definition's id of a written layer's `kind`.
+fn layer_effect(command: &str, index: usize, layer: &Map<String, Value>) -> Result<&'static str, EngineError> {
+    match layer.get("kind").and_then(Value::as_str) {
+        Some("text") => Ok(graphic::TEXT_LAYER),
+        Some("shape") => Ok(graphic::SHAPE_LAYER),
+        other => Err(bad(command, format!("layer {index}: `kind` is \"text\" or \"shape\", not {other:?}"))),
+    }
+}
+
+/// Which of the title's layers `old` each written layer is (`written`: its definition's id and its
+/// members): the layer of its kind that has the most of what is written, the nearest in the list
+/// among equals. Layers have no id for an agent, so this is what tells a changed layer from a new
+/// one: a written layer that is none of them is new, and one of them that is not written is removed.
+fn same_layers(it: &TrackItem, old: &[&EffectInstance], written: &[(&'static str, &Map<String, Value>)]) -> Vec<Option<usize>> {
+    let mut pairs = Vec::new();
+    for (w, (effect, members)) in written.iter().enumerate() {
+        for (o, layer) in old.iter().enumerate().filter(|(_, layer)| layer.effect == *effect) {
+            pairs.push((std::cmp::Reverse(members_alike(it, layer, members)), w.abs_diff(o), w, o));
+        }
+    }
+    pairs.sort_unstable();
+    let mut found = vec![None; written.len()];
+    for (_, _, w, o) in pairs {
+        if found[w].is_none() && !found.contains(&Some(o)) {
+            found[w] = Some(o);
+        }
+    }
+    found
+}
+
+/// The words a text layer of `it` shows where the clip starts.
+fn layer_words(it: &TrackItem, layer: &EffectInstance) -> Option<String> {
+    match layer.params.get("text")?.value_at(it.source_time_at(it.start)) {
+        ParamValue::Text(words) => Some(words),
+        _ => None,
+    }
+}
+
 /// The layers of a title as written: `[{kind: "text" | "shape", <parameter>: value | {keys}, …}]`.
+/// A layer the title `it` has already ([`same_layers`]) keeps everything that is not written: its
+/// other parameters, the styles of single characters (they follow their characters when the words
+/// change), its pin and its id. A new one is its definition's defaults but for what is written.
 fn build_layers(command: &str, it: &TrackItem, rate: FrameRate, frame: (u32, u32), layers: &Value) -> Result<Vec<EffectInstance>, EngineError> {
     let list = layers
         .as_array()
         .filter(|l| !l.is_empty())
         .ok_or_else(|| bad(command, "`layers` is the title's whole list of layers, back to front, at least one"))?;
-    let mut out = Vec::new();
-    let mut existing = it.effects.iter().filter(|e| graphic::is_layer(e));
+    let mut written = Vec::with_capacity(list.len());
     for (index, layer) in list.iter().enumerate() {
         let members = layer.as_object().ok_or_else(|| bad(command, format!("layer {index} is an object {{kind, …}}")))?;
-        let effect = match members.get("kind").and_then(Value::as_str) {
-            Some("text") => graphic::TEXT_LAYER,
-            Some("shape") => graphic::SHAPE_LAYER,
-            other => return Err(bad(command, format!("layer {index}: `kind` is \"text\" or \"shape\", not {other:?}"))),
+        written.push((layer_effect(command, index, members)?, members));
+    }
+    let old: Vec<&EffectInstance> = it.effects.iter().filter(|e| graphic::is_layer(e)).collect();
+    let same = same_layers(it, &old, &written);
+    let mut out = Vec::with_capacity(written.len());
+    for (index, ((effect, members), same)) in written.into_iter().zip(same).enumerate() {
+        let previous = same.map(|at| old[at]);
+        let mut e = match previous {
+            Some(layer) => layer.clone(),
+            None => new_layer(effect)?,
         };
-        let def = kition_film_engine::project::find_effect(effect).ok_or_else(|| EngineError::Other("no layer definition".into()))?;
-        let mut e = def.instance();
-        if effect == graphic::SHAPE_LAYER {
-            // a shape is drawn filled unless it says otherwise
-            e.params.insert(
-                "fillColor".into(),
-                kition_film_engine::project::Param::new(kition_film_engine::project::ParamValue::Color([0.85, 0.2, 0.25, 1.0])),
-            );
-        }
-        let previous = existing.next().filter(|old| old.effect == effect);
-        write_members(command, it, rate, &mut e, members, previous).map_err(|error| match error {
+        write_members(command, it, rate, &mut e, members).map_err(|error| match error {
             EngineError::BadParams { cmd, msg } => EngineError::BadParams { cmd, msg: format!("layer {index}: {msg}") },
             other => other,
         })?;
-        kition_film_engine::project::resolve_auto_points(&mut e, frame, frame);
+        match previous {
+            Some(layer) => {
+                if let (Some(was), Some(now)) = (layer_words(it, layer), layer_words(it, &e))
+                    && let Some(extra) = e.layer.as_mut()
+                {
+                    extra.runs = kition_film_engine::project::graphic_design::adjust_runs(&was, &now, &extra.runs);
+                }
+            }
+            None => kition_film_engine::project::resolve_auto_points(&mut e, frame, frame),
+        }
         out.push(e);
     }
     Ok(out)
+}
+
+/// A new layer of a title: its definition's defaults, but for a shape's fill, which is red.
+fn new_layer(effect: &str) -> Result<EffectInstance, EngineError> {
+    let def = kition_film_engine::project::find_effect(effect).ok_or_else(|| EngineError::Other("no layer definition".into()))?;
+    let mut e = def.instance();
+    if effect == graphic::SHAPE_LAYER {
+        e.params.insert("fillColor".into(), kition_film_engine::project::Param::new(ParamValue::Color([0.85, 0.2, 0.25, 1.0])));
+    }
+    Ok(e)
+}
+
+/// Refuses a change of the title `id` of `seq` when it shows a source graphic that a title on a locked
+/// track shows too, in any sequence: what is written to one of them, all of them show. The change rests
+/// on the source graphic and on the layers of each of them, as the editor's own changes of a title do.
+fn copies_unlocked(s: &Session, command: &str, seq: ItemId, id: ClipId) -> Result<(), EngineError> {
+    let Some(item) = clip_in(s, seq, id).map(|it| it.item).filter(|item| s.project.source_graphics.contains_key(item)) else { return Ok(()) };
+    super::premises::hold_source_graphic(item);
+    let sequences = s.project.sequences().filter_map(|found| s.project.sequence(found.id));
+    let copies: Vec<(&Sequence, &Track, &TrackItem)> = sequences
+        .flat_map(|q| q.video_tracks.iter().map(move |track| (q, track)))
+        .flat_map(|(q, track)| track.items.iter().map(move |it| (q, track, it)))
+        .filter(|(_, _, it)| it.item == item && it.id != id)
+        .collect();
+    for (_, track, it) in &copies {
+        let layers = it.effects.iter().enumerate().filter(|(_, e)| graphic::is_layer(e)).map(|(at, _)| format!("effects.{at}"));
+        super::premises::hold_clip(it.id, ["item".to_owned(), "props.graphic".to_owned()].into_iter().chain(layers));
+        if track.locked {
+            super::premises::hold_lock(track.id);
+        }
+    }
+    let Some((q, track, it)) = copies.iter().find(|(_, track, _)| track.locked) else { return Ok(()) };
+    let which = format!("{}, which shows the same source graphic, is on ", typed("clip", it.id.0));
+    Err(locked_track(command, q, track.id, &which))
 }
 
 fn title_add(s: &mut Session, p: &Value) -> Res {
@@ -1397,6 +1475,8 @@ fn title_set(s: &mut Session, p: &Value) -> Res {
     let (seq, _, id, _) = clip(s, C, need(C, p, "id")?, "id")?;
     let layers = need(C, p, "layers")?.clone();
     unlocked(s, C, seq, &[id], &[id])?;
+    copies_unlocked(s, C, seq, id)?;
+    let before = s.project.clone();
     let frame = s.project.sequence(seq).map(|q| (q.settings.width, q.settings.height)).ok_or(EngineError::NoSequence)?;
     edit_clip(s, "Set Title", seq, id, |it, rate| {
         let first = it.effects.iter().position(graphic::is_layer).ok_or_else(|| bad(C, "the clip is no title: graphics.add makes one"))?;
@@ -1407,6 +1487,8 @@ fn title_set(s: &mut Session, p: &Value) -> Res {
         }
         Ok(())
     })?;
+    // As after the editor's own changes of a title: the other copies of its source graphic follow.
+    kition_film_engine::graphic_presets::sync_source_graphics(s, &before);
     let it = clip_in(s, seq, id).ok_or_else(|| bad(C, "the clip is gone"))?;
     Ok(json!({ "layers": layers_json(it).len() }))
 }
@@ -2079,7 +2161,7 @@ pub(crate) const SPECS: &[Spec] = &[
     },
     Spec {
         id: "graphics.set",
-        description: "Replaces a title's whole list of layers with `layers`, written as film_inspect reads them; a member left out of a layer is its default.",
+        description: "Sets a title's whole list of layers to `layers`, back to front, written as film_inspect reads them. A layer the title has already keeps each member that is left out (write a default to set it back), and the styles of single characters and the pins, which are not read; a layer that is new starts at the defaults, and one that is not in the list is removed. The other titles that show the same source graphic change with it.",
         schema: || {
             json!({
                 "id": id_of("clip", true, "The title's clip."),
@@ -2258,7 +2340,7 @@ pub(crate) fn output(id: &str) -> Option<Value> {
         properties.extend(extra);
         json!({ "type": "object", "additionalProperties": true, "properties": properties })
     };
-    // The clips an insert cut in two ([`cut_by_insert`]).
+    // The clips an insert cut in two ([`cut_json`]).
     let cut = || json!({ "type": "array", "items": span([("id", id_member()), ("rest", id_member())].into_iter().map(|(key, value)| (key.to_owned(), value)).collect()) });
     // The clips whose media ends before they do, and by how much.
     let short = || json!({ "type": "array", "items": { "type": "object", "additionalProperties": true, "properties": { "id": id_member(), "duration": tick() } } });

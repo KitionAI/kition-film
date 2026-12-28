@@ -69,7 +69,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let graphics = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/graphics.rs"));
     let presets = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/graphic_presets.rs"));
     let hash = |source: &str| source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3));
-    hash(graphics) == 0xf8954b9fc133eb87 && hash(presets) == 0x4c9e74c5c8bd2293
+    hash(graphics) == 0xf9185a5727ab721b && hash(presets) == 0x4c9e74c5c8bd2293
 }
 
 pub fn more(command: &str, path: &str) -> Vec<&'static str> {
@@ -304,7 +304,26 @@ fn existing_graphic_paths_compare_explicit_selected_and_point_targets_with_share
                             params["clip"] = json!(id);
                         }
                         let held = doc.under(command, &params).unwrap().unwrap();
-                        let expected = expected(project, command, target, sequence, &selected, explicit.is_some());
+                        let mut expected = expected(project, command, target, sequence, &selected, explicit.is_some());
+                        // This matrix always passes a layer list. Only the single-layer
+                        // commands consult the selection when their layer parameter is null.
+                        if explicit.is_some()
+                            && params["layer"].is_null()
+                            && matches!(
+                                path,
+                                "text layer edit"
+                                    | "property edit"
+                                    | "point/paragraph"
+                                    | "index/default"
+                                    | "paint order"
+                                    | "frame/layer/none pin"
+                                    | "character range"
+                            )
+                        {
+                            expected
+                                .premises
+                                .push(Premise::on(json!(format!("fact:{target}:~graphicLayers"))).fields(["value"]).positions(Vec::<String>::new()));
+                        }
                         assert_eq!(normalize(held), normalize(expected), "{command}/{params}/{selected:?}/shared={shared}");
                     }
                 }
@@ -326,4 +345,45 @@ fn existing_graphic_paths_compare_explicit_selected_and_point_targets_with_share
             }
         }
     }
+}
+
+#[test]
+fn explicit_graphic_defaults_hold_only_the_named_clips_layer_selection() {
+    let (mut doc, first, other, _, _) = fixture(false);
+    let key = format!("fact:{first}:~graphicLayers");
+    let check = |doc: &FilmDocument, command: &str, params: Value, held: bool| {
+        let under = doc.under(command, &params).unwrap().unwrap();
+        let found = under.premises.iter().any(|p| p.id == key && p.fields.as_ref().is_some_and(|fields| fields.as_slice() == ["value"]));
+        assert_eq!(found, held, "{command}/{params}: {under:?}");
+    };
+    doc.execute("graphics.selectLayer", json!({"clip":first,"layers":[0,1]})).unwrap();
+    for command in ["graphics.setText", "graphics.deleteLayer", "graphics.bringToFront", "graphics.pin", "graphics.setCharStyle"] {
+        check(&doc, command, json!({"clip":first}), true);
+        check(&doc, command, json!({"clip":first,"layer":0}), false);
+    }
+    for command in ["graphics.alignFrame.left", "graphics.distribute", "graphics.resetAllParameters"] {
+        check(&doc, command, json!({"clip":first}), true);
+        check(&doc, command, json!({"clip":first,"layers":[0]}), false);
+    }
+    check(&doc, "graphics.selectLayer", json!({"clip":first,"layers":[1],"keepSelection":true}), true);
+    check(&doc, "graphics.selectLayer", json!({"clip":first,"layers":[],"keepSelection":true}), false);
+    check(&doc, "graphics.selectLayer", json!({"clip":first,"layers":[1]}), false);
+    check(&doc, "graphics.setText", json!({"text":"Implicit"}), false);
+    let value = |doc: &FilmDocument| doc.projected_objects().unwrap().into_iter().find(|fact| fact.id == key).unwrap().fields["value"].clone();
+    assert_eq!(value(&doc), json!([0, 1]));
+    doc.execute("graphics.selectLayer", json!({"clip":first,"layers":[1]})).unwrap();
+    assert_eq!(value(&doc), json!([1]));
+    doc.execute("graphics.selectLayer", json!({"clip":first,"layers":[]})).unwrap();
+    assert_eq!(value(&doc), json!([]));
+    check(&doc, "graphics.setText", json!({"clip":first}), true);
+    doc.execute("graphics.selectLayer", json!({"clip":other,"layers":[0]})).unwrap();
+    assert_eq!(value(&doc), Value::Null);
+    check(&doc, "graphics.setText", json!({"clip":first}), true);
+    doc.execute("timeline.select", json!({"clips":[]})).unwrap();
+    // With no selected clip, the upper graphic under the playhead owns the layers.
+    doc.execute("graphics.selectLayer", json!({"layers":[0],"keepSelection":true})).unwrap();
+    assert_eq!(value(&doc), Value::Null);
+    let other_key = format!("fact:{other}:~graphicLayers");
+    let facts = doc.projected_objects().unwrap();
+    assert_eq!(facts.iter().find(|fact| fact.id == other_key).unwrap().fields["value"], json!([0]));
 }

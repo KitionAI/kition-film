@@ -58,7 +58,7 @@ mod view_state;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use export_files::{EXPORT_ROOM, ExportFiles, ExportWriter};
@@ -97,10 +97,18 @@ fn mime_of(extension: &str) -> &'static str {
     }
 }
 
+/// A file kept in memory, with the number of the write that left it there.
+#[derive(Clone)]
+struct Held {
+    write: u64,
+    bytes: Arc<[u8]>,
+}
+
 /// The project file lives in memory; everything else the project names is a lent file.
 struct KitServices {
-    restoring_reread: AtomicBool,
-    memory: Mutex<HashMap<String, Arc<[u8]>>>,
+    memory: Mutex<HashMap<String, Held>>,
+    /// How many files were written there.
+    writes: AtomicU64,
     /// The Program monitor's render scale ([`FilmDocument::set_render_scale`]), as `f32` bits. It
     /// lives here, with the document's other per-instance state, so every way of making a
     /// [`FilmDocument`] starts at full resolution.
@@ -131,8 +139,8 @@ struct KitServices {
 impl Default for KitServices {
     fn default() -> Self {
         Self {
-            restoring_reread: AtomicBool::new(false),
             memory: Mutex::default(),
+            writes: AtomicU64::new(0),
             render_scale: AtomicU32::new(1.0f32.to_bits()),
             preview: Mutex::default(),
             program: program::ProgramState::default(),
@@ -161,7 +169,7 @@ impl KitServices {
     }
 
     fn memory(&self, path: &str) -> Option<Arc<[u8]>> {
-        self.memory.lock().unwrap_or_else(PoisonError::into_inner).get(path).cloned()
+        self.memory.lock().unwrap_or_else(PoisonError::into_inner).get(path).map(|held| held.bytes.clone())
     }
 }
 
@@ -174,7 +182,8 @@ impl Services for KitServices {
     }
 
     fn write_file(&self, path: &str, data: &[u8]) -> std::io::Result<()> {
-        self.memory.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_owned(), Arc::from(data));
+        let held = Held { write: self.writes.fetch_add(1, Ordering::Relaxed).saturating_add(1), bytes: Arc::from(data) };
+        self.memory.lock().unwrap_or_else(PoisonError::into_inner).insert(path.to_owned(), held);
         Ok(())
     }
 
@@ -207,6 +216,17 @@ impl Services for KitServices {
         true
     }
 
+    fn held_write(&self, path: &str) -> u64 {
+        self.memory.lock().unwrap_or_else(PoisonError::into_inner).get(path).map_or(0, |held| held.write)
+    }
+
+    fn discard_file(&self, path: &str, write: u64) {
+        let mut memory = self.memory.lock().unwrap_or_else(PoisonError::into_inner);
+        if memory.get(path).is_some_and(|held| held.write == write) {
+            memory.remove(path);
+        }
+    }
+
     /// The export queue writes here, after the command that started it.
     fn export_room(&self) -> Option<u64> {
         Some(EXPORT_ROOM)
@@ -237,6 +257,9 @@ impl ByteReader for LentReader {
 /// One open Kition Film project.
 pub struct FilmDocument {
     session: Session,
+    /// The original file is live during a clean reread. A discarded document
+    /// must not stay alive to validate a later, unrelated call's selections.
+    reread_source: Weak<kition_film_engine::project::Project>,
     name: String,
     services: Arc<KitServices>,
     /// What the last call context named (`on`, `part`, `time`): an agent's step names its objects
@@ -260,6 +283,10 @@ pub struct FilmDocument {
     /// written ([`KitDocument::save`]) by a host that writes later, until a save is marked: the file may
     /// hold it, whatever is undone meanwhile.
     writing: Cell<Option<(u64, u64)>>,
+    /// Bytes given before those of [`FilmDocument::writing`] that the host said nothing of, for the project
+    /// had changed: the file may hold them, whatever becomes of the later ones, until a save is marked.
+    /// The project's epoch.
+    superseded: Cell<Option<u64>>,
     /// The host writes the bytes of a save after [`KitDocument::save`] returned them, while the person
     /// goes on: a page's does. The headless host writes and marks a save within one call, so there
     /// bytes that no mark followed were asked for alone, or their write failed: no file holds them.
@@ -271,6 +298,7 @@ impl FilmDocument {
     fn on(session: Session, name: String, services: Arc<KitServices>) -> Self {
         let mut doc = Self {
             session,
+            reread_source: Weak::new(),
             name,
             services,
             context_named: Vec::new(),
@@ -280,6 +308,7 @@ impl FilmDocument {
             next_commands: Default::default(),
             on_file: None,
             writing: Cell::new(None),
+            superseded: Cell::new(None),
             writes_later: cfg!(target_arch = "wasm32"),
         };
         doc.note_saved();
@@ -315,6 +344,10 @@ impl FilmDocument {
     fn refuse_unknown(&self, command: &str, params: &Value) -> Result<(), String> {
         if command == "file.export" && params.get("quality").is_some_and(|q| !q.as_u64().is_some_and(|n| (1..=100).contains(&n))) {
             return Err(params_failure("file.export quality must be an integer from 1 to 100"));
+        }
+        // The shared comment commands say themselves what they do not take, and how an id is spelled.
+        if comments::is_comment(command) {
+            return Ok(());
         }
         static SCHEMAS: std::sync::OnceLock<HashMap<String, Value>> = std::sync::OnceLock::new();
         let schemas = SCHEMAS.get_or_init(|| self.engine_commands().into_iter().filter_map(|command| Some((command.id, command.schema?))).collect());
@@ -390,12 +423,13 @@ impl FilmDocument {
     }
 
     /// Takes a file the engine wrote, such as an export (`file.export`, at the `path` its result
-    /// names), out of memory; the host saves it to the workspace.
+    /// names), out of memory; the host saves it to the workspace. A queued export's files wait here
+    /// until it leaves the queue; those of one that failed or was cancelled are gone.
     pub fn take_file(&self, path: &str) -> Option<Vec<u8>> {
         if path == self.name {
             return None;
         }
-        self.services.memory.lock().unwrap_or_else(PoisonError::into_inner).remove(path).map(|bytes| bytes.to_vec())
+        self.services.memory.lock().unwrap_or_else(PoisonError::into_inner).remove(path).map(|held| held.bytes.to_vec())
     }
 
     /// Advances a background export (`file.export` of a media format without `path` answers its
@@ -479,11 +513,13 @@ impl FilmDocument {
     }
 
     /// The sounds the AAF or OMF document at `path` carries, for the host to write beside the
-    /// project before `file.import` takes the document ([`FilmDocument::sounds_written`]); none for
-    /// any other file.
+    /// project before `file.import` takes the document ([`FilmDocument::sounds_written`]), which it
+    /// does as it is read here; none for any other file, nor for a document whose sounds are
+    /// written already, as its import did not come through.
     pub fn carried_sounds(&mut self, path: &str) -> Result<Vec<kition_kit::outputs::OutputInfo>, String> {
-        let bytes = self.services.read_file(path).map_err(|error| error.to_string())?;
-        let sounds = kition_film_engine::interchange::carried_sounds(path, &bytes).map_err(|error| error.to_string())?;
+        use kition_film_engine::interchange::{carried_sounds, drop_carried};
+        let bytes = self.services.read_file(path).inspect_err(|_| drop_carried(&mut self.session, path)).map_err(|error| error.to_string())?;
+        let sounds = carried_sounds(&mut self.session, path, &bytes).map_err(|error| error.to_string())?;
         let mut outputs = self.services.outputs.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(sounds.into_iter().map(|(name, wav)| outputs.keep(wav, &name, mime_of("wav"))).collect())
     }
@@ -524,7 +560,7 @@ impl FilmDocument {
     /// Runs `command` on the session, then lets the Program monitor and background work settle.
     fn run(&mut self, command: &str, params: Value) -> Result<Value, String> {
         let revision = self.session.revision;
-        let result = self.session.execute(command, params);
+        let result = self.with_editor_selection(command, |s| s.execute(command, params));
         // An edit puts the Program monitor back at rest: a scrub's approximate pictures never
         // outlive the scrub, whatever the editor does.
         if self.session.revision != revision {
@@ -606,31 +642,33 @@ impl FilmDocument {
     /// The derived values of the objects `ids` ([`KitDocument::derived`]), by the bare numbers the
     /// kit's own code reads.
     fn derived_values(&self, ids: &[Value], names: &[String]) -> Result<Vec<kition_kit::DerivedValues>, String> {
-        let mut values: std::collections::BTreeMap<String, kition_kit::DerivedValues> = Default::default();
-        for more in rests_media::derived(&self.session, ids, names)
+        let request = facts::Request::new(ids, names.iter().map(String::as_str));
+        let mut values: Vec<kition_kit::DerivedValues> = Vec::new();
+        let mut rows = HashMap::<Value, usize>::new();
+        for more in rests_media::derived(&self.session, &request)
             .into_iter()
-            .chain(rests_sequences::derived(&self.session, ids, names))
-            .chain(rests_navigation::derived(&self.session, ids, names))
-            .chain(rests_fonts::derived(&self.session, ids, names))
-            .chain(rests_effects::derived(&self.session, ids, names))
-            .chain(rests_search::derived(&self.session, ids, names))
-            .chain(facts::derived(&self.session, ids, names))
-            .chain(rests_composites::derived(&self.session, ids, names))
-            .chain(rests_geometry::derived(&self.session, ids, names))
-            .chain(rests_project_sources::derived(&self.session, ids, names))
-            .chain(rests_project_management::derived(&self.session, ids, names))
-            .chain(rests_placement::derived(&self.session, ids, names))
+            .chain(rests_sequences::derived(&self.session, &request))
+            .chain(rests_navigation::derived(&self.session, &request))
+            .chain(rests_fonts::derived(&self.session, &request))
+            .chain(rests_effects::derived(&self.session, &request))
+            .chain(rests_search::derived(&self.session, &request))
+            .chain(facts::derived(&self.session, &request))
+            .chain(rests_composites::derived(&self.session, &request))
+            .chain(rests_geometry::derived(&self.session, &request))
+            .chain(rests_project_sources::derived(&self.session, &request))
+            .chain(rests_project_management::derived(&self.session, &request))
+            .chain(rests_placement::derived(&self.session, &request))
         {
             // The protocol indexes responses by id. Merge every provider before
             // returning, including the media/sequence pair, so no facts are lost.
-            match values.entry(more.id.to_string()) {
-                std::collections::btree_map::Entry::Occupied(mut entry) => entry.get_mut().values.extend(more.values),
-                std::collections::btree_map::Entry::Vacant(entry) => {
-                    entry.insert(more);
-                }
+            if let Some(&index) = rows.get(&more.id) {
+                values[index].values.extend(more.values);
+            } else {
+                rows.insert(more.id.clone(), values.len());
+                values.push(more);
             }
         }
-        Ok(values.into_values().collect())
+        Ok(values)
     }
 
     /// What Extract's place named at `basis` (kition-sdk `KitDocument::covered`):
@@ -754,7 +792,7 @@ impl KitDocument for FilmDocument {
     }
 
     fn carry_kdm_state_objects(&mut self, previous: &Self) -> Result<(), String> {
-        self.services.restoring_reread.store(true, Ordering::Relaxed);
+        self.reread_source = Arc::downgrade(&previous.session.project);
         self.session.presets.user.clone_from(&previous.session.presets.user);
         self.session.export_presets.user.clone_from(&previous.session.export_presets.user);
         self.session.export_presets.favorites.clone_from(&previous.session.export_presets.favorites);
@@ -832,7 +870,7 @@ impl KitDocument for FilmDocument {
 
     fn dirty(&self) -> bool {
         let undone_while_saved = |(epoch, taken): (u64, u64)| epoch == self.session.epoch && taken != self.session.revision;
-        self.session.is_dirty() || self.writing.get().is_some_and(undone_while_saved)
+        self.session.is_dirty() || self.superseded.get() == Some(self.session.epoch) || self.writing.get().is_some_and(undone_while_saved)
     }
 
     /// The program at (`x`, `y`) in sequence pixels; a frame rendered at a lower render scale is
@@ -997,8 +1035,8 @@ impl KitDocument for FilmDocument {
         }
         let state: kition_film_engine::context::CallState =
             serde_json::from_value(saved["filmState"].clone()).map_err(|error| format!("this is not the editor state this kit answered: {error}"))?;
-        if self.services.restoring_reread.swap(false, Ordering::Relaxed) {
-            self.session.validate_call_state(&state).map_err(|error| error.to_string())?;
+        if let Some(previous) = std::mem::take(&mut self.reread_source).upgrade() {
+            self.session.validate_reread(&state, &previous).map_err(|error| error.to_string())?;
         }
         self.session.restore_call_state(&state);
         Ok(())
@@ -1154,7 +1192,7 @@ impl KitDocument for FilmDocument {
 
     /// The families the host can lend: the font menu and `font.list` offer them (E9b).
     fn set_font_families(families: &[kition_kit::fonts::FontFamilyEntry]) {
-        fonts::set_lendable(families.iter().map(|entry| (entry.font_family.clone(), entry.local_name.clone())).collect());
+        fonts::set_lendable(families.iter().map(|entry| (entry.font_family.clone(), entry.local_names.clone())).collect());
     }
 
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
@@ -1178,8 +1216,12 @@ impl KitDocument for FilmDocument {
         // is their view state (`view_state.rs`), and the history is the host's.
         let bytes = self.session.file_bytes().map_err(|error| error.to_string())?;
         // Only now: a save that failed here wrote nothing.
-        if self.writes_later && self.session.is_dirty() {
-            self.writing.set(Some((self.session.epoch, self.session.revision)));
+        if self.writes_later {
+            let now = (self.session.epoch, self.session.revision);
+            let next = self.session.is_dirty().then_some(now);
+            if self.writing.replace(next).is_some_and(|(epoch, taken)| epoch == now.0 && taken != now.1) {
+                self.superseded.set(Some(now.0));
+            }
         }
         Ok(bytes)
     }
@@ -1214,8 +1256,15 @@ impl KitDocument for FilmDocument {
         )
     }
 
+    /// The file does not hold what [`KitDocument::save`] gave: undone back to the last save, the project
+    /// has nothing unsaved.
+    fn save_dropped(&mut self) {
+        self.writing.set(None);
+    }
+
     fn mark_saved(&mut self) {
         self.writing.set(None);
+        self.superseded.set(None);
         self.session.saved_revision = self.session.revision;
         if self.session.path.is_none() {
             self.session.path = Some(self.name.clone());
@@ -2381,8 +2430,14 @@ impl FilmDocument {
         Ok(rests_search::complete(&self.session, command, params, result).map(|mut under| {
             facts::scope(&mut under);
             facts::selection(&self.session, command, params, &mut under);
+            under.premises.extend(
+                self.session
+                    .effect_locks(command, params)
+                    .into_iter()
+                    .map(|track| kition_kit::Premise::on(json!(track.0)).fields(["props.locked"]).positions(Vec::<String>::new())),
+            );
             let mut under = rests_core::coalesce(under);
-            facts::assignments(&mut under, command, params);
+            facts::assignments(&self.session, &mut under, command, params);
             under
         }))
     }
@@ -2496,6 +2551,16 @@ pub(crate) mod tests {
             doc.execute("timeline.place", json!({ "item": matte["item"], "track": "V2", "time": 0 })).map(|_| ())
         })
         .unwrap();
+    }
+
+    #[test]
+    fn an_item_outside_the_bins_has_no_project_order() {
+        let mut doc = FilmDocument::open("Edit.kfilm", &fixture()).unwrap();
+        let project = Arc::make_mut(&mut doc.session.project);
+        let id = project.items.keys().next().unwrap().0;
+        project.root.children.clear();
+        let rows = doc.derived(&[json!(id)], &["projectOrder".into()]).unwrap();
+        assert_eq!(json!(rows), json!([{"id":id, "values":{"projectOrder":null}}]));
     }
 
     #[test]

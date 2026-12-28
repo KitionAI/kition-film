@@ -328,7 +328,7 @@ struct Db {
     scans: bool,
     scanned: bool,
     /// The families the host can lend, each with its name in the font's own language.
-    lendable: Vec<(String, Option<String>)>,
+    lendable: Vec<(String, Vec<String>)>,
     /// The files of the package texts need ([`package_wants`]).
     package: kition_fontbook::Package,
 }
@@ -502,14 +502,14 @@ pub fn add_lent(files: Vec<(Vec<u8>, Vec<u32>)>) -> usize {
     added
 }
 
-/// Sets the families the host can lend (engine contract E9b), each with its name in the font's
-/// own language when it has one: [`lendable`].
-pub fn set_lendable(families: Vec<(String, Option<String>)>) {
+/// Sets the families the host can lend (engine contract E9b), each with its names in
+/// other languages: [`lendable`].
+pub fn set_lendable(families: Vec<(String, Vec<String>)>) {
     db().write().unwrap_or_else(|e| e.into_inner()).lendable = families;
 }
 
 /// The families the host can lend ([`set_lendable`]): choosing one has its files lent.
-pub fn lendable() -> Vec<(String, Option<String>)> {
+pub fn lendable() -> Vec<(String, Vec<String>)> {
     db().read().unwrap_or_else(|e| e.into_inner()).lendable.clone()
 }
 
@@ -638,9 +638,9 @@ fn resolve_in(family: &str, style: &str) -> Option<Resolved> {
     let named = |family: &str| faces.iter().filter(|f| f.is_there() && f.info.family.eq_ignore_ascii_case(family)).collect::<Vec<_>>();
     let mut fam = named(family);
     if fam.is_empty() {
-        // The host names a font in its own language too ("宋体" is SimSun).
-        let own_name = |local: &Option<String>| local.as_ref().is_some_and(|local| local.eq_ignore_ascii_case(family));
-        fam = lendable().iter().find(|(_, local)| own_name(local)).map(|(name, _)| named(name)).unwrap_or_default();
+        // The host names a font in other languages too ("宋体" is SimSun).
+        let has = |names: &[String]| names.iter().any(|name| name.eq_ignore_ascii_case(family));
+        fam = lendable().iter().find(|(_, names)| has(names)).map(|(name, _)| named(name)).unwrap_or_default();
     }
     // A lent face before one of the same name from anywhere else.
     fam.sort_by_key(|f| f.info.origin != LENT);

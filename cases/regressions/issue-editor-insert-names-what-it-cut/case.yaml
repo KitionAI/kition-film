@@ -1,0 +1,28 @@
+format: 1
+id: regressions/issue-editor-insert-names-what-it-cut
+feature: film.timeline.edit
+intent: >-
+  Every command of the editor that inserts (timeline.place and timeline.move with insert,
+  source.insert, edit.pasteInsert, clip.automateToSequence) answers in `cut` each clip and
+  caption the insert cut in two, the one that goes on with the rest of it, and where and how
+  long the room between them is. They answered as if only the chosen track had changed. A locked
+  track is not cut, and an edit that overwrites answers no `cut`.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/insert_cuts.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "insert_cuts::tests::an_insert_of_the_editor_names_what_it_cut_in_two"
+  - cargo-test:
+      package: kition-film
+      test: cuts_on_beats
+      filter: an_insert_names_what_it_cut_on_the_other_tracks
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

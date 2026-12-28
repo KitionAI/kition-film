@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-ducking-without-a-trigger
+feature: film.audio.mixing
+intent: >-
+  Generate Ducking Keyframes on music with a level ramp written by hand, while the dialogue over it
+  is on a muted track or too quiet to be heard: the ramp stays, the project and Undo are as they
+  were, and the answer says that no trigger sound was found. Of two music clips, only the one
+  under the voice is written.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/audio_mixing_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: ducking_without_a_trigger_sound_leaves_the_levels_alone }
+  - cargo-test: { package: kition-film-engine, filter: ducking_several_clips_writes_only_the_ones_with_a_trigger_sound }
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

@@ -4,8 +4,8 @@
  * person is looking at, and keeps the threads' places for the pins the Timeline's ruler draws.
  *
  * A Film anchor is on clips (`{ ids: ['clip:<id>', ...], page: 'sequence:<id>' }`, the pin at the
- * earliest clip's start, following the clips) or at a time of a sequence (`{ page, point: { x:
- * seconds } }`). The engine stores the KDM state's ids and answers where each thread shows now
+ * earliest clip's start, following the clips) or at a time of a sequence (`{ page, time }`, in
+ * ticks). The engine stores the KDM state's ids and answers where each thread shows now
  * (`comment.list`: `sequence`, `clips` and `clip`, `time` in ticks, or `orphaned`). Comments are
  * not markers. Its marks: a pin on the Timeline's ruler, a pin on each of its clips, and a pin on
  * the Program monitor while the playhead is at its place.
@@ -51,12 +51,21 @@ export type AnchorSource = {
   clipsLabel: (names: readonly string[]) => string
 }
 
+/** The most characters an anchor's label has (the engine's `MAX_LABEL`). */
+const MAX_LABEL = 200
+
+/** `label` as the engine takes it: a longer one ends in `…`. */
+const short = (label: string) => {
+  const characters = [...label]
+  return characters.length > MAX_LABEL ? `${characters.slice(0, MAX_LABEL - 1).join('')}…` : label
+}
+
 /**
  * A new thread's anchor: on every selected clip (H1: what is selected is what is commented on;
  * an audio clip selected with its linked video goes with that video), else at the playhead of the
  * open sequence; `null` without an open sequence.
  */
-export function anchorFor(source: AnchorSource): { ids?: string[]; page: string; point?: { x: number; y: number }; label: string } | null {
+export function anchorFor(source: AnchorSource): { ids?: string[]; page: string; time?: number; label: string } | null {
   if (source.sequence == null) return null
   const page = `sequence:${source.sequence}`
   const selected = source.at == null ? source.selection : []
@@ -66,10 +75,10 @@ export function anchorFor(source: AnchorSource): { ids?: string[]; page: string;
   })
   if (clips.length) {
     const names = clips.map((clip) => source.clipName(clip) ?? String(clip))
-    return { ids: clips.map((clip) => `clip:${clip}`), page, label: names.length === 1 ? source.clipLabel(names[0]) : source.clipsLabel(names) }
+    return { ids: clips.map((clip) => `clip:${clip}`), page, label: short(names.length === 1 ? source.clipLabel(names[0]) : source.clipsLabel(names)) }
   }
   const seconds = Math.max(0, Math.round((source.at ?? source.playheadSeconds) * 1000) / 1000)
-  return { page, point: { x: seconds, y: 0 }, label: source.timeLabel(source.sequenceName, seconds) }
+  return { page, time: Math.round(seconds * TICKS_PER_SECOND), label: short(source.timeLabel(source.sequenceName, seconds)) }
 }
 
 /** The pins of `sequence`: its threads that show on it, oldest first, orphans left out. */
@@ -121,10 +130,10 @@ export function showsAt(pin: { seconds: number; clips: readonly number[] }, seco
  * Where a comment being written is (the anchor of the panel's new-thread field), to mark it while
  * it is written: its clips (the engine's ids), or its time in seconds on the sequence.
  */
-export function pendingOf(anchor: { ids?: readonly string[]; point?: { x: number } } | null | undefined): { clips: number[]; seconds: number | null } {
+export function pendingOf(anchor: { ids?: readonly string[]; time?: number } | null | undefined): { clips: number[]; seconds: number | null } {
   if (!anchor) return { clips: [], seconds: null }
   const clips = (anchor.ids ?? []).map((id) => /^clip:(\d+)$/.exec(id)?.[1]).filter((id): id is string => id != null).map(Number)
-  return { clips, seconds: clips.length || typeof anchor.point?.x !== 'number' ? null : anchor.point.x }
+  return { clips, seconds: clips.length || typeof anchor.time !== 'number' ? null : anchor.time / TICKS_PER_SECOND }
 }
 
 /**

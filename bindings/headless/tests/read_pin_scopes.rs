@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod common;
 use common::*;
-use serde_json::{Value, json};
+use serde_json::json;
 
 async fn select(f: &Fixture, clips: &[u64]) {
     let view = f.kits.open(kition_kits::Caller::User, FILE).await.unwrap();
@@ -97,7 +97,8 @@ async fn appended_names_do_not_hide_observed_assignments_or_hold_unobserved_name
         let answer = f
             .call("run", json!({"basis":basis,"steps":[{"command":"sequence.addTracks","params":{"sequence":sequence,"kind":"video","before":v1}}]}))
             .await;
-        if matches!(change, "observed-name" | "restored-name" | "own-new-name") {
+        // Our own earlier call may be another agent's on this connection: an older basis meets it too.
+        if matches!(change, "observed-name" | "restored-name" | "own-name" | "own-new-name") {
             let error = answer.expect_err("an observed name was assigned after the checkpoint");
             assert!(error["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["reason"] == "changed"), "{change}: {error}");
             assert_eq!(std::fs::read(f.file()).unwrap(), before);
@@ -105,8 +106,7 @@ async fn appended_names_do_not_hide_observed_assignments_or_hold_unobserved_name
             answer.unwrap_or_else(|error| panic!("{change}: {error}"));
             let (after, _) = f.inspect().await;
             assert_eq!(after["video"].as_array().unwrap().len(), 5);
-            let name = if change == "own-name" { "Our name" } else { "New colleague track" };
-            assert!(after["video"].as_array().unwrap().iter().any(|track| track["name"] == Value::String(name.into())));
+            assert!(after["video"].as_array().unwrap().iter().any(|track| track["name"] == "New colleague track"));
         }
         f.shutdown().await;
     }

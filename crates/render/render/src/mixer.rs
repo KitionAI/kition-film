@@ -383,16 +383,37 @@ pub fn active_audio_tracks(seq: &Sequence) -> impl Iterator<Item = &Track> {
 /// after its tap nor a muted send. An automated mute counts as open.
 pub fn heard_audio_tracks(seq: &Sequence) -> impl Iterator<Item = &Track> {
     let live = HashMap::new();
-    let plan = Plan::build(seq, &live);
-    let mut heard: Vec<bool> = plan.strips.iter().map(|s| s.kind == Kind::Master).collect();
+    let strips: Vec<_> = seq.audio_tracks.iter().chain(&seq.submix_tracks).collect();
+    let mut heard = vec![false; strips.len()];
+    heard.push(true); // The last strip is the Mix.
     // Routes are in strip order and only feed later strips, ending at the Mix.
-    for r in plan.routes.iter().rev() {
-        let track = &plan.strips[r.src].track;
+    for r in routes(seq).into_iter().rev() {
+        let track = strips[r.src];
         let muted = r.tap != Tap::Pre && Lane::new(track, track.id, LANE_MUTE, &live).constant().is_some_and(|m| m >= 0.5);
         let open = !muted && !r.send.is_some_and(|i| track.mixer.sends[i].muted);
         heard[r.src] |= open && heard[r.target];
     }
     seq.audio_tracks.iter().zip(heard).filter_map(|(track, heard)| (track.enabled && heard).then_some(track))
+}
+
+/// Playback and ducking follow the same routes. Ducking needs no effects or solo state.
+fn routes(seq: &Sequence) -> Vec<RouteSpec> {
+    let audio = seq.audio_tracks.len();
+    let master = audio + seq.submix_tracks.len();
+    let targets: HashMap<_, _> = seq.submix_tracks.iter().enumerate().map(|(i, track)| (track.id, audio + i)).collect();
+    let mut routes = Vec::new();
+    for (src, track) in seq.audio_tracks.iter().chain(&seq.submix_tracks).enumerate() {
+        // A submix can only feed a later submix.
+        let target = |id| targets.get(&id).copied().filter(|&index| index > src);
+        for (k, send) in track.mixer.sends.iter().enumerate().take(kition_film_project::mixer::MAX_SENDS) {
+            if let Some(target) = target(send.target) {
+                routes.push(RouteSpec { src, tap: if send.pre_fader { Tap::Pre } else { Tap::Post }, send: Some(k), target });
+            }
+        }
+        let target = track.mixer.output.and_then(target).unwrap_or(master);
+        routes.push(RouteSpec { src, tap: Tap::Out, send: None, target });
+    }
+    routes
 }
 
 fn inserts<'a>(track: &'a Track, post: bool) -> Vec<Insert<'a>> {
@@ -485,25 +506,7 @@ impl<'a> Plan<'a> {
                 }
             }
         }
-        // routes
-        let ntr = seq.audio_tracks.len();
-        let index_of = |id: TrackId| seq.submix_tracks.iter().position(|t| t.id == id).map(|i| ntr + i);
-        let mut routes = Vec::new();
-        for (si, s) in strips.iter().enumerate() {
-            if s.kind == Kind::Master {
-                continue;
-            }
-            // submixes may only feed submixes after them (no feedback)
-            let valid = |ti: usize| s.kind == Kind::Track || ti > si;
-            for (k, snd) in s.track.mixer.sends.iter().enumerate().take(kition_film_project::mixer::MAX_SENDS) {
-                if let Some(ti) = index_of(snd.target).filter(|&ti| valid(ti)) {
-                    routes.push(RouteSpec { src: si, tap: if snd.pre_fader { Tap::Pre } else { Tap::Post }, send: Some(k), target: ti });
-                }
-            }
-            let target = s.track.mixer.output.and_then(index_of).filter(|&ti| valid(ti)).unwrap_or(mi);
-            routes.push(RouteSpec { src: si, tap: Tap::Out, send: None, target });
-        }
-        let mut plan = Plan { strips, routes };
+        let mut plan = Plan { strips, routes: routes(seq) };
         plan.solo(ovs);
         plan
     }

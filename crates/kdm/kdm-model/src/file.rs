@@ -21,7 +21,7 @@ use kition_film_project::Project;
 use kition_kit::kdm::{ActorId, DocId, KDM_VERSION, KdmError, KdmState, ObjectId};
 use kition_kit::session::{BlobSink, BlobSource, KitError, KitModel, MemoryBlobs, Result, sha256_hex};
 
-use crate::{FilmModel, FilmSession};
+use crate::{Comments, FilmModel, FilmSession};
 
 /// The kit `meta.json` names.
 pub const KIT: &str = "kit.film";
@@ -198,19 +198,24 @@ fn write_parts(kdm_state: &KdmState, packed: Option<&dyn BlobSource>, base: Opti
 /// `project` as the file of a new document (a new docId), for a caller that keeps no KDM state of
 /// it (a project exported or copied to a file of its own).
 pub fn encode_project(project: &Project) -> Result<Vec<u8>> {
-    encode_as(project, None)
+    encode_as(project, None, None)
 }
 
-/// [`encode_project`] under the document id `doc_id` (a new one when `None`): a backup of a
-/// project written apart from its KDM state (the engine's auto-save) keeps the project's identity.
-pub fn encode_as(project: &Project, doc_id: Option<&str>) -> Result<Vec<u8>> {
+/// [`encode_project`] under the document id `doc_id` (a new one when `None`) and with `comments`: a
+/// backup of a project written apart from its KDM state (the engine's auto-save) keeps the project's
+/// identity and what people wrote on it ([`FilmSession::comments`]).
+pub fn encode_as(project: &Project, doc_id: Option<&str>, comments: Option<&Comments>) -> Result<Vec<u8>> {
     let doc = match doc_id {
         Some(id) => DocId::parse(id)?,
         None => DocId::new(),
     };
     let mut project = project.clone();
     kition_film_format::repair_audio_streams(&mut project);
-    save_file(&FilmSession::create_as(&project, doc, ActorId::random())?, None)
+    let mut session = FilmSession::create_as(&project, doc, ActorId::random())?;
+    if let Some(comments) = comments {
+        session.take_kept_comments(comments)?;
+    }
+    save_file(&session, None)
 }
 
 /// `project` as the package of a document whose id and object ids follow from the content alone,

@@ -1,0 +1,54 @@
+format: 1
+id: regressions/issue-host-and-persons-trim
+feature: film.collab.live
+intent: >-
+  A trim the person plays is one undo step of theirs, whatever a host does meanwhile. One that
+  ends it with trim.shuttleStop or trim.playAround leaves them that step, which Undo takes back;
+  it left none. One that reads the version, a snapshot, the changes or the comments finds the
+  state from before the trim, and the whole trim is written when it ends; the part played by
+  then was written early, beside the step, and Undo took back only the rest. A colleague's
+  change that arrives meanwhile is taken in under the trim, which goes on upon it. When it took
+  away a clip at the edit, the trim ends and trims no other, and where it goes less far than the
+  person had it, it holds there; either is said with the number of frames. A step the host
+  undoes itself is the trim alone, a draft or an asset it is refused leaves the trim playing,
+  and a trim after a drag is a step of its own.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/kdm_bridge.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: a_host_that_ends_the_persons_trim_leaves_it_their_step
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: what_a_host_reads_of_the_state_leaves_the_playing_trim_unwritten
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: a_colleagues_change_leaves_the_playing_trim_one_step
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: a_hosts_own_call_leaves_the_playing_trim_one_step
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: a_trim_after_a_drag_is_a_step_of_its_own
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: a_trim_ends_when_a_colleague_takes_its_clip_away
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: a_trim_holds_where_a_colleagues_change_leaves_it_no_room
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-26"

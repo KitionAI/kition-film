@@ -8,8 +8,8 @@
 //! |---|---|---|---|
 //! | `effect.setParam` by `clip`, no `time`/`frame`/`seconds`/`timecode`, no `mask`, on a clip with no keyframe | the clip | `effects` | none |
 //! | `effect.setKeyframe`, `effect.deleteKeyframe`, `effect.moveKeyframe`, `effect.setInterpolation` with `mediaTime` | the clip | `effects` | none |
-//! | `effect.toggleEnabled` | the clip | `effects` | none |
-//! | `effect.remove` | the clip; its track while that is locked | `effects`; `props.locked` | none |
+//! | `effect.toggleEnabled`, `effect.remove` | the clip | `effects` | none |
+//! | every command that writes the effects of a clip ([`Session::effect_locks`]; bindings/wasm) | the clip's track, only while it is locked | `props.locked` | none |
 //! | `clip.enable` | each clip and, with Linked Selection, its linked clips | `props.enabled`, `link` | none |
 //! | `clip.rename` | the clip, or the project item `id` | `props.name` (`name` for an item) | none |
 //! | `caption.setTrack`, `.deleteTrack`, `.setStyle` | the open sequence's item | `sequence.captionTracks[id=<id>]` (`.deleteTrack` also its captions, `sequence.captions[track=<id>]`); an ordinal also holds its indexed id | none |
@@ -793,16 +793,7 @@ impl Session {
                     out.push(Premise::content(clip, &["effects"]));
                 }
             }
-            "effect.toggleEnabled" => out.extend(effect_clip(params).map(|clip| Premise::content(clip, &["effects"]))),
-            "effect.remove" => {
-                if let Some(clip) = effect_clip(params) {
-                    out.push(Premise::content(clip, &["effects"]));
-                    // Refused on a locked track. The effect goes with its clip to a track somebody made
-                    // since, so the lock of an open track is not held: it may be a new one.
-                    let track = sequence.and_then(|sequence| sequence.find_item(ClipId(clip)).and_then(|(track, _)| sequence.track(track)));
-                    out.extend(track.filter(|track| track.locked).map(|track| Premise::content(track.id.0, &["props.locked"])));
-                }
-            }
+            "effect.toggleEnabled" | "effect.remove" => out.extend(effect_clip(params).map(|clip| Premise::content(clip, &["effects"]))),
             "effect.move" => {
                 // It reorders the clip's effects (reading which are standard ones) and is refused on
                 // a locked track.

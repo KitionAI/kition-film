@@ -15,7 +15,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/graphic_presets.rs")) == 0x4c9e74c5c8bd2293
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_extras.rs")) == 0x2d80fd2b9ebefcc5
-        && hash(include_str!("../../../../crates/engine/engine/src/color.rs")) == 0x8c29a3db2c8e003f
+        && hash(include_str!("../../../../crates/engine/engine/src/color.rs")) == 0x9451e85846277fe4
 }
 pub fn more(command: &str) -> Vec<&'static str> {
     match command {

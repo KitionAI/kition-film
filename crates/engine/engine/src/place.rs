@@ -9,7 +9,7 @@
 //! No edit: it reads the open sequence, its playhead, the targets and the selection as they are.
 
 use kition_film_project::{ClipId, ItemKind, Sequence, TrackId};
-use kition_media_time::Tick;
+use kition_media_time::{Tick, TimeRange};
 use serde_json::Value;
 
 use crate::Session;
@@ -431,6 +431,9 @@ impl Session {
         let Some(sequence) = self.active_sequence() else { return Ok(None) };
         let plan = crate::project_tools::automation_plan(self, params)?;
         let insert = params.get("method").and_then(Value::as_str).unwrap_or("insert") == "insert";
+        let marked = params.get("placement").and_then(Value::as_str) == Some("unnumberedMarkers");
+        // The tracks an insert opens before a source's further sounds look for room on them.
+        let opens = |track: &kition_film_project::Track| insert && (marked || !track.locked && track.sync_lock);
         let mut intervals = Vec::new();
         for ((id, range), at) in plan.plan.iter().zip(&plan.starts) {
             let Some(item) = self.project.item(*id) else { continue };
@@ -464,8 +467,10 @@ impl Session {
                 if audio && let Some(base) = plan.adest.and_then(|id| sequence.audio_tracks.iter().position(|track| track.id == id)) {
                     let channels = media.and_then(|media| media.interpret.audio_channels.as_ref()).map(|map| map.clips.as_slice()).unwrap_or(&[]);
                     let streams = media.map_or(1, |media| media.info.audio_streams.len());
-                    for spec in crate::commands::audio_placement_specs(channels, streams) {
-                        if let Some(track) = sequence.audio_tracks.get(base.saturating_add(spec.track_offset)) {
+                    let sounds = crate::commands::audio_placement_specs(channels, streams).len();
+                    let time = TimeRange::new(*at, range.duration);
+                    for lane in crate::commands::sound_tracks(sequence, base, sounds, &time, &[], opens) {
+                        if let Some(track) = sequence.audio_tracks.get(lane) {
                             intervals.push((track.id, *at, range.duration));
                         }
                     }

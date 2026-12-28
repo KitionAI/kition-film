@@ -5,6 +5,7 @@ use kition_film_engine::Session;
 use kition_film_engine::project::{ClipId, ItemId, TrackId, TrackItem};
 use kition_kit::{Premise, TimeSpan, Under, Within};
 use serde_json::{Value, json};
+use std::collections::{HashMap, HashSet};
 
 // A detailed plan for every possible target otherwise repeats long suffixes.
 const DETAILED_JOIN_LIMIT: usize = 128;
@@ -286,32 +287,22 @@ fn hold(answer: &mut Under, id: u64, fields: impl IntoIterator<Item = impl Into<
     answer.premises.push(Premise::on(json!(id)).fields(fields).positions(positions));
 }
 
-/// Identity lists have no descendant content. Holding a model list field also
-/// holds every child value at SDK 34dff06, which is too broad for these reads.
-pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition_kit::DerivedValues> {
+/// Identity lists let a read hold the order without holding child values.
+pub fn derived(session: &Session, request: &super::facts::Request<'_>) -> Vec<kition_kit::DerivedValues> {
     let mut out: Vec<kition_kit::DerivedValues> = Vec::new();
-    let numeric: std::collections::BTreeSet<_> = ids.iter().filter_map(Value::as_u64).collect();
-    let textual: std::collections::BTreeSet<_> = ids.iter().filter_map(Value::as_str).collect();
-    let wanted = |id: u64| ids.is_empty() || numeric.contains(&id) || (!textual.is_empty() && textual.contains(id.to_string().as_str()));
     for item in session.project.items.values() {
         let ItemId(id) = item.id;
-        let sequence = session.project.sequence(item.id);
-        if wanted(id) && (names.is_empty() || names.iter().any(|name| name == "captionTrackCount")) {
-            out.push(kition_kit::DerivedValues {
-                id: json!(id),
-                values: serde_json::Map::from_iter([("captionTrackCount".into(), json!(sequence.map(|q| q.caption_tracks.len())))]),
-            });
+        let sequence = item.as_sequence();
+        let mut values = serde_json::Map::new();
+        let asked = |name: &str| request.wants(id) && request.named(name);
+        if asked("captionTrackCount") {
+            values.insert("captionTrackCount".into(), json!(sequence.map(|q| q.caption_tracks.len())));
         }
-        if wanted(id) && (names.is_empty() || names.iter().any(|name| name == "captionTrackOrder")) {
-            out.push(kition_kit::DerivedValues {
-                id: json!(id),
-                values: serde_json::Map::from_iter([(
-                    "captionTrackOrder".into(),
-                    json!(sequence.map(|q| q.caption_tracks.iter().map(|track| track.id.0).collect::<Vec<_>>())),
-                )]),
-            });
+        if asked("captionTrackOrder") {
+            let order = sequence.map(|q| q.caption_tracks.iter().map(|track| track.id.0).collect::<Vec<_>>());
+            values.insert("captionTrackOrder".into(), json!(order));
         }
-        if wanted(id) && (names.is_empty() || names.iter().any(|name| name == "markedCaptionMaterial")) {
+        if asked("markedCaptionMaterial") {
             let material = sequence.map(|sequence| {
                 let start = sequence.mark_in.unwrap_or_default();
                 let end = sequence
@@ -331,12 +322,9 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition
                     })
                     .collect::<Vec<_>>()
             });
-            out.push(kition_kit::DerivedValues {
-                id: json!(id),
-                values: serde_json::Map::from_iter([("markedCaptionMaterial".into(), json!(material))]),
-            });
+            values.insert("markedCaptionMaterial".into(), json!(material));
         }
-        if wanted(id) && (names.is_empty() || names.iter().any(|n| n == "markedMaterial")) {
+        if asked("markedMaterial") {
             let material = sequence
                 .and_then(|q| {
                     let (Some(start), Some(out)) = (q.mark_in, q.mark_out) else { return None };
@@ -356,28 +344,20 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition
                     Some(json!(tracks))
                 })
                 .unwrap_or(Value::Null);
-            if let Some(values) = out.iter_mut().find(|values| values.id == json!(id)) {
-                values.values.insert("markedMaterial".to_owned(), material);
-            } else {
-                out.push(kition_kit::DerivedValues { id: json!(id), values: serde_json::Map::from_iter([("markedMaterial".to_owned(), material)]) });
-            }
+            values.insert("markedMaterial".into(), material);
         }
         for (name, tracks) in [
             ("videoTrackOrder", sequence.map(|q| &q.video_tracks)),
             ("audioTrackOrder", sequence.map(|q| &q.audio_tracks)),
             ("submixTrackOrder", sequence.map(|q| &q.submix_tracks)),
         ] {
-            if wanted(id) && (names.is_empty() || names.iter().any(|n| n == name)) {
-                let order = tracks.map(|tracks| json!(tracks.iter().map(|track| track.id.0).collect::<Vec<_>>())).unwrap_or(Value::Null);
-                if let Some(values) = out.iter_mut().find(|values| values.id == json!(id)) {
-                    values.values.insert(name.to_owned(), order);
-                } else {
-                    out.push(kition_kit::DerivedValues { id: json!(id), values: serde_json::Map::from_iter([(name.to_owned(), order)]) });
-                }
+            if asked(name) {
+                values.insert(name.into(), json!(tracks.map(|tracks| tracks.iter().map(|track| track.id.0).collect::<Vec<_>>())));
             }
         }
         let Some(q) = sequence else {
-            let absent: serde_json::Map<_, _> = [
+            for name in [
+                "cameraMap",
                 "motionScale",
                 "allJoinPlan",
                 "sourceVideoMaterial",
@@ -385,33 +365,27 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition
                 "sourceHasAudio",
                 "newSequenceVideoMaterial",
                 "newSequenceAudioMaterial",
-            ]
-            .into_iter()
-            .filter(|name| wanted(id) && (names.is_empty() || names.iter().any(|n| n == name)))
-            .map(|name| (name.to_owned(), Value::Null))
-            .collect();
-            if !absent.is_empty() {
-                if let Some(values) = out.iter_mut().find(|values| values.id == json!(id)) {
-                    values.values.extend(absent);
-                } else {
-                    out.push(kition_kit::DerivedValues { id: json!(id), values: absent });
+            ] {
+                if asked(name) {
+                    values.insert(name.into(), Value::Null);
                 }
+            }
+            if !values.is_empty() {
+                out.push(kition_kit::DerivedValues { id: json!(id), values });
             }
             continue;
         };
-        let copy_ranges = (wanted(id)
-            && (names.is_empty() || names.iter().any(|name| matches!(name.as_str(), "sourceVideoMaterial" | "sourceAudioMaterial"))))
-        .then(|| super::rests_core::source_sequence_copy_ranges(session, item.id))
-        .flatten();
-        let mut source_values = serde_json::Map::new();
-        if wanted(id) && (names.is_empty() || names.iter().any(|name| name == "sourceHasAudio")) {
-            source_values.insert("sourceHasAudio".to_owned(), json!(item.has_audio()));
+        let copy_ranges = (asked("sourceVideoMaterial") || asked("sourceAudioMaterial"))
+            .then(|| super::rests_core::source_sequence_copy_ranges(session, item.id))
+            .flatten();
+        if asked("sourceHasAudio") {
+            values.insert("sourceHasAudio".to_owned(), json!(item.has_audio()));
         }
         for (name, tracks, range) in [
             ("sourceVideoMaterial", &q.video_tracks, copy_ranges.map(|ranges| ranges.0)),
             ("sourceAudioMaterial", &q.audio_tracks, copy_ranges.map(|ranges| ranges.1)),
         ] {
-            if !wanted(id) || (!names.is_empty() && !names.iter().any(|wanted| wanted == name)) {
+            if !asked(name) {
                 continue;
             }
             let material = range.map(|range| {
@@ -423,14 +397,15 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition
                         if clips.is_empty() {
                             return None;
                         }
+                        let included: HashSet<_> = clips.iter().copied().collect();
                         let transitions: Vec<_> = track
                             .transitions
                             .iter()
                             .filter(|tr| {
                                 tr.start >= range.start
                                     && tr.start.0.checked_add(tr.duration.0).is_some_and(|end| end <= range.end().0)
-                                    && tr.from.is_none_or(|id| clips.contains(&id))
-                                    && tr.to.is_none_or(|id| clips.contains(&id))
+                                    && tr.from.is_none_or(|id| included.contains(&id))
+                                    && tr.to.is_none_or(|id| included.contains(&id))
                             })
                             .map(|tr| tr.id.0)
                             .collect();
@@ -438,14 +413,14 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition
                     })
                     .collect::<Vec<_>>()
             });
-            source_values.insert(name.to_owned(), json!(material));
+            values.insert(name.to_owned(), json!(material));
         }
         for (name, tracks) in [("newSequenceVideoMaterial", &q.video_tracks), ("newSequenceAudioMaterial", &q.audio_tracks)] {
-            if wanted(id) && (names.is_empty() || names.iter().any(|wanted| wanted == name)) {
-                source_values.insert(name.to_owned(), super::rests_core::new_sequence_material(q, tracks));
+            if asked(name) {
+                values.insert(name.to_owned(), super::rests_core::new_sequence_material(q, tracks));
             }
         }
-        if wanted(id) && (names.is_empty() || names.iter().any(|name| name == "cameraMap")) {
+        if asked("cameraMap") {
             let cameras: Vec<_> = q
                 .cameras()
                 .cameras
@@ -458,38 +433,9 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition
                     ])
                 })
                 .collect();
-            source_values.insert("cameraMap".into(), json!(cameras));
+            values.insert("cameraMap".into(), json!(cameras));
         }
-        if !source_values.is_empty() {
-            if let Some(values) = out.iter_mut().find(|values| values.id == json!(id)) {
-                values.values.extend(source_values);
-            } else {
-                out.push(kition_kit::DerivedValues { id: json!(id), values: source_values });
-            }
-        }
-        if wanted(id) && (names.is_empty() || names.iter().any(|n| n == "allJoinPlan")) {
-            let mut plans: Vec<_> = q
-                .all_tracks()
-                .flat_map(|track| {
-                    kition_film_engine::sequence_tools::all_join_plan(track).into_iter().map(move |(survivor, removed)| {
-                        let mut transitions = joined_transitions(track, survivor, &removed);
-                        let mut removed: Vec<_> = removed.iter().map(|id| id.0).collect();
-                        removed.sort_unstable();
-                        transitions.sort_unstable();
-                        json!({"survivor":survivor.0,"removed":removed,"transitions":transitions})
-                    })
-                })
-                .collect();
-            // Tracks commute for an all-track join; only recipient identities
-            // matter here. Content and source/timeline math are held separately.
-            plans.sort_by_key(|plan| plan["survivor"].as_u64());
-            if let Some(values) = out.iter_mut().find(|values| values.id == json!(id)) {
-                values.values.insert("allJoinPlan".to_owned(), json!(plans));
-            } else {
-                out.push(kition_kit::DerivedValues { id: json!(id), values: serde_json::Map::from_iter([("allJoinPlan".to_owned(), json!(plans))]) });
-            }
-        }
-        if wanted(id) && (names.is_empty() || names.iter().any(|n| n == "motionScale")) {
+        if asked("motionScale") {
             // frame_size.rs:37-70 visits only the first intrinsic Motion of
             // each video-kind clip. Other effects, names and timing are preserved.
             let mut motion = serde_json::Map::new();
@@ -506,84 +452,95 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition
                 }
                 motion.insert(format!("c{}", clip.id.0), Value::Object(values));
             }
-            let projected = Value::Object(motion);
-            if let Some(values) = out.iter_mut().find(|values| values.id == json!(id)) {
-                values.values.insert("motionScale".to_owned(), projected);
-            } else {
-                out.push(kition_kit::DerivedValues { id: json!(id), values: serde_json::Map::from_iter([("motionScale".to_owned(), projected)]) });
-            }
+            values.insert("motionScale".into(), Value::Object(motion));
         }
-        // Two sibling-edge maps are linear in sequence size, rather than a
-        // separate suffix/prefix inventory for every possible placement.
-        for (name, tracks) in [("nextVideoTrack", &q.video_tracks), ("nextAudioTrack", &q.audio_tracks)] {
-            if !names.is_empty() && !names.iter().any(|wanted| wanted == name) {
-                continue;
-            }
-            let next: std::collections::BTreeMap<_, _> =
-                tracks.iter().enumerate().map(|(index, track)| (track.id, tracks.get(index.saturating_add(1)).map(|next| next.id.0))).collect();
-            for track in q.video_tracks.iter().chain(&q.audio_tracks).chain(&q.submix_tracks).filter(|track| wanted(track.id.0)) {
-                out.push(kition_kit::DerivedValues {
-                    id: json!(track.id.0),
-                    values: serde_json::Map::from_iter([(name.to_owned(), json!(next.get(&track.id).copied().flatten()))]),
-                });
-            }
-        }
-        let mut groups: std::collections::BTreeMap<u64, Vec<u64>> = Default::default();
-        for clip in q.all_tracks().flat_map(|track| &track.items) {
-            if let Some(link) = clip.link {
-                groups.entry(link).or_default().push(clip.id.0);
-            }
-        }
-        for members in groups.values_mut() {
-            members.sort_unstable();
-        }
-        for track in q.video_tracks.iter().chain(&q.audio_tracks).chain(&q.submix_tracks) {
-            for (index, clip) in track.items.iter().enumerate() {
-                if !wanted(clip.id.0) {
-                    continue;
+        let mut groups: HashMap<u64, Vec<u64>> = HashMap::new();
+        if request.named("linkedGroup") || request.named("linkedMembers") {
+            for clip in q.all_tracks().flat_map(|track| &track.items) {
+                if let Some(link) = clip.link {
+                    groups.entry(link).or_default().push(clip.id.0);
                 }
-                let mut values = serde_json::Map::new();
-                if names.is_empty() || names.iter().any(|name| name == "joinInput") {
-                    values.insert("joinInput".into(), super::rests_join::input(clip));
-                }
-                if names.is_empty() || names.iter().any(|n| n == "singleJoinPlan") {
-                    if let Some(kition_film_engine::sequence_tools::SingleJoinPlan::Complete(survivor, removed)) =
-                        kition_film_engine::sequence_tools::single_join_plan(track, index, DETAILED_JOIN_LIMIT)
-                    {
-                        let transitions = joined_transitions(track, survivor, &removed);
-                        values.insert(
-                            "singleJoinPlan".to_owned(),
-                            json!({"survivor":survivor.0,"removed":removed.iter().map(|id| id.0).collect::<Vec<_>>(),"transitions":transitions}),
-                        );
-                    } else {
-                        values.insert("singleJoinPlan".to_owned(), Value::Null);
+            }
+            for members in groups.values_mut() {
+                members.sort_unstable();
+            }
+        }
+        let mut plans = Vec::new();
+        for (tracks, sibling) in [(&q.video_tracks, Some("nextVideoTrack")), (&q.audio_tracks, Some("nextAudioTrack")), (&q.submix_tracks, None)] {
+            for (index, track) in tracks.iter().enumerate() {
+                if request.wants(track.id.0) {
+                    let mut fields = serde_json::Map::new();
+                    for name in ["nextVideoTrack", "nextAudioTrack"] {
+                        if request.named(name) {
+                            let next = tracks.get(index + 1).filter(|_| Some(name) == sibling).map(|next| next.id.0);
+                            fields.insert(name.into(), json!(next));
+                        }
+                    }
+                    if request.named("joinLock") {
+                        fields.insert("joinLock".into(), json!(track.locked));
+                    }
+                    if request.named("clipOrder") {
+                        fields.insert("clipOrder".into(), json!(track.items.iter().map(|clip| clip.id.0).collect::<Vec<_>>()));
+                    }
+                    if !fields.is_empty() {
+                        out.push(kition_kit::DerivedValues { id: json!(track.id.0), values: fields });
                     }
                 }
-                let members = clip.link.and_then(|link| groups.get(&link));
-                let root = members.and_then(|members| members.first()).copied();
-                if names.is_empty() || names.iter().any(|n| n == "linkedGroup") {
-                    values.insert("linkedGroup".to_owned(), json!(root));
+                let all = asked("allJoinPlan") && sibling.is_some();
+                let joins = (all || request.named("singleJoinPlan")).then(|| JoinTransitions::new(track));
+                if all && let Some(joins) = &joins {
+                    for (survivor, removed) in kition_film_engine::sequence_tools::all_join_plan(track) {
+                        let mut transitions = joins.affected(survivor, &removed);
+                        let mut removed: Vec<_> = removed.iter().map(|id| id.0).collect();
+                        removed.sort_unstable();
+                        transitions.sort_unstable();
+                        plans.push(json!({"survivor":survivor.0,"removed":removed,"transitions":transitions}));
+                    }
                 }
-                if names.is_empty() || names.iter().any(|n| n == "linkedMembers") {
-                    // Each group is serialized once, on its least clip id.
-                    values.insert("linkedMembers".to_owned(), if root == Some(clip.id.0) { json!(members) } else { Value::Null });
-                }
-                if !values.is_empty() {
-                    out.push(kition_kit::DerivedValues { id: json!(clip.id.0), values });
+                for (index, clip) in track.items.iter().enumerate() {
+                    if !request.wants(clip.id.0) {
+                        continue;
+                    }
+                    let mut values = serde_json::Map::new();
+                    if request.named("joinInput") {
+                        values.insert("joinInput".into(), super::rests_join::input(clip));
+                    }
+                    if request.named("singleJoinPlan")
+                        && let Some(joins) = &joins
+                    {
+                        if let Some(kition_film_engine::sequence_tools::SingleJoinPlan::Complete(survivor, removed)) =
+                            kition_film_engine::sequence_tools::single_join_plan(track, index, DETAILED_JOIN_LIMIT)
+                        {
+                            let transitions = joins.affected(survivor, &removed);
+                            values.insert(
+                                "singleJoinPlan".to_owned(),
+                                json!({"survivor":survivor.0,"removed":removed.iter().map(|id| id.0).collect::<Vec<_>>(),"transitions":transitions}),
+                            );
+                        } else {
+                            values.insert("singleJoinPlan".to_owned(), Value::Null);
+                        }
+                    }
+                    let members = clip.link.and_then(|link| groups.get(&link));
+                    let root = members.and_then(|members| members.first()).copied();
+                    if request.named("linkedGroup") {
+                        values.insert("linkedGroup".to_owned(), json!(root));
+                    }
+                    if request.named("linkedMembers") {
+                        // Each group is serialized once, on its least clip id.
+                        values.insert("linkedMembers".to_owned(), if root == Some(clip.id.0) { json!(members) } else { Value::Null });
+                    }
+                    if !values.is_empty() {
+                        out.push(kition_kit::DerivedValues { id: json!(clip.id.0), values });
+                    }
                 }
             }
-            if wanted(track.id.0) && (names.is_empty() || names.iter().any(|n| n == "joinLock")) {
-                out.push(kition_kit::DerivedValues {
-                    id: json!(track.id.0),
-                    values: serde_json::Map::from_iter([("joinLock".into(), json!(track.locked))]),
-                });
-            }
-            if wanted(track.id.0) && (names.is_empty() || names.iter().any(|n| n == "clipOrder")) {
-                out.push(kition_kit::DerivedValues {
-                    id: json!(track.id.0),
-                    values: serde_json::Map::from_iter([("clipOrder".to_owned(), json!(track.items.iter().map(|c| c.id.0).collect::<Vec<_>>()))]),
-                });
-            }
+        }
+        if asked("allJoinPlan") {
+            plans.sort_by_key(|plan| plan["survivor"].as_u64());
+            values.insert("allJoinPlan".into(), Value::Array(plans));
+        }
+        if !values.is_empty() {
+            out.push(kition_kit::DerivedValues { id: json!(id), values });
         }
     }
     out
@@ -949,13 +906,42 @@ fn camera_dependencies(session: &Session, command: &str, params: &Value) -> Opti
     Some(answer)
 }
 
-/// The transitions a join of `removed` into `survivor` deletes or moves to it: those of the pieces that go,
-/// and a fade out of the survivor, which sits on the first healed cut.
-fn joined_transitions(track: &kition_film_engine::project::Track, survivor: ClipId, removed: &[ClipId]) -> Vec<u64> {
-    let gone: std::collections::HashSet<ClipId> = removed.iter().copied().collect();
-    let taken = |id: Option<ClipId>| id.is_some_and(|id| gone.contains(&id));
-    let healed = |t: &kition_film_engine::project::Transition| !gone.is_empty() && t.from == Some(survivor) && t.to.is_none();
-    track.transitions.iter().filter(|t| taken(t.from) || taken(t.to) || healed(t)).map(|t| t.id.0).collect()
+/// Index transition endpoints once per track. Each join keeps the original transition order.
+#[derive(Default)]
+struct JoinTransitions {
+    pieces: HashMap<ClipId, Vec<(usize, u64)>>,
+    fades: HashMap<ClipId, Vec<(usize, u64)>>,
+}
+
+impl JoinTransitions {
+    fn new(track: &kition_film_engine::project::Track) -> Self {
+        let mut index = Self::default();
+        for (position, tr) in track.transitions.iter().enumerate() {
+            for id in tr.from.into_iter().chain(tr.to) {
+                index.pieces.entry(id).or_default().push((position, tr.id.0));
+            }
+            if let (Some(id), None) = (tr.from, tr.to) {
+                index.fades.entry(id).or_default().push((position, tr.id.0));
+            }
+        }
+        index
+    }
+
+    fn affected(&self, survivor: ClipId, removed: &[ClipId]) -> Vec<u64> {
+        if removed.is_empty() {
+            return Vec::new();
+        }
+        // The first healed cut also loses the survivor's fade out.
+        let mut taken = self.fades.get(&survivor).cloned().unwrap_or_default();
+        for id in removed {
+            if let Some(entries) = self.pieces.get(id) {
+                taken.extend_from_slice(entries);
+            }
+        }
+        taken.sort_unstable();
+        taken.dedup();
+        taken.into_iter().map(|(_, id)| id).collect()
+    }
 }
 
 fn join_through(session: &Session, params: &Value) -> Option<Under> {

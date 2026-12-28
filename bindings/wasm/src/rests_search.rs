@@ -71,7 +71,7 @@ pub fn content(session: &Session, ask: &ContentAsk) -> Option<bool> {
         return None;
     }
     let fields = ask.premise.region.as_array()?;
-    let current = derived(session, &[json!("film:search-premises")], &["project".into()])?;
+    let current = derived(session, &super::facts::Request::new(&[], ["project"]))?;
     let value = |root: &Value, path: &str| -> Value { path.split('.').try_fold(root, |value, key| value.get(key)).cloned().unwrap_or(Value::Null) };
     let now = current.values.get("project")?;
     Some(fields.iter().any(|field| field.as_str().is_none_or(|field| value(&ask.before, field) != value(now, field))))
@@ -81,18 +81,15 @@ pub fn object() -> ProjectedObject {
     ProjectedObject { id: "film:search-premises".into(), ty: "SearchPremises".into(), fields: Default::default(), at: None }
 }
 
-pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Option<kition_kit::DerivedValues> {
-    if (!ids.is_empty() && !ids.iter().any(|id| id == "film:search-premises")) || (!names.is_empty() && !names.iter().any(|name| name == "project")) {
+pub fn derived(session: &Session, request: &super::facts::Request<'_>) -> Option<kition_kit::DerivedValues> {
+    if !request.key("film:search-premises") || !request.named("project") {
         return None;
     }
     let project = &session.project;
     let mut order = Vec::new();
     project.root.all_items(&mut order);
-    for id in project.items.keys() {
-        if !order.contains(id) {
-            order.push(*id);
-        }
-    }
+    let listed: std::collections::HashSet<_> = order.iter().copied().collect();
+    order.extend(project.items.keys().filter(|id| !listed.contains(id)).copied());
     order.retain(|id| project.item(*id).is_some_and(|item| !matches!(item.kind, ItemKind::Graphic { .. })));
     let items: serde_json::Map<_, _> = project
         .items

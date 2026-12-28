@@ -628,17 +628,49 @@ pub(crate) struct Sent {
     pub path: Option<String>,
 }
 
+/// How long a state whose comments could not be read waits before they are read again.
+const UNREAD_AGAIN: Duration = Duration::from_secs(5);
+
+/// A state the session did not tell the worker, as its comments could not be read.
+pub(crate) struct Unread {
+    state: Sent,
+    tried: Instant,
+    why: String,
+}
+
+impl Unread {
+    pub fn new(state: Sent, why: &str) -> Self {
+        Self { state, tried: Instant::now(), why: why.to_owned() }
+    }
+}
+
+/// What the editor says of comments that could not be read, and `why`.
+pub(crate) fn unread_comments(why: &str) -> String {
+    format!(
+        "Auto-save and the recovery copy wait: the project's comments cannot be read, and a copy without them would lose them ({why}). The next change tries again"
+    )
+}
+
 struct Snapshot {
     project: Arc<Project>,
     revision: u64,
     path: Option<String>,
     /// The project's document id (its KDM state's), which the files written from the snapshot keep.
     doc_id: Option<String>,
+    /// Its comments, which the project does not hold ([`crate::comments`]).
+    comments: Option<kdm_model::Comments>,
+}
+
+impl Snapshot {
+    /// The project file of this state, as `file.save` writes it.
+    fn encode(&self) -> Result<Vec<u8>, String> {
+        kdm_model::file::encode_as(&self.project, self.doc_id.as_deref(), self.comments.as_ref()).map_err(|e| e.to_string())
+    }
 }
 
 enum Msg {
     /// The project has unsaved changes at this revision.
-    Dirty(Snapshot),
+    Dirty(Box<Snapshot>),
     /// Nothing unsaved (just saved / opened): drop the journal.
     Clean,
     Prefs(AutoSavePrefs),
@@ -699,6 +731,7 @@ pub struct Persistence {
     pub candidates: Vec<RecoveryCandidate>,
     pub status: Status,
     pub(crate) last_sent: Option<Sent>,
+    pub(crate) unread: Option<Unread>,
     lock: Option<File>,
     tx: Sender<Msg>,
     events: Receiver<WorkerEvent>,
@@ -748,6 +781,7 @@ impl Persistence {
             candidates,
             status: Status::default(),
             last_sent: None,
+            unread: None,
             lock: Some(lock),
             tx,
             events,
@@ -755,8 +789,20 @@ impl Persistence {
         })
     }
 
-    pub(crate) fn send_dirty(&self, project: Arc<Project>, revision: u64, path: Option<String>, doc_id: Option<String>) {
-        let _ = self.tx.send(Msg::Dirty(Snapshot { project, revision, path, doc_id }));
+    /// Whether the comments of `state` could not be read a moment ago: they are read again in a while.
+    pub(crate) fn waits(&self, state: &Sent) -> bool {
+        self.unread.as_ref().is_some_and(|unread| unread.state == *state && unread.tried.elapsed() < UNREAD_AGAIN)
+    }
+
+    pub(crate) fn send_dirty(
+        &self,
+        project: Arc<Project>,
+        revision: u64,
+        path: Option<String>,
+        doc_id: Option<String>,
+        comments: Option<kdm_model::Comments>,
+    ) {
+        let _ = self.tx.send(Msg::Dirty(Box::new(Snapshot { project, revision, path, doc_id, comments })));
     }
 
     pub(crate) fn send_clean(&self) {
@@ -777,6 +823,9 @@ impl Persistence {
 
     /// Write an auto-save now (if there are unsaved changes) and wait for the result.
     pub fn auto_save_now(&self) -> Result<Option<PathBuf>, String> {
+        if let Some(unread) = &self.unread {
+            return Err(unread_comments(&unread.why));
+        }
         let (tx, rx) = channel();
         self.tx.send(Msg::AutoSaveNow(tx)).map_err(|_| "auto-save worker stopped".to_string())?;
         match rx.recv_timeout(Duration::from_secs(60)) {
@@ -921,7 +970,7 @@ impl Worker {
                     let now = Instant::now();
                     self.first_pending.get_or_insert(now);
                     self.last_change = now;
-                    self.latest = Some(s);
+                    self.latest = Some(*s);
                 }
                 Some(Msg::Clean) => {
                     self.latest = None;
@@ -973,7 +1022,7 @@ impl Worker {
     fn write_journal(&mut self) {
         let Some(s) = &self.latest else { return };
         let t0 = Instant::now();
-        let bytes = match kdm_model::file::encode_as(&s.project, s.doc_id.as_deref()) {
+        let bytes = match s.encode() {
             Ok(bytes) => bytes,
             Err(e) => return self.error(format!("recovery journal: {e}")),
         };
@@ -1030,8 +1079,7 @@ impl Worker {
             None => (self.data_dir.join(names::AUTO_SAVE_DIR), s.project.name.clone()),
         };
         let t0 = Instant::now();
-        // A project file of the same document, as `file.save` writes it.
-        let bytes = kdm_model::file::encode_as(&s.project, s.doc_id.as_deref()).map_err(|e| e.to_string())?;
+        let bytes = s.encode()?;
         let serialize_ms = t0.elapsed().as_secs_f64() * 1000.0;
         let t1 = Instant::now();
         let unix = unix_now();

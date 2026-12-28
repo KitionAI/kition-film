@@ -542,6 +542,7 @@ fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
         q.into_iter().flat_map(|q| q.all_tracks()).flat_map(|t| t.items.iter().map(move |i| (i.id.0, t.id, i.start, i.end(), i.item))).collect()
     };
     let before = spots(s);
+    let project = ins.then(|| s.project.clone());
     // `copy` (Option-drag): copies land where the clips would have and the originals stay, as
     // upstream's Copy; one undo step either way. The answer names the copies (the editor selects them).
     let label = match (copy, ins) {
@@ -582,6 +583,10 @@ fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
     } else {
         json!({"moved": moves.iter().map(|m| m.0.0).collect::<Vec<_>>(), "overwritten": overwritten})
     };
+    if let Some(project) = project {
+        let placed: Vec<ClipId> = if copy { copied } else { moves.iter().map(|m| m.0).collect() };
+        out["cut"] = json!(crate::insert_cuts::told(&project, s, &placed));
+    }
     if let Some(snapped) = snapped {
         out["snapped"] = snapped;
     }
@@ -764,8 +769,9 @@ fn set_matte_color(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"item": item.0, "color": kition_media_color::kdm::json(color)}))
 }
 
-/// One audio clip of a placement: how many tracks below the destination it goes, and the source
-/// channels it plays (`None` = the clip's own default, used for the first one).
+/// One audio clip of a placement: which of the source's sounds it is, from the destination track down
+/// ([`sound_tracks`] says on which track), and the source channels it plays (`None` = the clip's own
+/// default, used for the first one).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AudioPlacementSpec {
     pub track_offset: usize,
@@ -846,12 +852,39 @@ pub(crate) fn place_item(
 /// Tracks [`place_item_on`] adds for the clips, in the same undo step: a video track above the
 /// others, an audio track below the others.
 #[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct NewTracks {
+pub(crate) struct NewTracks<'a> {
     pub video: bool,
     pub audio: bool,
     /// A sequence goes as one clip, also while sequences edit in as their clips: only that takes one
     /// new track of a kind.
     pub nest: bool,
+    /// Clips the same command placed before: they take no room from the further sounds of a source
+    /// ([`sound_tracks`]), which overlap them as the first sound does.
+    pub own: &'a [ClipId],
+}
+
+/// Whether a clip goes on `track` over `time` without clearing anything: it is not locked and has no
+/// clip there but those in `own`.
+fn has_room(track: &Track, time: &TimeRange, own: &[ClipId]) -> bool {
+    let next = track.items.partition_point(|i| i.end() <= time.start);
+    !track.locked && track.items.iter().skip(next).take_while(|i| i.start < time.end()).all(|i| own.contains(&i.id))
+}
+
+/// The audio tracks (as indexes) that the `count` sounds of a source go on from the one chosen for the
+/// first, `first`. Only that one was asked for, so each further sound goes on the next track below that
+/// has room for it over `time`, or on a new one: an index past the last track. An edit that opens a gap
+/// (`opens`) has room on the track it opens.
+pub(crate) fn sound_tracks(q: &Sequence, first: usize, count: usize, time: &TimeRange, own: &[ClipId], opens: impl Fn(&Track) -> bool) -> Vec<usize> {
+    let mut at = first;
+    let mut out = vec![at];
+    for _ in 1..count {
+        at = at.saturating_add(1);
+        while q.audio_tracks.get(at).is_some_and(|t| !opens(t) && !has_room(t, time, own)) {
+            at = at.saturating_add(1);
+        }
+        out.push(at);
+    }
+    out
 }
 
 /// The first track of `kind` (from V1 up, or A1 down) with room for `lanes`, the times of the clips
@@ -859,13 +892,7 @@ pub(crate) struct NewTracks {
 /// times of its lane. A track after the last one is added as the clips are placed, so it has room.
 pub(crate) fn free_track(s: &Session, kind: TrackKind, lanes: &[Vec<TimeRange>]) -> Option<TrackId> {
     let tracks = s.active_sequence()?.tracks(kind);
-    let room = |(track, times): (&Track, &Vec<TimeRange>)| {
-        !track.locked
-            && times.iter().all(|time| {
-                let next = track.items.partition_point(|i| i.end() <= time.start);
-                track.items.get(next).is_none_or(|i| i.start >= time.end())
-            })
-    };
+    let room = |(track, times): (&Track, &Vec<TimeRange>)| !track.locked && times.iter().all(|time| has_room(track, time, &[]));
     (0..tracks.len()).find(|first| tracks.iter().skip(*first).zip(lanes).all(room)).and_then(|first| tracks.get(first)).map(|t| t.id)
 }
 
@@ -894,7 +921,14 @@ fn sequence_lanes(q: &Sequence, kind: TrackKind, range: TimeRange, at: Tick) -> 
 /// While sequences edit in as their clips, a sequence does so where its clips have room; a kind
 /// without a clip in the range takes no track. When a kind has no room for them the sequence goes as
 /// one clip, and every kind is looked up again for that clip: it takes other tracks and other times.
-fn free_tracks(s: &Session, item: ItemId, range: TimeRange, at: Tick, video: bool, audio: bool) -> (Option<TrackId>, Option<TrackId>, NewTracks) {
+fn free_tracks(
+    s: &Session,
+    item: ItemId,
+    range: TimeRange,
+    at: Tick,
+    video: bool,
+    audio: bool,
+) -> (Option<TrackId>, Option<TrackId>, NewTracks<'static>) {
     let kinds = [(TrackKind::Video, video), (TrackKind::Audio, audio)];
     if let Some(q) = s.project.sequence(item).filter(|q| s.state.sequences_as_clips && q.multicam.is_none()) {
         let found = kinds.map(|(kind, wanted)| match sequence_lanes(q, kind, range, at) {
@@ -906,7 +940,7 @@ fn free_tracks(s: &Session, item: ItemId, range: TimeRange, at: Tick, video: boo
         }
     }
     let [v, a] = kinds.map(|(kind, wanted)| if wanted { free_track(s, kind, &clip_lanes(s, item, kind, at, range.duration)) } else { None });
-    (v, a, NewTracks { video: video && v.is_none(), audio: audio && a.is_none(), nest: true })
+    (v, a, NewTracks { video: video && v.is_none(), audio: audio && a.is_none(), nest: true, own: &[] })
 }
 
 /// The streams available for placement, including those of a subclip's parent.
@@ -961,7 +995,7 @@ pub(crate) fn place_item_on(
     insert: bool,
     label: &str,
     audio_split: Option<(TimeRange, Tick)>,
-    new: NewTracks,
+    new: NewTracks<'_>,
 ) -> Result<Vec<ClipId>> {
     let pi = s.project.item(item).ok_or_else(|| bad(label, "no such item"))?.clone();
     // the nest toggle off: a sequence edits in as its clips (a multi-camera source stays one clip)
@@ -1011,14 +1045,18 @@ pub(crate) fn place_item_on(
                 p.resolve_media(item).and_then(|(_, m, _)| m.interpret.audio_channels.as_ref()).map(|m| m.clips.clone()).unwrap_or_default();
             let streams = p.resolve_media(item).map_or(1, |(_, m, _)| m.info.audio_streams.len());
             let specs = audio_placement_specs(&clips, streams);
-            let first = p.sequence(seq_id).and_then(|q| q.audio_tracks.iter().position(|t| t.id == adest)).unwrap_or(0);
+            // the further sounds go below the first, where they clear nothing; an insert opens its gap there
+            let q = p.sequence(seq_id).ok_or(EngineError::NoSequence)?;
+            let first = q.audio_tracks.iter().position(|t| t.id == adest).unwrap_or(0);
+            let lanes = sound_tracks(q, first, specs.len(), &a.range(), new.own, |_| insert);
             // too few audio tracks below the destination: grow the sequence from the destination track
-            let tracks = ensure_audio_tracks(p, seq_id, first, specs.len(), label)?;
+            let count = lanes.last().map_or(1, |last| last.saturating_sub(first).saturating_add(1));
+            let tracks = ensure_audio_tracks(p, seq_id, first, count, label)?;
             a.link = if link.is_none() && specs.len() > 1 { Some(p.alloc_id()) } else { link };
             for spec in specs {
                 let tid = match spec.track_offset {
                     0 => &adest,
-                    off => match first.checked_add(off).and_then(|i| tracks.get(i)) {
+                    off => match lanes.get(off).and_then(|lane| tracks.get(*lane)) {
                         Some(t) => t,
                         None => continue,
                     },
@@ -1107,6 +1145,7 @@ fn edit_at_source(s: &mut Session, insert: bool) -> Result<Value> {
     }
     let base = vr.start.min(ar.start);
     let (vat, aat) = (at + (vr.start - base), at + (ar.start - base));
+    let before = insert.then(|| s.project.clone());
     let ids = if vr == ar {
         place_item(s, item, vr, at, tg.video_dest, tg.audio_dest, insert, label, None)?
     } else {
@@ -1120,7 +1159,11 @@ fn edit_at_source(s: &mut Session, insert: bool) -> Result<Value> {
         s.sequence_rate().snap_nearest((vat + vr.duration.max(frame)).max(aat + ar.duration.max(frame)))
     };
     s.set_playhead(end);
-    Ok(json!({"clips": ids.iter().map(|c| c.0).collect::<Vec<_>>()}))
+    let mut out = json!({"clips": ids.iter().map(|c| c.0).collect::<Vec<_>>()});
+    if let Some(before) = before {
+        out["cut"] = json!(crate::insert_cuts::told(&before, s, &ids));
+    }
+    Ok(out)
 }
 
 fn marker_list_mut(s: &mut Session) -> Result<(ItemId, Tick)> {
@@ -1366,6 +1409,16 @@ fn build() -> Vec<CommandSpec> {
                     }
                     continue;
                 }
+                if let Some(imported) = crate::interchange::import_carried(s, &path) {
+                    match imported {
+                        Ok(r) => {
+                            sequences.extend(r["sequences"].as_array().cloned().unwrap_or_default());
+                            reports.push(r);
+                        }
+                        Err(e) => errors.push(format!("{path}: {e}")),
+                    }
+                    continue;
+                }
                 // Media files through the host's reader (no whole-file read) when it has one.
                 let streamed = kition_media_source::is_importable(std::path::Path::new(&path)) && s.services.reader(&path).is_some();
                 let read = if streamed { Ok(Vec::new()) } else { s.services.read_file(&path) };
@@ -1381,7 +1434,7 @@ fn build() -> Vec<CommandSpec> {
                                 Err(e) => errors.push(format!("{path}: {e}")),
                             }
                         } else if let Some(fmt) = crate::interchange::detect(&path, &b) {
-                            match crate::interchange::import(s, &path, &b, fmt) {
+                            match crate::interchange::import_file(s, &path, &b, fmt) {
                                 Ok(r) => {
                                     sequences.extend(r["sequences"].as_array().cloned().unwrap_or_default());
                                     reports.push(r);
@@ -2550,8 +2603,13 @@ fn build() -> Vec<CommandSpec> {
                 let (find_v, find_a) = (v_auto && video && has_video, a_auto && audio && has_audio);
                 let (free_v, free_a, new) = free_tracks(s, item, source, at, find_v, find_a);
                 let (v, a) = (if find_v { free_v } else { v }, if find_a { free_a } else { a });
-                let ids = place_item_on(s, item, source, at, v, a, bool_p(p, "insert").unwrap_or(false), "Place Clip", None, new)?;
+                let insert = bool_p(p, "insert").unwrap_or(false);
+                let before = insert.then(|| s.project.clone());
+                let ids = place_item_on(s, item, source, at, v, a, insert, "Place Clip", None, new)?;
                 let mut out = json!({"clips": ids.iter().map(|c| c.0).collect::<Vec<_>>()});
+                if let Some(before) = before {
+                    out["cut"] = json!(crate::insert_cuts::told(&before, s, &ids));
+                }
                 if v_auto || a_auto {
                     // where "auto" put them: "V2", "A3"
                     let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
@@ -2978,10 +3036,6 @@ fn build() -> Vec<CommandSpec> {
             let c = clip_p(p, "clip").ok_or_else(|| bad("effect.remove", "need `clip`"))?;
             let idx = u64_p(p, "index").ok_or_else(|| bad("effect.remove", "need `index`"))? as usize;
             s.edit_sequence("Remove Effect", |q, _, _| {
-                let (track, _) = q.find_item(c).ok_or(kition_film_edit::EditError::NoItem(c))?;
-                if q.track(track).is_some_and(|t| t.locked) {
-                    return Err(kition_film_edit::EditError::Locked.into());
-                }
                 let (_, it) = q.find_item_mut(c).ok_or(kition_film_edit::EditError::NoItem(c))?;
                 if it.effects.get(idx).and_then(|e| e.def()).is_some_and(|d| d.intrinsic) {
                     return Err(EngineError::Other("intrinsic effects cannot be removed".into()));
@@ -2999,10 +3053,7 @@ fn build() -> Vec<CommandSpec> {
             let from = u64_p(p, "index").ok_or_else(|| bad(CMD, "need `index`"))?;
             let to = u64_p(p, "to").ok_or_else(|| bad(CMD, "need `to`"))?;
             s.edit_sequence("Move Effect", |q, _, _| {
-                let (track, it) = q.find_item(c).ok_or(kition_film_edit::EditError::NoItem(c))?;
-                if q.track(track).is_some_and(|t| t.locked) {
-                    return Err(kition_film_edit::EditError::Locked.into());
-                }
+                let (_, it) = q.find_item(c).ok_or(kition_film_edit::EditError::NoItem(c))?;
                 let n = it.effects.len();
                 let order = move_effect_order(&it.effects, from, to).ok_or_else(|| {
                     bad(
@@ -3723,7 +3774,8 @@ fn paste(s: &mut Session, insert: bool) -> Result<Value> {
             marker.duration = (end - marker.start).max(Tick::ZERO);
         }
     }
-    let end = s.edit_sequence(if insert { "Paste Insert" } else { "Paste" }, |q, ctx, st| {
+    let before = insert.then(|| s.project.clone());
+    let (ids, end) = s.edit_sequence(if insert { "Paste Insert" } else { "Paste" }, |q, ctx, st| {
         let mut placements = Vec::new();
         let mut links = std::collections::HashMap::new();
         let mut pasted = std::collections::HashMap::new();
@@ -3763,11 +3815,11 @@ fn paste(s: &mut Session, insert: bool) -> Result<Value> {
             q.markers.push(Marker { id: MarkerId(ctx.alloc()), start: m.start + at, ..m.clone() });
         }
         q.markers.sort_by_key(|m| m.start);
-        st.selection = ids;
-        Ok(end)
+        st.selection = ids.clone();
+        Ok((ids, end))
     })?;
     s.set_playhead(end);
-    Ok(Value::Null)
+    Ok(before.map_or(Value::Null, |before| json!({"cut": crate::insert_cuts::told(&before, s, &ids)})))
 }
 
 /// Select `item` in the Project panel and ask the UI to show it there.

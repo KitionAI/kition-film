@@ -7,7 +7,7 @@
 pub fn description(id: &str) -> &'static str {
     match id {
         "audio.detectBeats" => {
-            "Finds the beats of music: an audio `clip` on the timeline (times in the sequence) or a project item `id` (times from its start). Answers {bpm, confidence 0–1, timebase, beats (times in ticks), frames (with a sequence open)}; a file that says the music it was written with answers its own beats exactly, `bpm` at the start, and `sections` [{name, start, duration}]. Speech, silence and noise are an error (no beat). `markers: true` also adds a sequence marker (`name`, `color`) on every beat as one undo step, for snapping edits to them."
+            "Finds the beats of music: an audio `clip` on the timeline (times in the sequence) or a project item `id` (times from its start). Answers {bpm, confidence 0–1 (a low one, under 0.3: the beat may be half or twice as fast), timebase, beats (times in ticks), frames (with a sequence open)}; a file that says the music it was written with answers its own beats exactly, `bpm` at the start, and `sections` [{name, start, duration}]. Speech, silence and noise are an error (no beat). `markers: true` also adds a sequence marker (`name`, `color`) on every beat as one undo step, for snapping edits to them."
         }
         "audio.bed" => {
             "Lays music under the film as one undo step: an audio `clip`, or a project `item` placed from `time`/`frame` (0) to the end of the picture on the first free audio track. Sets clip gain `gain` (dB, −9.4, about 0.34 linear) and Constant Gain fades of `fadeIn` (1 second) and `fadeOut` (1.7 seconds); `duck` {against: dialogue (or sfx, ambience, a list), reduce, sensitivity, fade} makes it Music, sets its ducking and generates the ducking keyframes: under the clips of that audio type or, for dialogue where no clip over the music is marked as it, under the clips without an audio type. With nothing to duck under it is refused. Answers {clips, audioTrack, gain, frames [start, end], ducking [{clip, triggers, regions}]}."
@@ -85,7 +85,7 @@ pub fn description(id: &str) -> &'static str {
             "Reads the peak amplitude (dBFS) of the selected or listed audio clips at their current gain, as the Audio Gain dialog shows it."
         }
         "clip.automateToSequence" => {
-            "Places the selected project `items` in the active sequence in `ordering` (sort or selection), sequentially or at unnumbered markers, by insert or overwrite, with optional default transitions of `overlap` (ticks; 30 frames by default)."
+            "Places the selected project `items` in the active sequence in `ordering` (sort or selection), sequentially or at unnumbered markers, by insert or overwrite, with optional default transitions of `overlap` (ticks; 30 frames by default). An insert opens room on every unlocked track with its sync lock on and cuts what runs across it in two; the answer's `cut` lists those clips as timeline.place does."
         }
         "clip.breakoutToMono" => {
             "Creates one mono project item per audio channel of each selected item with audio, in the same bin. Answers the new items."
@@ -189,7 +189,7 @@ pub fn description(id: &str) -> &'static str {
             "Changes the selected or listed `clips`' `speed`, a ratio (1 = normal speed; length scales by 1/speed), `reverse`, `ripple` (move later clips) and time `interpolation`."
         }
         "clip.synchronize" => {
-            "Aligns the selected timeline clips to a `reference` clip by in, out, timecode, a named clip `marker` or audio waveform, plus `offset` (a time: ticks)."
+            "Aligns the selected timeline clips to a `reference` clip by in, out, timecode, a named clip `marker` or audio waveform, plus `offset` (a time: ticks). A clip that would cover the reference on its track is refused, and nothing changes."
         }
         "clip.timeInterpolation.frameBlending" => {
             "Sets the selected clips' time interpolation to Frame Blending (blends neighbouring frames when speed changes)."
@@ -271,7 +271,7 @@ pub fn description(id: &str) -> &'static str {
             "Pastes the copied clip's motion, opacity, time remapping, volume, channel volume, panner and `effects` (true or a list of effect ids) onto the selected or listed `clips`; `scaleTimes` fits keyframes to each clip's length."
         }
         "edit.pasteInsert" => {
-            "Pastes the clipboard's clips at the playhead as an insert: clips at and after the playhead move right by the pasted length on the affected tracks."
+            "Pastes the clipboard's clips at the playhead as an insert: clips at and after the playhead move right by the pasted length on every unlocked track with its sync lock on, and a clip that runs across the playhead there is cut in two. Answers those in `cut` as timeline.place does."
         }
         "edit.redo" => "Redoes the last undone step in `scope` (person or agent; default the caller's own). Answers {redone} with the step's label.",
         "edit.removeAttributes" => {
@@ -334,7 +334,7 @@ pub fn description(id: &str) -> &'static str {
         "audioMixing.clearType" => "Clears the audio type of the selected or listed `clips`, removing their audio mixing effects.",
         "audioMixing.deletePreset" => "Deletes saved audio mixing preset `name`.",
         "audioMixing.generateDucking" => {
-            "Writes volume keyframes on the selected music `clips` that duck them under dialogue clips, per their ducking settings."
+            "Writes volume keyframes on the selected music `clips` that duck them under dialogue clips, per their ducking settings, in place of the ones they have. A clip over which no trigger sound is found keeps its keyframes: the answer gives it as `skipped`."
         }
         "audioMixing.inspect" => {
             "Reads the audio mixing settings of the selected or listed audio `clips`: `kind` (the audio type), repair, clarity, creative, ducking and loudness."
@@ -1060,7 +1060,7 @@ pub fn description(id: &str) -> &'static str {
             "Builds a stock sound phrase at `time` (ticks) or `frame` from sound items the caller imported, as one undo step, each sound peak-aligned (its loudest sample on the frame) on the first free audio track: `closing` = items.riser starting at the frame (0.5), items.impact peaking `impactAfterFrames` (35) later at 0.55 (keep it the loudest sound, at most three such hits a film), items.sparkle `sparkleAfterFrames` (25) after the impact at 0.3; `titleIn` = items.swoosh 0.4; `sceneIn` = items.transition 0.4; `click` = items.click 0.6; `hitRun` = `count` (6) hits alternating items.hit / items.hitAlt, volume stepping 0.40 → 0.25, spacing from `spacingFrames` (5) to `endSpacingFrames`; hits closer than 3 frames blur, so items.swoosh plays once over the run instead. `gainOffset` shifts every gain. Answers `placed` as timeline.placeMany."
         }
         "source.insert" => {
-            "Three-point edit: inserts the Source monitor's In–Out range at the sequence In point (else the playhead) on the source-patched tracks, pushing later clips right. Use source.overwrite to replace instead."
+            "Three-point edit: inserts the Source monitor's In–Out range at the sequence In point (else the playhead) on the source-patched tracks, pushing later clips right on every unlocked track with its sync lock on; a clip that runs across the point there, the music too, is cut in two. Answers the new `clips` and those cut in `cut` as timeline.place does. Use source.overwrite to replace instead."
         }
         "source.inspect" => {
             "Reads the Source monitor: the open item, its In/Out, source playhead, frame size and streams. Answers {item:null} when nothing is open."
@@ -1076,7 +1076,7 @@ pub fn description(id: &str) -> &'static str {
             "Reads the editor state: active sequence, playhead, selections (clips, captions, project items, edit points), targeting, In/Out and toggles like snapping and linked selection."
         }
         "timeline.move" => {
-            "Moves clips to other tracks and times in one step: `moves` lists {clip, track, time ticks}; the track `\"new\"` adds one above the video tracks (below the audio tracks) for it, which the answer's `tracks` names. `insert: true` pushes clips at the destination right; otherwise it overwrites. Linked partners follow unless `linked: false`. `copy: true` copies the clips there instead and leaves them where they are (the answer's `copied` names the copies). `snap` (\"markers\", \"beats\" or both) lands the earliest clip on the nearest sequence marker or music beat within `tolerance` (three frames by default) and moves the rest by as much; the answer's `snapped` says {from, to}."
+            "Moves clips to other tracks and times in one step: `moves` lists {clip, track, time ticks}; the track `\"new\"` adds one above the video tracks (below the audio tracks) for it, which the answer's `tracks` names. `insert: true` pushes clips at the destination right, there and on every other unlocked track with its sync lock on, and cuts a clip that runs across it in two (`cut` in the answer, as timeline.place says it); otherwise it overwrites. Linked partners follow unless `linked: false`. `copy: true` copies the clips there instead and leaves them where they are (the answer's `copied` names the copies). `snap` (\"markers\", \"beats\" or both) lands the earliest clip on the nearest sequence marker or music beat within `tolerance` (three frames by default) and moves the rest by as much; the answer's `snapped` says {from, to}."
         }
         "timeline.moveAudioTargetsDown" => "Moves every audio track target down by one track.",
         "timeline.moveAudioTargetsUp" => "Moves every audio track target up by one track.",
@@ -1093,7 +1093,7 @@ pub fn description(id: &str) -> &'static str {
             "Moves the selected clips (with linked partners) one track up as displayed (video to V(n+1), audio to A(n-1)), overwriting there."
         }
         "timeline.place" => {
-            "Places project `item` on the timeline at `time` (ticks) or `frame` on `track` (and `audioTrack`), from `sourceIn` for `duration`; `insert: true` pushes later clips right, false overwrites. `video`/`audio` choose streams. `track: \"auto\"` / `audioTrack: \"auto\"` put the picture / sound on the first track with room for it (a new track when none has) instead of overwriting, and answer the track chosen (\"V2\", \"A3\"). `snap` (\"markers\", \"beats\" or both) starts the clip on the nearest sequence marker or music beat within `tolerance` (three frames by default). Answers the new clip ids (and `snapped`)."
+            "Places project `item` on the timeline at `time` (ticks) or `frame` on `track` (and `audioTrack`), from `sourceIn` for `duration`; `insert: true` pushes later clips right, false overwrites. An insert opens room on every unlocked track with its sync lock on, so a clip that runs across the place there, the music too, is cut in two: the answer's `cut` lists them ({clip or caption, rest: the id that goes on with the rest of it, start, duration of the room: ticks}); lock a track or take its sync lock off to keep it whole. `video`/`audio` choose streams. The further sounds of an item with several go on the next tracks below with room for them (new ones when none has). `track: \"auto\"` / `audioTrack: \"auto\"` put the picture / sound on the first track with room for it (a new track when none has) instead of overwriting, and answer the track chosen (\"V2\", \"A3\"). `snap` (\"markers\", \"beats\" or both) starts the clip on the nearest sequence marker or music beat within `tolerance` (three frames by default). Answers the new clip ids (and `snapped`)."
         }
         "timeline.placeMany" => {
             "Places several sounds as one undo step: each of `items` ({item, time | frame, gain (dB), fadeIn, fadeOut, duration (times: ticks)}) goes on the first audio track with no clip in its span (a new track below the others when none has room), so sounds never overwrite each other. `alignPeak: true` starts the clip at frame − the sound's peak lag (its loudest sample, from the decoded audio), so a whoosh's or impact's hit lands on the frame; a head before 0 is dropped. Fades are Constant Gain audio transitions on the clip's edges. Answers `placed`: [{clips, audioTrack (\"A3\"), frame (clip start), peakFrame, peakLagFrames, gain}]."

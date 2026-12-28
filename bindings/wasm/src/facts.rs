@@ -3,7 +3,7 @@
 use kition_film_engine::Session;
 use kition_kit::{ContentAsk, Premise, Under, kdm::projection::ProjectedObject};
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 pub(super) fn id(holder: &Value, path: &str) -> String {
     format!("fact:{}:{path}", holder.as_str().map(str::to_owned).unwrap_or_else(|| holder.to_string()))
@@ -148,7 +148,18 @@ pub fn scope(under: &mut Under) {
 
 /// A positional field explicitly held as content is an assignment. Preserve the original
 /// premise and add a private scalar fact, since the generic position guard excludes it.
-pub fn assignments(under: &mut Under, command: &str, params: &Value) {
+pub fn assignments(session: &Session, under: &mut Under, command: &str, params: &Value) {
+    if command == "timeline.roll" {
+        use kition_film_engine::commands::clip_p;
+        let (Some(q), Some(left), Some(right)) = (session.active_sequence(), clip_p(params, "left"), clip_p(params, "right")) else { return };
+        // A transition follows the incoming clip's start. A fade out follows the outgoing clip's end.
+        for tr in q.all_tracks().flat_map(|track| &track.transitions) {
+            if tr.to == Some(right) || (tr.to.is_none() && tr.from == Some(left)) {
+                under.premises.push(Premise::on(json!(tr.id.0)).fields(["~assignedStart"]).positions(Vec::<String>::new()));
+            }
+        }
+        return;
+    }
     let inserts = command == "source.insert"
         || command == "timeline.place" && params.get("insert").and_then(Value::as_bool) == Some(true)
         || command == "clip.automateToSequence" && params.get("method").and_then(Value::as_str) != Some("overwrite");
@@ -164,28 +175,45 @@ pub fn assignments(under: &mut Under, command: &str, params: &Value) {
     under.premises.extend(extra);
 }
 
-pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition_kit::DerivedValues> {
-    if !names.is_empty() && !names.iter().any(|name| name == "assignedStart") {
+/// Index the filters once for all providers. An empty filter selects everything.
+pub(super) struct Request<'a> {
+    all_ids: bool,
+    numbers: HashSet<u64>,
+    keys: HashSet<&'a str>,
+    names: HashSet<&'a str>,
+}
+
+impl<'a> Request<'a> {
+    pub fn new(ids: &'a [Value], names: impl IntoIterator<Item = &'a str>) -> Self {
+        let keys: HashSet<_> = ids.iter().filter_map(Value::as_str).collect();
+        let numbers = ids.iter().filter_map(super::agent::tool_ids::number).collect();
+        Self { all_ids: ids.is_empty(), numbers, keys, names: names.into_iter().collect() }
+    }
+
+    pub fn wants(&self, id: u64) -> bool {
+        self.all_ids || self.numbers.contains(&id)
+    }
+
+    pub fn key(&self, key: &str) -> bool {
+        self.all_ids || self.keys.contains(key)
+    }
+
+    pub fn named(&self, name: &str) -> bool {
+        self.names.is_empty() || self.names.contains(name)
+    }
+}
+
+pub fn derived(session: &Session, request: &Request<'_>) -> Vec<kition_kit::DerivedValues> {
+    if !request.named("assignedStart") {
         return Vec::new();
     }
     let mut out = Vec::new();
-    for sequence in session.project.sequences().filter_map(|item| session.project.sequence(item.id)) {
-        for track in sequence.all_tracks() {
-            for (id, start, _duration) in track
-                .items
-                .iter()
-                .map(|clip| (clip.id.0, clip.start, clip.duration))
-                .chain(track.transitions.iter().map(|clip| (clip.id.0, clip.start, clip.duration)))
-            {
-                if !ids.is_empty() && !ids.iter().any(|value| value.as_u64() == Some(id) || value.as_str().is_some_and(|text| text == id.to_string()))
-                {
-                    continue;
-                }
-                let values = [("assignedStart", start)]
-                    .into_iter()
-                    .filter(|(name, _)| names.is_empty() || names.iter().any(|wanted| wanted == name))
-                    .map(|(name, value)| (name.into(), json!(value.0.to_string())))
-                    .collect();
+    for sequence in session.project.items.values().filter_map(|item| item.as_sequence()) {
+        for track in sequence.all_tracks().chain(&sequence.submix_tracks) {
+            let clips = track.items.iter().map(|clip| (clip.id.0, clip.start));
+            let transitions = track.transitions.iter().map(|tr| (tr.id.0, tr.start));
+            for (id, start) in clips.chain(transitions).filter(|(id, _)| request.wants(*id)) {
+                let values = serde_json::Map::from_iter([("assignedStart".into(), json!(start.0.to_string()))]);
                 out.push(kition_kit::DerivedValues { id: json!(id), values });
             }
         }
@@ -245,33 +273,38 @@ pub fn objects(session: &Session) -> Vec<ProjectedObject> {
         fields: serde_json::Map::from_iter([("items".into(), json!(items))]),
         at: None,
     });
+    let graphic = kition_film_engine::graphics::target_clip(session, &Value::Null);
     for sequence in session.project.sequences().filter_map(|item| session.project.sequence(item.id)) {
         for track in &sequence.video_tracks {
             for (index, clip) in track.items.iter().enumerate() {
                 if !matches!(session.project.item(clip.item).map(|item| &item.kind), Some(kition_film_engine::project::ItemKind::Graphic { .. })) {
                     continue;
                 }
-                let key = id(&json!(clip.id.0), "~followingClip");
-                out.push(ProjectedObject {
-                    id: key.clone(),
-                    ty: "PremiseFact".into(),
-                    fields: serde_json::Map::from_iter([
-                        ("key".into(), json!(key)),
-                        ("value".into(), json!(track.items.get(index.saturating_add(1)).map(|next| (next.id.0, next.start.0.to_string())))),
-                    ]),
-                    at: None,
-                });
+                // The selected clip or the topmost title at the playhead owns the indices.
+                // An empty list still owns the selection. Null belongs to another clip.
+                let layers = (graphic == Some(clip.id)).then_some(&session.state.graphic_layers);
+                let next = track.items.get(index.saturating_add(1)).map(|next| (next.id.0, next.start.0.to_string()));
+                for (name, value) in [("~followingClip", json!(next)), ("~graphicLayers", json!(layers))] {
+                    let key = id(&json!(clip.id.0), name);
+                    out.push(ProjectedObject {
+                        id: key.clone(),
+                        ty: "PremiseFact".into(),
+                        fields: serde_json::Map::from_iter([("key".into(), json!(key)), ("value".into(), value)]),
+                        at: None,
+                    });
+                }
             }
         }
     }
-    let facts = super::rests_fonts::derived(session, &[], &["fontUses".into()])
+    let request = Request::new(&[], ["fontUses", "metadataColumns", "mixerRoutes", "submixDependants"]);
+    let facts = super::rests_fonts::derived(session, &request)
         .into_iter()
-        .chain(super::rests_media::derived(session, &[], &["metadataColumns".into()]))
-        .chain(super::rests_effects::derived(session, &[], &["mixerRoutes".into(), "submixDependants".into()]));
+        .chain(super::rests_media::derived(session, &request))
+        .chain(super::rests_effects::derived(session, &request));
     for fact in facts {
         for (name, value) in fact.values {
-            // Null denotes the existing bounded mixer fallback, not a scoped pair.
-            if value.is_object() || name == "submixDependants" {
+            // Only a submix has a list of dependants. Keep empty lists for unused buses.
+            if value.is_object() || (name == "submixDependants" && value.is_array()) {
                 leaves(&mut out, &fact.id, &format!("~{name}"), &value);
             }
         }

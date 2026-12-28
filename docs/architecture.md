@@ -278,7 +278,9 @@ pub struct CommandSpec {
   `sequence.*`, `marker.*`, `timeline.*`, `effect.*`… Where the menus show a command is its
   spec's menu path, not its id (`sequence.new` is File ▸ New ▸ Sequence…).
 - `Session::execute(id, params)` finds the spec, checks `enabled`, runs it and appends it to the
-  journal.
+  journal. A command that would write the effects of a clip on a locked track (values, keyframes,
+  masks, colour, volume, Audio Mixing) is refused there before it runs: `effect_locks.rs` says whose
+  effects each command writes.
 - **Undo.** Edits go through `Session::edit(label, |project, state| …)` or
   `Session::edit_sequence(label, |seq, ctx, state| …)`. These clone the project, apply the closure,
   and on success push the old `Arc<Project>` with the label onto the undo stack (200 entries).
@@ -501,7 +503,8 @@ audioMixing.generateDucking   trigger clips' summed level (10 ms hops) → activ
 - **Ducking.** Sensitivity 0…10 maps to a threshold −20 − 4·s dBFS on the summed trigger signal (50 ms
   window); regions shorter than 100 ms are dropped and pauses under 250 ms bridged; each region gets a
   fade-down before it and a fade-up after it (`audio_dsp::ducking::duck_keyframes`), written as Volume
-  level keyframes that replace earlier ones.
+  level keyframes that replace earlier ones. A clip with no region keeps its keyframes: nothing is
+  written to it, and the answer gives it as `skipped`.
 - **Presets** (our own names and values) per type; user presets are saved in preferences
   (`audioMixing.userPresets`). Music remixing to a duration is Clip ▸ Remix (§5.1.3).
 - **Enhance Speech** is a DSP chain (high-pass, de-mud, presence and air EQ, expander, compressor), not a
@@ -606,7 +609,8 @@ frame (Y'CbCr/RGB + metadata) ─► source colour space: Interpret Footage over
 
 ```text
 clips ──sync (in | out | timecode[±hours] | marker | audio)──► anchors (media time ↔ common instant)
-  ├─ clip.synchronize        moves selected timeline clips (link groups together) onto the reference
+  ├─ clip.synchronize        lines selected timeline clips (link groups together) up with the reference;
+  │                          one that would cover it on its own track is refused
   ├─ clip.mergeClips         video + ≤16 audio clips → a merged-clip sequence
   └─ clip.addMulticam     cameras → a multi-camera source sequence (one video track per angle)
 multi-camera clip = nested source + TrackItem::multicam {enabled, angle}
@@ -691,9 +695,9 @@ file.export {format, path?, sequence?, preset?, codec?, settings?, timeSpan?, �
 ```
 
 `file.export`'s `format` is the file type (`mp4`, `mov`, `mxf`, `png`, `tif`, `bmp`, `gif`, `wav`,
-`aif`); `codec` picks the encoder inside a movie container (`mp4`: `h264` or `hevc`; `mov`: `prores`,
-`dnxhr`, `apv`, `mjpeg`, `h264` or `hevc`; `mxf`: `dnxhr`, `prores` or `h264`, and `opAtom` for
-OP-Atom). The encoders, as `ExportSettings.format` (presets, `export.queue.*`) names them:
+`aif`); `codec` picks the encoder inside a movie container (`mp4`: `h264`; `mov`: `prores`,
+`dnxhr`, `apv`, `mjpeg` or `h264`; `mxf`: `dnxhr`, `prores` or `h264`, and `opAtom` for
+OP-Atom). There is no H.265 encoder, so no list offers `hevc`. The encoders, as `ExportSettings.format` (presets, `export.queue.*`) names them:
 
 | Format | Encoder | Container |
 |---|---|---|
@@ -796,23 +800,20 @@ Agent guide: [agent/guide.md](../agent/guide.md).
 
 People discuss a project in comment threads (KitCommon CM-C): the shared `CommentThread` and
 `Comment` objects of the KDM, beside the project's content, never markers (a marker's comment is
-part of the edit). A thread is on clips (`{ ids: [clip, ...], page: sequence, point?: { x: seconds
-into the clip } }`, one or more clips of one sequence, following them) or at a time of a sequence
-(`{ page: sequence, point: { x: seconds } }`), stored by the KDM state's object ids; a caller may name
-them by the engine's (`clip:<id>`, `sequence:<id>`). A thread on clips shows at the earliest start of
-those still there (`comment.list` `clips`, `clip`, `time`) and loses its place (`orphaned`) only when
-all of them are gone; a moment stays at its time whatever happens to the clips around it. The
-binding runs `comment.list`, `comment.add`, `comment.reply`, `comment.edit`, `comment.resolve`,
-`comment.move` and `comment.delete` beside the engine's command table
-(`crates/engine/engine/src/comments.rs`, `bindings/wasm/src/comments.rs`): each write is one
-transaction of its caller and one undo step that takes back only the thread; a comment is written as
-its caller and only its author edits its text. Deleting and moving follow the one permission rule by
-the person's role (KitCommon CM-C12; the editor sets it, `setCommentRole`): one who may edit deletes
-and moves any comment or thread, one who may only comment only their own comments and a thread
-whose every comment is theirs, one who may only view changes nothing (`read-only`). `comment.add`,
-`comment.reply` and `comment.edit` keep the people the text mentions (`mentions`,
-`kdm.CommentMentions`, CM-C13), checked against the body; `comment.list` gives them back. A new thread takes no lease; a thread's commands hold
-`thread:<id>` with the comment permission (`kit.json` `collaboration`); they are the
+part of the edit). The commands are kition-sdk's shared ones (`kition_kit::comments`): `comment.list`,
+`comment.add`, `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move` and
+`comment.delete`, their parameters and answers, who a comment is by and who may change it (KitCommon
+CM-C12; the editor sets the person's role, `setCommentRole`), and the people its text mentions. Film
+gives the anchor (`FilmAnchors`, `crates/engine/engine/src/comments.rs`): a thread is on clips
+(`{ ids: [clip, ...], page: sequence }`, one or more clips of one sequence, following them) or at a time
+of a sequence (`{ page: sequence, time }`, a `kdm.Tick`; seconds for an agent), stored by the KDM
+state's object ids; a caller may name them by the engine's (`clip:<id>`, `sequence:<id>`). A thread on
+clips shows at the earliest start of those still there (`comment.list` `clips`, `clip`, `time`) and
+loses its place (`orphaned`) only when all of them are gone; a moment stays at its time whatever happens
+to the clips around it. The binding lists and runs them beside the engine's command table
+(`bindings/wasm/src/comments.rs`), an agent's with the ids it reads: each write is one transaction of its
+caller and one undo step that takes back only the thread. A new thread takes no lease; the commands of a
+thread, and of a comment in it, hold `thread:<id>` with the comment permission (`kit.json` `collaboration`); they are the
 `commentCommands` a person who may only comment runs on a read-only project (`web/src/engine.ts`).
 
 The editor shows the frame's comments button and panel. New Comment is in the panel, on the frame's

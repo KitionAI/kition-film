@@ -227,6 +227,30 @@ fn export_selection_project_and_ale() {
     assert!(doc.rows.iter().any(|r| r[0] == "Ambient_Score.wav" && r[1] == "A1A2"));
 }
 
+/// A project made of a selection has the comments on the sequences it holds, and none of the others'.
+#[test]
+fn a_project_of_a_selection_has_the_comments_on_its_sequences() {
+    let mut s = demo();
+    let main = s.state.active_sequence.unwrap();
+    let rough = s.project.sequences().find(|item| item.name == "Rough Cut").unwrap().id;
+    let clip = s.active_sequence().unwrap().video_tracks[0].items[0].id.0;
+    crate::comments::say(&mut s, clip, "On a clip");
+    crate::comments::say_on(&mut s, &json!({"page": format!("sequence:{}", main.0), "time": 381_024_000_000_i64}), "At a time");
+    crate::comments::say_on(&mut s, &json!({"page": format!("sequence:{}", rough.0), "time": 127_008_000_000_i64}), "Between us");
+    let dir = tmp_dir("export-sel-comments");
+    let path = dir.join("Selection.kfilm").to_string_lossy().to_string();
+    for (items, said) in [
+        (vec![main.0], vec!["At a time", "On a clip"]),
+        (vec![rough.0], vec!["Between us"]),
+        (vec![main.0, rough.0], vec!["At a time", "Between us", "On a clip"]),
+    ] {
+        s.execute("project.select", json!({"items": items})).unwrap();
+        s.execute("file.exportSelectionProject", json!({"path": path})).unwrap();
+        assert_eq!(crate::comments::said_in(&path), said, "{items:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn media_properties_settings_and_scratch_disks() {
     let dir = tmp_dir("props");

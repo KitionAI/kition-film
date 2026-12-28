@@ -3,6 +3,7 @@ use kition_film_engine::project::{ClipId, ItemId, ItemKind, TrackId, mixer::MAST
 use kition_film_engine::{Session, commands::with_links};
 use kition_kit::{Premise, Under};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 
 fn fields(id: u64, names: impl IntoIterator<Item = String>) -> Premise {
     Premise { id: json!(id), fields: Some(names.into_iter().collect()), positions: Some(Vec::new()), ..Default::default() }
@@ -552,6 +553,37 @@ fn graphic_placement(session: &Session, command: &str, params: &Value) -> Option
     Some(under)
 }
 
+// Naming a clip replaces the SDK's selection read. A missing layer can still
+// use that clip's selected layers. A named layer or layer list is independent.
+fn uses_graphic_selection(command: &str, params: &Value) -> bool {
+    match command {
+        "graphics.setText"
+        | "graphics.set"
+        | "graphics.setTextType"
+        | "graphics.deleteLayer"
+        | "graphics.arrangeLayer"
+        | "graphics.bringToFront"
+        | "graphics.bringForward"
+        | "graphics.sendBackward"
+        | "graphics.sendToBack"
+        | "graphics.pin"
+        | "graphics.setCharStyle" => !matches!(params.get("layer"), Some(Value::Number(_) | Value::String(_))),
+        "graphics.selectLayer" => {
+            params.get("keepSelection") == Some(&Value::Bool(true))
+                && params.get("layers").and_then(Value::as_array).is_some_and(|layers| layers.iter().any(Value::is_u64))
+        }
+        id if matches!(id, "graphics.resetAllParameters" | "graphics.align")
+            || id.starts_with("graphics.alignFrame.")
+            || id.starts_with("graphics.alignGroup.")
+            || id.starts_with("graphics.alignSelection.")
+            || id.starts_with("graphics.distribute") =>
+        {
+            !params.get("layers").is_some_and(Value::is_array)
+        }
+        _ => false,
+    }
+}
+
 fn graphic(session: &Session, command: &str, params: &Value) -> Option<Under> {
     if !command.starts_with("graphics.")
         || params.get("newClip").and_then(Value::as_bool) == Some(true)
@@ -581,6 +613,9 @@ fn graphic(session: &Session, command: &str, params: &Value) -> Option<Under> {
         source(session, target.item, &mut under);
     }
     under.premises.push(Premise::on(json!(target.item.0)).fields(["~sourceGraphic"]).positions(Vec::<String>::new()));
+    if params.get("clip").is_some_and(Value::is_number) && uses_graphic_selection(command, params) {
+        under.premises.push(Premise::on(json!(super::facts::id(&json!(clip.0), "~graphicLayers"))).fields(["value"]).positions(Vec::<String>::new()));
+    }
     if params.get("clip").is_none() {
         for selected in &session.state.selection {
             if let Some((_, selected)) = q.find_item(*selected) {
@@ -696,71 +731,74 @@ fn routing_values(item: &kition_film_engine::project::ProjectItem) -> Value {
     Value::Object(pairs)
 }
 
-pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<kition_kit::DerivedValues> {
-    if !names.is_empty()
-        && !names
-            .iter()
-            .any(|name| name == "sourceGraphic" || name == "sourceGraphicDefinition" || name == "mixerRoutes" || name == "submixDependants")
-    {
-        return Vec::new();
+/// Collect each bus's users in mixer order, including the master strip.
+fn submix_dependants(q: &kition_film_engine::project::Sequence) -> HashMap<TrackId, Vec<Value>> {
+    let mut users: HashMap<_, Vec<_>> = q.submix_tracks.iter().map(|bus| (bus.id, Vec::new())).collect();
+    if users.is_empty() {
+        return users;
     }
+    let strips = q.audio_tracks.iter().chain(&q.submix_tracks).map(|track| (track.id, &track.mixer));
+    for (id, mixer) in strips.chain(std::iter::once((MASTER_STRIP, &q.master_mixer))) {
+        let mut routes = HashMap::<TrackId, Vec<usize>>::new();
+        if let Some(output) = mixer.output {
+            routes.entry(output).or_default();
+        }
+        for (index, send) in mixer.sends.iter().enumerate() {
+            routes.entry(send.target).or_default().push(index);
+        }
+        for (bus, sends) in routes {
+            if let Some(strips) = users.get_mut(&bus) {
+                strips.push(json!({"strip":id.0, "output":mixer.output == Some(bus), "sends":sends}));
+            }
+        }
+    }
+    users
+}
+
+pub fn derived(session: &Session, request: &super::facts::Request<'_>) -> Vec<kition_kit::DerivedValues> {
     let mut values = Vec::new();
-    if names.is_empty() || names.iter().any(|name| name == "submixDependants") {
-        for q in session.project.sequences().filter_map(|item| item.as_sequence()) {
-            for bus in &q.submix_tracks {
-                if !ids.is_empty() && !ids.iter().any(|id| *id == json!(bus.id.0)) {
-                    continue;
-                }
-                let users: Vec<_> = q
-                    .strip_ids()
-                    .into_iter()
-                    .filter_map(|id| {
-                        let strip = q.strip(id)?;
-                        let sends: Vec<_> =
-                            strip.mixer.sends.iter().enumerate().filter(|(_, send)| send.target == bus.id).map(|(index, _)| index).collect();
-                        let output = strip.mixer.output == Some(bus.id);
-                        (output || !sends.is_empty()).then(|| json!({"strip":id.0,"output":output,"sends":sends}))
-                    })
-                    .collect();
+    if request.named("submixDependants") {
+        for q in session.project.items.values().filter_map(|item| item.as_sequence()) {
+            let mut users = submix_dependants(q);
+            for track in q.all_tracks().chain(&q.submix_tracks).filter(|track| request.wants(track.id.0)) {
+                let dependants = users.remove(&track.id).map_or(Value::Null, Value::Array);
                 values.push(kition_kit::DerivedValues {
-                    id: json!(bus.id.0),
-                    values: serde_json::Map::from_iter([("submixDependants".into(), json!(users))]),
+                    id: json!(track.id.0),
+                    values: serde_json::Map::from_iter([("submixDependants".into(), dependants)]),
                 });
             }
         }
     }
-    for item in session.project.items.values() {
-        if !ids.is_empty() && !ids.iter().any(|id| id.as_u64() == Some(item.id.0) || id.as_str().is_some_and(|id| id == item.id.0.to_string())) {
-            continue;
+    let graphic = request.named("sourceGraphic");
+    let definition = request.named("sourceGraphicDefinition");
+    let routes = request.named("mixerRoutes");
+    if !graphic && !definition && !routes {
+        return values;
+    }
+    let mut recipients = HashMap::<ItemId, Vec<u64>>::new();
+    if graphic && !session.project.source_graphics.is_empty() {
+        for q in session.project.items.values().filter_map(|item| item.as_sequence()) {
+            for clip in q.video_tracks.iter().flat_map(|track| &track.items) {
+                if session.project.source_graphics.contains_key(&clip.item) {
+                    recipients.entry(clip.item).or_default().push(clip.id.0);
+                }
+            }
         }
-        let source = session
-            .project
-            .source_graphics
-            .get(&item.id)
-            .map(|definition| {
-                let mut recipients: Vec<_> = session
-                    .project
-                    .sequences()
-                    .filter_map(|item| session.project.sequence(item.id))
-                    .flat_map(|q| &q.video_tracks)
-                    .flat_map(|track| &track.items)
-                    .filter(|clip| clip.item == item.id)
-                    .map(|clip| clip.id.0)
-                    .collect();
-                recipients.sort_unstable();
-                json!({"definition":definition,"recipients":recipients})
-            })
-            .unwrap_or(Value::Null);
+    }
+    for item in session.project.items.values().filter(|item| request.wants(item.id.0)) {
         let mut facts = serde_json::Map::new();
-        if names.is_empty() || names.iter().any(|name| name == "sourceGraphic") {
-            facts.insert("sourceGraphic".to_owned(), source);
+        if graphic {
+            let source = session.project.source_graphics.get(&item.id).map(|definition| {
+                let mut clips = recipients.remove(&item.id).unwrap_or_default();
+                clips.sort_unstable();
+                json!({"definition":definition, "recipients":clips})
+            });
+            facts.insert("sourceGraphic".to_owned(), source.unwrap_or(Value::Null));
         }
-        if names.is_empty() || names.iter().any(|name| name == "sourceGraphicDefinition") {
-            // make_track_item copies the definition, without reading the
-            // recipients that graphic editing must propagate to.
+        if definition {
             facts.insert("sourceGraphicDefinition".to_owned(), json!(session.project.source_graphics.get(&item.id)));
         }
-        if names.is_empty() || names.iter().any(|name| name == "mixerRoutes") {
+        if routes {
             facts.insert("mixerRoutes".to_owned(), routing_values(item));
         }
         values.push(kition_kit::DerivedValues { id: json!(item.id.0), values: facts });

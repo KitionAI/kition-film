@@ -21,7 +21,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use kition_film_project::{ClipId, Project, Sequence, TrackId, TrackKind};
+use kition_film_project::{ClipId, ItemId, Project, Sequence, TrackId, TrackKind};
 use kition_media_time::{Tick, TimeRange};
 
 use crate::{EngineError, Result, Session};
@@ -456,6 +456,7 @@ pub fn shuttle(s: &mut Session, p: &Value) -> Result<Value> {
     let slow = p.get("slow").and_then(Value::as_bool).unwrap_or(false);
     s.trim_play.around = None;
     if s.trim_play.dynamic.is_none() {
+        s.end_gesture();
         s.trim_play.dynamic = Some(DynamicTrim {
             before: s.project.clone(),
             applied: s.project.clone(),
@@ -610,6 +611,92 @@ fn rebased_before(current: &Arc<Project>, dynamic: &DynamicTrim) -> Result<Arc<P
         }
     }
     Ok(Arc::new(project))
+}
+
+/// The clips whose edges an edit point moves, each with the item it plays; `None` when one is missing.
+type TrimmedClips = Option<Vec<(ClipId, ItemId)>>;
+
+/// The clips each selected edit point moves.
+fn trimmed_clips(s: &Session) -> Vec<TrimmedClips> {
+    let seq = s.active_sequence();
+    let of = |seq: &Sequence, ep: &EditPoint| -> TrimmedClips {
+        let clips = match ep.kind {
+            TrimKind::Roll => roll_pair(seq, ep).map(|(left, right)| vec![left, right])?,
+            _ => vec![ep.clip],
+        };
+        clips.into_iter().map(|clip| Some((clip, seq.find_item(clip)?.1.item))).collect()
+    };
+    s.state.edit_points.iter().map(|ep| of(seq?, ep)).collect()
+}
+
+/// The trim being played, taken off the project by [`lift`] for [`put_back`].
+pub(crate) struct Lifted {
+    without: Arc<Project>,
+    with: Arc<Project>,
+    clips: Vec<TrimmedClips>,
+}
+
+/// Takes the trim being played off the project, for changes that follow the state without it
+/// ([`Session::without_trim`]). `None` when none is played, or what it trimmed was changed under it.
+pub(crate) fn lift(s: &mut Session) -> Option<Lifted> {
+    let without = rebased_before(&s.project, s.trim_play.dynamic.as_ref()?).ok()?;
+    let with = std::mem::replace(&mut s.project, without.clone());
+    Some(Lifted { without, with, clips: trimmed_clips(s) })
+}
+
+/// Puts the trim [`lift`] took off back: onto what the project has become meanwhile, as far as it
+/// goes there. It goes on from where it was. When it goes less far than the person had it, it holds
+/// there; when a clip it moves is gone, or another stands in its place, it ends and trims nothing
+/// else. Either is said, with how far they had moved it.
+pub(crate) fn put_back(s: &mut Session, lifted: Lifted) -> Result<()> {
+    if Arc::ptr_eq(&s.project, &lifted.without) {
+        s.project = lifted.with;
+        return Ok(());
+    }
+    let Some(want) = s.trim_play.dynamic.as_ref().map(|d| d.offset) else { return Ok(()) };
+    let rate = s.sequence_rate();
+    let frames = |moved: Tick| rate.frame_at(Tick(moved.0.abs())).saturating_mul(moved.0.signum());
+    if trimmed_clips(s) != lifted.clips {
+        if let Some(d) = s.trim_play.dynamic.take() {
+            s.state.trim_shift = d.shift_before;
+        }
+        s.bump();
+        s.error_toast(
+            "trim",
+            format!(
+                "The trim ended without trimming anything: somebody else moved, replaced or deleted a clip at its edit point. \
+                 You had moved it {:+} frame(s)",
+                frames(want)
+            ),
+        );
+        return Ok(());
+    }
+    if let Some(d) = s.trim_play.dynamic.as_mut() {
+        (d.before, d.applied, d.offset) = (s.project.clone(), s.project.clone(), Tick::ZERO);
+    }
+    // As inside `trim.tick`: its edits are no commands of their own.
+    s.exec_depth += 1;
+    let got = apply_dynamic(s, want);
+    s.exec_depth -= 1;
+    let got = got?;
+    if let Some(d) = s.trim_play.dynamic.as_mut() {
+        d.offset = got;
+        if got != want {
+            (d.at_limit, d.speed, d.anchor_offset) = (true, 0.0, got);
+        }
+    }
+    s.bump();
+    if got != want {
+        s.error_toast(
+            "trim",
+            format!(
+                "The trim holds at {:+} of the {:+} frame(s) you had moved it: somebody else changed the clips it moves",
+                frames(got),
+                frames(want)
+            ),
+        );
+    }
+    Ok(())
 }
 
 /// `trim.shuttleStop {clock?}` (K in trim mode): stop dynamic trimming and commit it as one undo

@@ -74,12 +74,12 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     }
     Some(answer)
 }
-pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<DerivedValues> {
-    if !ids.is_empty() && !ids.iter().any(|id| id == "project") {
+pub fn derived(session: &Session, request: &super::facts::Request<'_>) -> Vec<DerivedValues> {
+    if !request.key("project") {
         return Vec::new();
     }
     let mut values = serde_json::Map::new();
-    if names.is_empty() || names.iter().any(|name| name == "binNames") {
+    if request.named("binNames") {
         let mut names = std::collections::BTreeSet::new();
         let mut bins = vec![&session.project.root];
         while let Some(bin) = bins.pop() {
@@ -92,7 +92,7 @@ pub fn derived(session: &Session, ids: &[Value], names: &[String]) -> Vec<Derive
         }
         values.insert("binNames".into(), json!(names));
     }
-    if names.is_empty() || names.iter().any(|name| name == "subclipOptions") {
+    if request.named("subclipOptions") {
         values.insert("subclipOptions".into(), json!({"duration":session.prefs.timeline.still_image_duration}));
     }
     if values.is_empty() { Vec::new() } else { vec![DerivedValues { id: json!("project"), values }] }
