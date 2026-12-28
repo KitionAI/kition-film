@@ -627,7 +627,7 @@ features:
     status: partial
     paths: [web/src/timeline/thumbnailTiles.ts, web/src/timeline/thumbnails.ts, web/src/timeline/mediaQueue.ts, web/src/timeline/media.ts, web/src/timeline/ClipView.tsx, web/src/timeline/TimelinePanel.tsx, web/src/timeline/layout.ts, web/tests/thumbnails.mjs]
     gap: "A nested sequence shows its first and last frame, not a strip: its pictures change with every edit. A picture being decoded when a play starts is finished first (up to about a quarter of a second for a frame far from a keyframe). An open preview's new clips show their first frame only."
-    cases: [film.timeline.thumbnails/modes]
+    cases: [film.timeline.thumbnails/modes, regressions/issue-thumbnail-canvas]
     since: "2026-12-21"
   - id: film.monitor.picture-by-hand
     title: "On the Program picture by hand: a click selects the top-most video clip there; the selected clip's Motion box moves, scales (also non-uniformly, Uniform Scale off), rotates and moves its anchor point, live and one undo step per drag (effect.setParam merged by the drag's key), Escape undoing it, at any magnification and resolution; a Chinese title typed with the Type tool draws real glyphs, and the Properties panel styles it (font, size, fill, alignment, faux bold and italic)"
