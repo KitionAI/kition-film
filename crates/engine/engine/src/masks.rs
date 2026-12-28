@@ -470,9 +470,12 @@ fn joined_handles(path: &MaskPath, index: usize) -> Option<(Vec2, Vec2)> {
     let vertex = path.vertices.get(index)?;
     let (mut a, mut b) = (path.vertices[(index + n - 1) % n], path.vertices[(index + 1) % n]);
     let near = |x: Vec2, y: Vec2| (x - y).length() <= 1e-6 * (1.0 + y.length());
-    // A straight edge is split with a corner.
+    // A corner anywhere on a straight edge splits it.
     if vertex.is_corner() && a.t_out == Vec2::ZERO && b.t_in == Vec2::ZERO {
-        return near(vertex.p, a.p.lerp(b.p, 0.5)).then_some((Vec2::ZERO, Vec2::ZERO));
+        let (edge, along) = (b.p - a.p, vertex.p - a.p);
+        let long = edge.x * edge.x + edge.y * edge.y;
+        let share = if long > 0.0 { (along.x * edge.x + along.y * edge.y) / long } else { 0.0 };
+        return near(vertex.p, a.p.lerp(b.p, share.clamp(0.0, 1.0))).then_some((Vec2::ZERO, Vec2::ZERO));
     }
     (a.t_out, b.t_in) = (a.t_out * 2.0, b.t_in * 2.0);
     let was = middle_vertex(&a, &b);
@@ -558,13 +561,22 @@ fn remove_vertex(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad("mask.removeVertex", "a mask keeps at least 3 vertices"));
         }
         // A path with another number of vertices has other edges. It loses only a vertex that splits one,
-        // as adding a vertex left there: its outline stays.
-        for path in std::iter::once(&mut m.path.value).chain(m.path.keyframes.iter_mut().map(|k| &mut k.value)) {
+        // as adding a vertex left there: its outline stays. The keys with as many vertices as each other,
+        // which move from one to the next, all lose it or all keep it.
+        let splits = |path: &MaskPath| path.len() > 3 && joined_handles(path, vi).is_some();
+        let keys = m.path.keyframes.iter().filter_map(|k| if let ParamValue::Path(path) = &k.value { Some(path) } else { None });
+        let kept: std::collections::BTreeSet<usize> = keys.filter(|path| !splits(path)).map(MaskPath::len).filter(|n| *n != count).collect();
+        for path in m.path.keyframes.iter_mut().map(|k| &mut k.value) {
             if let ParamValue::Path(path) = path
-                && (path.len() == count || path.len() > 3 && joined_handles(path, vi).is_some())
+                && !kept.contains(&path.len())
             {
                 join_mask_edge(path, vi);
             }
+        }
+        if let ParamValue::Path(path) = &mut m.path.value
+            && (path.len() == count || splits(path))
+        {
+            join_mask_edge(path, vi);
         }
         Ok(())
     })?;

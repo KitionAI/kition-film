@@ -696,6 +696,42 @@ fn a_mask_vertex_that_is_deleted_again_leaves_the_keys_with_straight_edges() {
     }
 }
 
+/// Two keys that move from one to the other lose the vertex together or keep it together: with
+/// different numbers of vertices the first shape would hold until the second.
+#[test]
+fn a_mask_vertex_that_is_deleted_again_leaves_the_motion_between_other_keys() {
+    use kition_film_geom::Vec2;
+    use kition_film_project::mask::{MaskPath, MaskVertex};
+
+    // On the third key the first vertex is a quarter of the edge along, or off the edge.
+    for (x, y, counts) in [(350.0, 300.0, [3, 4, 4]), (350.0, 250.0, [3, 5, 5])] {
+        let (mut s, clip) = demo();
+        let seq = s.active_sequence().unwrap();
+        let (start, rate) = (seq.find_item(clip).unwrap().1.start, seq.settings.frame_rate);
+        s.set_playhead(start);
+        s.execute("mask.add", json!({"shape": "rect", "center": [400, 400], "size": [200, 200]})).unwrap();
+        s.execute("effect.toggleAnimation", json!({"clip": clip.0, "effect": "opacity", "mask": 0, "param": "path"})).unwrap();
+        for at in [10, 20] {
+            s.set_playhead(start + rate.tick_of(at));
+            s.execute("mask.translate", json!({"delta": [15, 0]})).unwrap();
+        }
+        let id = s.state.active_sequence.unwrap();
+        let sequence = std::sync::Arc::make_mut(&mut s.project).sequence_mut(id).unwrap();
+        let mask = &mut sequence.find_item_mut(clip).unwrap().1.effects.iter_mut().find(|e| e.effect == "opacity").unwrap().masks[0];
+        for (key, right, first) in [(1, 0.0, Vec2::new(400.0, 300.0)), (2, 100.0, Vec2::new(x + 100.0, y))] {
+            let corners = [Vec2::new(300.0 + right, 300.0), first, Vec2::new(500.0 + right, 300.0), Vec2::new(500.0 + right, 500.0)];
+            let vertices = corners.into_iter().chain([Vec2::new(300.0 + right, 500.0)]).map(MaskVertex::corner).collect();
+            mask.path.keyframes[key].value = kition_film_project::ParamValue::Path(MaskPath { vertices, closed: true });
+        }
+        s.set_playhead(start);
+        s.execute("mask.removeVertex", json!({"vertex": 1})).unwrap();
+        let mask = &s.active_sequence().unwrap().find_item(clip).unwrap().1.effects.iter().find(|e| e.effect == "opacity").unwrap().masks[0];
+        let found: Vec<_> = mask.path.keyframes.iter().map(|k| k.value.as_path().unwrap().len()).collect();
+        assert_eq!(found, counts);
+        assert!((mask.path_at(start + rate.tick_of(15)).vertices[0].p.x - 350.0).abs() < 1.0, "it moves");
+    }
+}
+
 /// A corner without handles splits an edge too, when its neighbours' handles lead straight to it:
 /// deleting it leaves the outline as it was.
 #[test]
