@@ -66,9 +66,12 @@ fn commands_are_listed_with_the_keys_the_person_chose() {
         let command = document.commands().into_iter().find(|command| command.id == id).unwrap();
         command.shortcut.into_iter().chain(command.more_shortcuts).collect::<Vec<_>>()
     };
+    // No key of its own, but one by the default preset, which others keep.
+    assert_eq!(keys(&document, "trim.applyDefaultTransition"), ["Shift+D"]);
     let default: Vec<_> = document.commands().into_iter().map(|command| (command.id, command.shortcut)).collect();
     document.execute("shortcut.loadPreset", json!({"name": kition_film_engine::shortcuts::FCP_PRESET})).unwrap();
     assert_eq!(keys(&document, "sequence.addEdit"), ["Cmd+B"]);
+    assert_eq!(keys(&document, "trim.applyDefaultTransition"), ["Shift+D"]);
     document.execute("shortcut.set", json!({"command": "sequence.addEdit", "keys": "Cmd+Shift+Y"})).unwrap();
     assert!(keys(&document, "sequence.addEdit").contains(&"Cmd+Shift+Y".to_owned()));
     document.execute("shortcut.clear", json!({"command": "sequence.addEdit"})).unwrap();

@@ -960,13 +960,11 @@ impl Shortcuts {
         self.bindings.iter().find(|b| b.command == id && b.panel.is_none()).map(|b| b.keys.clone())
     }
 
-    /// The application-wide keys, the menus' first, of the commands that have others than in Kition
-    /// Film Default: none for a command that lost its keys.
+    /// The application-wide keys, the menus' first, of the commands that have others than their
+    /// description says: a preset gives and takes keys, and so does the person. None for a command
+    /// that lost its keys.
     pub fn changed_keys(&self) -> BTreeMap<String, Vec<String>> {
-        if !self.modified && self.preset == DEFAULT_PRESET {
-            return BTreeMap::new();
-        }
-        let default = self.builtin(DEFAULT_PRESET).unwrap_or_default();
+        let default = self.base_defaults();
         let keys = |bindings: &[Binding], id: &str| -> Vec<String> {
             bindings.iter().filter(|b| b.command == id && b.panel.is_none()).map(|b| b.keys.clone()).collect()
         };

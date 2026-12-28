@@ -928,7 +928,7 @@ impl KitDocument for FilmDocument {
     /// reading no editor state. The person's editor (the page) lists only its own commands.
     fn commands(&self) -> Vec<KitCommand> {
         let mut commands = self.engine_commands();
-        // The keys the person chose: Kition leaves them to the editor.
+        // The keys the editor has now, by its preset or by the person: Kition leaves them to it.
         for (id, keys) in self.session.shortcuts.changed_keys() {
             if let Some(command) = commands.iter_mut().find(|command| command.id == id) {
                 let mut keys = keys.into_iter();
