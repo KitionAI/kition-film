@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.2026122821
+
 - Deleting a vertex that was added to an animated mask gives the outline of the other keyframes back.
   Keyframes with another number of vertices keep their outline too.
 - An agent's move to the next edit or gap is refused as out of date when a track was added or
