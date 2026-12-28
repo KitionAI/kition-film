@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-flatten-over-sound
+feature: film.multicam.edit
+intent: >-
+  Flatten spreads the sound of several cameras over the tracks below. It is refused, with the track's name,
+  while a clip is in the way there. It replaced that clip.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/multicam_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: multicam_tests::flatten_keeps_the_sound_on_the_tracks_below
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

@@ -892,6 +892,27 @@ async fn a_locked_track_is_not_deleted_with_what_is_on_it() {
     f.shutdown().await;
 }
 
+/// A locked track named with its clips took them along and left the picture linked to its sound.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_locked_track_named_with_its_clips_takes_what_is_linked_to_them() {
+    let f = film(24, 1).await;
+    let (v1, a1) = (f.track("V1").await, f.track("A1").await);
+    let (bars, card) = (import(&f, "bars.mp4").await, matte(&f).await);
+    let [shot, sound] = shoot(&f, &bars, &v1, 0.0, 1.0).await;
+    let next = place(&f, &card, &v1, 1.0, 1.0, 0.0).await;
+    lock(&f, &a1, true).await;
+    lock(&f, &v1, true).await;
+    let said = refused(&f, "edit.delete", json!({ "ids": [a1, sound] })).await;
+    assert!(said.contains(&shot.to_string()), "{said}");
+    lock(&f, &v1, false).await;
+    step(&f, "edit.delete", json!({ "ids": [a1, sound] })).await;
+    let q = sequence(&f);
+    let left: Vec<String> = q.video_tracks[0].items.iter().map(|clip| format!("clip:{}", clip.id.0)).collect();
+    assert_eq!(left, [next.to_string()]);
+    assert!(q.audio_tracks.iter().all(|t| format!("track:{}", t.id.0) != a1), "{q:?}");
+    f.shutdown().await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_delete_of_a_clip_there_is_none_of_is_refused_and_deletes_nothing() {
     let f = film(24, 1).await;

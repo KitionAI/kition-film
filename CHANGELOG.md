@@ -44,6 +44,7 @@
   too, unless it names every clip on the track.
 - Flatten keeps muted and disabled camera tracks silent and carries their volume into clip gain.
   It stops if mute or volume automation is active or the combined gain is out of range.
+  It stops too, and names the track, when another clip is where the sound of the next camera would go.
 - A frame hold on a sound keeps the same sample when you change speed, play backwards or seek.
 - The comments panel shows the time of an unnamed moment. A shared pin opens every thread there.
 

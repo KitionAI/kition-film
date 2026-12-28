@@ -1013,8 +1013,14 @@ fn delete(s: &mut Session, p: &Value) -> Res {
                     let named = |clip: ClipId| clips.iter().any(|(of, list)| *of == seq && list.contains(&clip.0));
                     let track = s.project.sequence(seq).and_then(|q| q.track(id));
                     let with_its_clips = track.is_some_and(|track| track.locked && track.items.iter().all(|clip| named(clip.id)));
+                    let on_it: Vec<ClipId> = track.filter(|_| with_its_clips).map(|t| t.items.iter().map(|c| c.id).collect()).unwrap_or_default();
                     let params = json!({ "track": id.0 });
                     if with_its_clips {
+                        // They go here, so what is linked to them is named for the clips' turn.
+                        let linked = with_links(s, &on_it);
+                        if let Some((_, list)) = clips.iter_mut().find(|(of, _)| *of == seq) {
+                            list.extend(linked.iter().map(|clip| clip.0).filter(|clip| !on_it.contains(&ClipId(*clip))));
+                        }
                         super::premises::as_editor(s, "sequence.deleteTrack", params, &[]);
                         s.edit_sequence("Delete Track", |q, _, _| {
                             q.video_tracks.retain(|track| track.id != id);

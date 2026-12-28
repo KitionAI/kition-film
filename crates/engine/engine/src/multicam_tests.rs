@@ -783,6 +783,35 @@ fn flatten_keeps_the_camera_mix() {
 }
 
 #[test]
+fn flatten_keeps_the_sound_on_the_tracks_below() {
+    let mut s = Session::default();
+    let cameras = s.execute("sequence.new", json!({"name": "Cameras", "video": 2, "audio": 2})).unwrap()["sequence"].clone();
+    let bars = s.execute("item.newBarsAndTone", json!({"duration": TICKS_PER_SECOND})).unwrap()["item"].clone();
+    for n in 1..=2 {
+        s.execute("timeline.place", json!({"item": bars, "track": format!("V{n}"), "audioTrack": format!("A{n}"), "time": 0})).unwrap();
+    }
+    s.edit_sequence("Cameras", |q, _, _| {
+        q.multicam = Some(q.cameras());
+        Ok(())
+    })
+    .unwrap();
+    s.execute("sequence.new", json!({"name": "Cut", "video": 2, "audio": 2})).unwrap();
+    let placed = s.execute("timeline.place", json!({"item": cameras, "track": "V1", "audioTrack": "A1", "time": 0})).unwrap();
+    let music = s.execute("timeline.place", json!({"item": bars, "track": "V2", "audioTrack": "A2", "time": 0})).unwrap();
+    let kept = s.active_sequence().unwrap().clone();
+    let why = s.execute("clip.multicamFlatten", json!({"clips": placed["clips"]})).unwrap_err().to_string();
+    assert!(why.contains("A2"), "{why}");
+    assert_eq!(*s.active_sequence().unwrap(), kept);
+    // Out of the way, the music stays and the cameras' sound takes its place.
+    let sound = kept.audio_tracks[1].items[0].id.0;
+    assert!(music["clips"].as_array().unwrap().contains(&json!(sound)));
+    s.execute("timeline.move", json!({"moves": [{"clip": sound, "track": "A2", "time": TICKS_PER_SECOND * 2}]})).unwrap();
+    s.execute("clip.multicamFlatten", json!({"clips": placed["clips"]})).unwrap();
+    let below = &s.active_sequence().unwrap().audio_tracks[1].items;
+    assert!(below.len() == 2 && below.iter().any(|clip| clip.id.0 == sound), "{below:?}");
+}
+
+#[test]
 fn flatten_replaces_with_camera_clips() {
     let (mut s, items, _, _) = mc_session("switch");
     s.execute("multicam.audioFollowsVideo", json!({"enabled": true})).unwrap();

@@ -887,6 +887,18 @@ fn flatten(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(EngineError::Other("select multi-camera clips to flatten".into()));
     }
     let project = s.project.clone();
+    // The sound of several cameras spreads over the tracks below the clip's own. What is there stays.
+    for (_, ti, it) in targets.iter().filter(|(kind, ..)| *kind == TrackKind::Audio) {
+        let spread = project.sequence(it.item).map_or(0, |nested| audible(nested, it).len());
+        for track in q.audio_tracks.iter().skip(ti + 1).take(spread.saturating_sub(1)) {
+            if track.items.iter().any(|clip| clip.start < it.end() && it.start < clip.end()) {
+                let label = edit::track_label(&q, track.id);
+                return Err(EngineError::Other(format!(
+                    "the cameras' sound needs {spread} audio tracks, and {label} has a clip there: move it first"
+                )));
+            }
+        }
+    }
     let media = s.media.clone();
     let n = targets.len();
     let ids = s.edit("Flatten Multi-Camera", |pr, st| {
