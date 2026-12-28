@@ -1149,7 +1149,11 @@ fn rotation_of(s: &Session, clip: u64) -> f64 {
 /// and leaves the engine's snapshot instead).
 fn assert_same_as_kdm_state(s: &mut Session) {
     let kdm_state = kdm_state_project(s);
-    assert!(same_content(&s.project, &kdm_state), "the project is the KDM state's");
+    let differ = || {
+        let json = |project| serde_json::to_value(kdm_model::normalize(project)).unwrap();
+        differences(&json(&s.project), &json(&kdm_state))
+    };
+    assert!(same_content(&s.project, &kdm_state), "the project is the KDM state's: {:?}", differ());
 }
 
 /// A tiny deterministic generator (no extra dependency).
