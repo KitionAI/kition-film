@@ -71,8 +71,15 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         } else if let Some(at) = q.audio_tracks.iter().position(|track| track.id == owner.id) {
             destinations.extend(q.audio_tracks.iter().skip(at).take(sources.len().max(1)).map(|track| track.id));
         }
+        // The cameras' faders and mutes go into the clips; without cameras every track that is not muted plays.
+        if owner.kind == TrackKind::Audio && source.multicam.is_none() {
+            answer.premises.extend(source.audio_tracks.iter().map(|track| leaf(track.id.0, &["props.muted"])));
+        }
         for track in sources {
             answer.premises.push(leaf(track.id.0, &["clips"]));
+            if track.kind == TrackKind::Audio {
+                answer.premises.push(leaf(track.id.0, &["props.enabled", "props.muted", "props.mixer", "volume"]));
+            }
             answer.premises.extend(track.items.iter().map(|clip| Premise::on(json!(clip.id.0))));
         }
     }

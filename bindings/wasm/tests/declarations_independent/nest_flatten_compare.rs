@@ -85,8 +85,15 @@ fn expected(project: &Project, seq: u64, command: &str, selected: &[u64], linked
             let at = q.audio_tracks.iter().position(|track| track.id == owner.id).unwrap();
             destinations.extend(q.audio_tracks.iter().skip(at).take(sources.len().max(1)).map(|track| track.id));
         }
+        if owner.kind == TrackKind::Audio && source.multicam.is_none() {
+            want.premises.extend(source.audio_tracks.iter().map(|track| leaf(track.id.0, &["props.muted"])));
+        }
         for track in sources {
             want.premises.push(leaf(track.id.0, &["clips"]));
+            // multicam.rs flatten_sound: the camera's fader, mute and automation go into its clips.
+            if track.kind == TrackKind::Audio {
+                want.premises.push(leaf(track.id.0, &["props.enabled", "props.muted", "props.mixer", "volume"]));
+            }
             want.premises.extend(track.items.iter().map(|clip| Premise::on(json!(clip.id.0))));
         }
     }
