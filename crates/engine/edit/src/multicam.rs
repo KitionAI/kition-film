@@ -6,7 +6,8 @@
 
 use std::collections::HashMap;
 
-use kition_film_project::{ClipId, ItemId, MulticamSel, Sequence, Track, TrackId, TrackItem};
+use kition_film_project::mixer::{FADER_MIN_DB, LANE_MUTE, LANE_VOLUME};
+use kition_film_project::{ClipId, ItemId, MulticamSel, Sequence, Track, TrackId, TrackItem, TrackKind};
 use kition_media_time::{Tick, TimeRange};
 
 use crate::{EditCtx, EditError, Result, remove_orphan_transitions, split_track_at};
@@ -149,6 +150,25 @@ pub fn record(seq: &mut Sequence, tracks: &[TrackId], source: ItemId, cuts: &[Cu
     points.len()
 }
 
+/// Carry the source fader on each piece, leaving the destination track and its other clips alone.
+fn flatten_sound(piece: &mut TrackItem, track: &Track, outer: &TrackItem) -> Result<()> {
+    if track.mixer.mode.reads() && [LANE_MUTE, LANE_VOLUME].iter().any(|key| track.lane(key).is_some_and(|p| p.is_animated())) {
+        return Err(EditError::Other(format!("can't flatten automated mute or volume on {}", track.name)));
+    }
+    piece.enabled &= outer.enabled && track.enabled && !track.muted && !outer.audio_mixing.as_ref().is_some_and(|mix| mix.mute);
+    // A fader at the bottom stays silent even when a later stage adds gain.
+    if track.volume <= FADER_MIN_DB || outer.gain <= FADER_MIN_DB {
+        piece.enabled = false;
+    } else if piece.gain > FADER_MIN_DB {
+        let gain = piece.gain + track.volume + outer.gain;
+        if gain <= FADER_MIN_DB || gain > 96.0 {
+            return Err(EditError::Other(format!("combined gain on {} is outside the clip gain range", track.name)));
+        }
+        piece.gain = gain;
+    }
+    Ok(())
+}
+
 /// The clips a multi-camera (or any nested) clip shows, as track items of the outer sequence:
 /// the parts of `source_track`'s items inside the clip's source range, moved to timeline time.
 /// Inner links are remapped through `links` (so a flattened video/audio pair stays linked).
@@ -160,6 +180,9 @@ pub fn flatten_items(outer: &TrackItem, source_track: &Track, ctx: &mut EditCtx,
     let range = TimeRange::from_bounds(outer.source_in, outer.source_out());
     let mut out = Vec::new();
     for mut it in source_track.items.iter().filter_map(|camera| crate::through::clip_item_to(camera, range)) {
+        if source_track.kind == TrackKind::Audio {
+            flatten_sound(&mut it, source_track, outer)?;
+        }
         it.start = outer.start + (it.start - range.start);
         it.id = ClipId(ctx.alloc());
         it.link = it.link.map(|l| *links.entry(l).or_insert_with(|| ctx.alloc()));

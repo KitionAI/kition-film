@@ -735,6 +735,61 @@ fn flatten_camera(reverse: bool, hold_filters: Option<bool>) -> (TrackItem, Trac
 }
 
 #[test]
+fn flatten_camera_sound_keeps_silence_and_gain() {
+    let mut fx = Fx::new();
+    let mut outer = fx.item(24, 24, 12);
+    outer.multicam = Some(multicam::default_sel(0));
+    outer.gain = 2.0;
+    let mut inner = fx.item(0, 48, 0);
+    inner.gain = -3.0;
+    let track = &mut fx.seq.audio_tracks[0];
+    track.items.push(inner);
+    for (enabled, muted, volume, heard) in
+        [(true, false, -6.0, true), (false, false, -6.0, false), (true, true, -6.0, false), (true, false, -96.0, false)]
+    {
+        (track.enabled, track.muted, track.volume) = (enabled, muted, volume);
+        let pieces = multicam::flatten_items(&outer, track, &mut Fx::ctx(&mut fx.next), &mut HashMap::new()).unwrap();
+        assert_eq!(pieces.len(), 1);
+        assert_eq!(pieces[0].enabled, heard);
+        if heard {
+            assert_eq!(pieces[0].gain, -7.0);
+        }
+        assert_eq!(track.items[0].gain, -3.0);
+    }
+    track.volume = 6.0;
+    track.items[0].gain = -96.0;
+    let pieces = multicam::flatten_items(&outer, track, &mut Fx::ctx(&mut fx.next), &mut HashMap::new()).unwrap();
+    assert_eq!(pieces[0].gain, -96.0);
+    track.items[0].gain = 90.0;
+    assert!(multicam::flatten_items(&outer, track, &mut Fx::ctx(&mut fx.next), &mut HashMap::new()).is_err());
+    track.items[0].gain = -95.0;
+    track.volume = -4.0;
+    assert!(multicam::flatten_items(&outer, track, &mut Fx::ctx(&mut fx.next), &mut HashMap::new()).is_err());
+}
+
+#[test]
+fn flatten_camera_sound_refuses_active_mixer_automation() {
+    use kition_film_project::ParamValue;
+
+    for lane in ["volume", "mute"] {
+        let mut fx = Fx::new();
+        let outer = fx.item(0, 24, 0);
+        let inner = fx.item(0, 24, 0);
+        let track = &mut fx.seq.audio_tracks[0];
+        track.items.push(inner);
+        let p = track.lane_mut(lane).unwrap();
+        p.put_keyframe(f(0), ParamValue::Float(0.0));
+        p.put_keyframe(f(12), ParamValue::Float(1.0));
+        assert!(multicam::flatten_items(&outer, track, &mut Fx::ctx(&mut fx.next), &mut HashMap::new()).is_err());
+        track.mixer.mode = kition_film_project::AutomationMode::Off;
+        track.volume = -3.0;
+        let pieces = multicam::flatten_items(&outer, track, &mut Fx::ctx(&mut fx.next), &mut HashMap::new()).unwrap();
+        assert_eq!(pieces[0].gain, -3.0);
+        assert!(pieces[0].enabled);
+    }
+}
+
+#[test]
 fn flatten_retimed_camera_keeps_the_visible_frames() {
     for reverse in [false, true] {
         let (outer, camera, piece) = flatten_camera(reverse, None);

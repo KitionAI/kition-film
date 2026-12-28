@@ -744,6 +744,45 @@ fn live_switch_recording_from_playback_clock() {
 }
 
 #[test]
+fn flatten_keeps_the_camera_mix() {
+    let mut s = Session::default();
+    let cameras = s.execute("sequence.new", json!({"name": "Cameras", "video": 3, "audio": 3})).unwrap()["sequence"].clone();
+    let bars = s.execute("item.newBarsAndTone", json!({"duration": TICKS_PER_SECOND})).unwrap()["item"].clone();
+    for n in 1..=3 {
+        s.execute("timeline.place", json!({"item": bars, "track": format!("V{n}"), "audioTrack": format!("A{n}"), "time": 0})).unwrap();
+    }
+    s.execute("timeline.setTrack", json!({"track": "A1", "enabled": false})).unwrap();
+    s.execute("timeline.setTrack", json!({"track": "A2", "muted": true})).unwrap();
+    s.execute("timeline.setTrack", json!({"track": "A3", "volume": -6.0})).unwrap();
+    s.edit_sequence("Cameras", |q, _, _| {
+        q.multicam = Some(q.cameras());
+        Ok(())
+    })
+    .unwrap();
+    s.execute("sequence.new", json!({"name": "Cut", "video": 1, "audio": 3})).unwrap();
+    let placed = s.execute("timeline.place", json!({"item": cameras, "track": "V1", "audioTrack": "A1", "time": 0})).unwrap();
+    let mix = |s: &Session| {
+        let source = s.media.provider(s.project.clone(), s.services.clone());
+        kition_film_render::audio::mix_sequence(&s.project, s.active_sequence().unwrap(), 4800, 256, &source).channels
+    };
+    let before = mix(&s);
+    assert!(before.iter().flatten().any(|v| v.abs() > 0.001));
+    s.execute("clip.multicamFlatten", json!({"clips": placed["clips"]})).unwrap();
+    let tracks = &s.active_sequence().unwrap().audio_tracks;
+    assert!(!tracks[0].items[0].enabled && !tracks[1].items[0].enabled);
+    assert_eq!(tracks[2].items[0].gain, -6.0);
+    assert_eq!(tracks[2].volume, 0.0);
+    let after = mix(&s);
+    assert_eq!(after.len(), before.len());
+    for (a, b) in after.iter().zip(&before) {
+        assert_eq!(a.len(), b.len());
+        assert!(a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-6));
+    }
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(mix(&s), before);
+}
+
+#[test]
 fn flatten_replaces_with_camera_clips() {
     let (mut s, items, _, _) = mc_session("switch");
     s.execute("multicam.audioFollowsVideo", json!({"enabled": true})).unwrap();

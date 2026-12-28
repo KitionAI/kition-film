@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-flatten-camera-sound
+feature: film.multicam.edit
+intent: >-
+  Flatten keeps disabled and muted camera tracks quiet. The track fader and the two
+  clip gains combine on each piece. A changing fader or mute stops the edit.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-edit
+      filter: flatten_camera_sound_
+  - cargo-test:
+      package: kition-film-engine
+      filter: multicam_tests::flatten_keeps_the_camera_mix
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"
