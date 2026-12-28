@@ -46,7 +46,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         return false;
     }
     let (source, reviewed) = if command.starts_with("project.") {
-        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/project_panel.rs")), 0x2d260b6fdbd16aad)
+        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/project_panel.rs")), 0x5e5e4485a921015a)
     } else if command.starts_with("mediaBrowser.") {
         (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/media_browser.rs")), 0x02b8d3fa178ef15f)
     } else if command.starts_with("preset.") {
