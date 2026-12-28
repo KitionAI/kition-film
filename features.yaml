@@ -493,7 +493,7 @@ features:
     paths: [crates/engine/engine/src/masks.rs, bindings/wasm/src/panels.rs, bindings/wasm/src/files.rs, bindings/wasm/src/sound.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-13, regressions/issue-19, film.effects.keyframes/save-reopen, regressions/issue-mask-second-key, regressions/issue-mask-curved-edge, regressions/issue-mask-straight-and-curved-keys]
+    cases: [regressions/issue-13, regressions/issue-19, film.effects.keyframes/save-reopen, regressions/issue-mask-second-key, regressions/issue-mask-curved-edge, regressions/issue-mask-vertex-added-and-deleted, regressions/issue-mask-straight-and-curved-keys]
     since: "2026-11-17"
   - id: film.color.grade
     title: "Colour grading, LUTs, colour spaces and scopes"

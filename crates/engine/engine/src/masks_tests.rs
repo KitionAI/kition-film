@@ -575,6 +575,40 @@ fn check_curved_mask_edge(after: usize, existing_key: bool) {
     assert_eq!(path_at(&mut s, edit), edited);
 }
 
+/// A vertex that is added and deleted again leaves the outline of the other keys as it was, and the
+/// path the mask has without keys. The handles beside it stayed half as long, and that path lost another
+/// vertex.
+#[test]
+fn a_mask_vertex_that_is_deleted_again_leaves_the_handles_as_they_were() {
+    for after in [0, 3] {
+        let (mut s, clip) = demo();
+        let seq = s.active_sequence().unwrap();
+        let start = seq.find_item(clip).unwrap().1.start;
+        let later = start + seq.settings.frame_rate.tick_of(10);
+        s.set_playhead(start);
+        s.execute("mask.add", json!({"shape": "ellipse", "center": [400, 400], "size": [200, 200]})).unwrap();
+        s.execute("effect.toggleAnimation", json!({"clip": clip.0, "effect": "opacity", "mask": 0, "param": "path"})).unwrap();
+        let paths = |s: &Session| {
+            let mask = &s.active_sequence().unwrap().find_item(clip).unwrap().1.effects.iter().find(|e| e.effect == "opacity").unwrap().masks[0];
+            (mask.path_at(start), mask.path.value.as_path().unwrap().clone())
+        };
+        let before = paths(&s);
+        s.set_playhead(later);
+        s.execute("mask.addVertex", json!({"after": after, "at": [460, 290]})).unwrap();
+        assert_eq!((paths(&s).0.len(), paths(&s).1.len()), (5, 5));
+        s.execute("mask.removeVertex", json!({"vertex": after + 1})).unwrap();
+        let now = paths(&s);
+        for (now, before) in [(now.0, before.0), (now.1, before.1)] {
+            assert_eq!(now.len(), before.len());
+            for (now, before) in now.vertices.iter().zip(&before.vertices) {
+                for (now, before) in [(now.p, before.p), (now.t_in, before.t_in), (now.t_out, before.t_out)] {
+                    assert!((now - before).length() < 1e-6, "after {after}: {now:?}, not {before:?}");
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn curved_mask_edge_when_creating_the_second_key() {
     check_curved_mask_edge(0, false);

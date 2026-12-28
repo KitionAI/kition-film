@@ -451,6 +451,35 @@ fn straight_mask_edge(path: &MaskPath, index: usize) -> bool {
     path.vertices[index - 1].t_out == Vec2::ZERO && path.vertices[index % path.vertices.len()].t_in == Vec2::ZERO
 }
 
+/// The vertex in the middle of the curve from `a` to `b`: De Casteljau subdivision at 1/2, with
+/// which half as long handles at `a` and `b` preserve both halves of the original cubic.
+fn middle_vertex(a: &MaskVertex, b: &MaskVertex) -> MaskVertex {
+    let c1 = a.p + a.t_out;
+    let c2 = b.p + b.t_in;
+    let middle = c1.lerp(c2, 0.5);
+    let left = a.p.lerp(c1, 0.5).lerp(middle, 0.5);
+    let right = middle.lerp(c2.lerp(b.p, 0.5), 0.5);
+    let p = left.lerp(right, 0.5);
+    MaskVertex { p, t_in: left - p, t_out: right - p }
+}
+
+/// Take vertex `index` out. When it only split a curve ([`split_mask_edge`]), its neighbours get the
+/// handles back that they had, and the outline stays.
+fn join_mask_edge(path: &mut MaskPath, index: usize) {
+    let n = path.vertices.len();
+    let Some(gone) = path.vertices.get(index).copied() else { return };
+    let (before, after) = ((index + n - 1) % n, (index + 1) % n);
+    let (mut a, mut b) = (path.vertices[before], path.vertices[after]);
+    (a.t_out, b.t_in) = (a.t_out * 2.0, b.t_in * 2.0);
+    let was = middle_vertex(&a, &b);
+    let near = |x: Vec2, y: Vec2| (x - y).length() <= 1e-6 * (1.0 + y.length());
+    if near(gone.p, was.p) && near(gone.p + gone.t_in, was.p + was.t_in) && near(gone.p + gone.t_out, was.p + was.t_out) {
+        path.vertices[before].t_out = a.t_out;
+        path.vertices[after].t_in = b.t_in;
+    }
+    path.vertices.remove(index);
+}
+
 /// Insert a matching vertex on an unedited key. `straight` when the edge is straight on every
 /// unedited key: the vertex is then a corner. Otherwise all of them are cut as curves, a straight
 /// one too, so that the shapes between two keys stay as they were.
@@ -463,16 +492,9 @@ fn split_mask_edge(path: &mut MaskPath, index: usize, straight: bool) {
         return;
     }
 
-    // De Casteljau subdivision at 1/2 preserves both halves of the original cubic.
-    let c1 = a.p + a.t_out;
-    let c2 = b.p + b.t_in;
-    let middle = c1.lerp(c2, 0.5);
-    let left = a.p.lerp(c1, 0.5).lerp(middle, 0.5);
-    let right = middle.lerp(c2.lerp(b.p, 0.5), 0.5);
-    let p = left.lerp(right, 0.5);
     path.vertices[index - 1].t_out = a.t_out * 0.5;
     path.vertices[next].t_in = b.t_in * 0.5;
-    path.vertices.insert(index, MaskVertex { p, t_in: left - p, t_out: right - p });
+    path.vertices.insert(index, middle_vertex(&a, &b));
 }
 
 fn add_vertex(s: &mut Session, p: &Value) -> Result<Value> {
@@ -499,6 +521,14 @@ fn add_vertex(s: &mut Session, p: &Value) -> Result<Value> {
                 split_mask_edge(other, i, straight);
             }
         }
+        // The path for when there are no keys has the same vertices: deleting one takes it from there too.
+        if !m.path.keyframes.is_empty()
+            && let ParamValue::Path(still) = &mut m.path.value
+            && !still.vertices.is_empty()
+        {
+            let i = index(still);
+            split_mask_edge(still, i, straight_mask_edge(still, i));
+        }
         path.vertices.insert(index(&path), MaskVertex::corner(at));
         set_path_at(m, t, path);
         Ok(())
@@ -512,12 +542,7 @@ fn remove_vertex(s: &mut Session, p: &Value) -> Result<Value> {
         if m.path_at(t).len() <= 3 {
             return Err(bad("mask.removeVertex", "a mask keeps at least 3 vertices"));
         }
-        let drop = |path: &mut MaskPath| {
-            if vi < path.vertices.len() {
-                path.vertices.remove(vi);
-            }
-        };
-        drop_all(m, t, drop);
+        drop_all(m, t, |path| join_mask_edge(path, vi));
         Ok(())
     })?;
     Ok(Value::Null)

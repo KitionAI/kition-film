@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-mask-vertex-added-and-deleted
+feature: film.effects.keyframes
+intent: >-
+  A vertex added to an animated mask and deleted again leaves the outline of the other keyframes, and
+  the path the mask has without keyframes, as they were. The handles beside it stayed half as long.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/masks_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: masks_tests::a_mask_vertex_that_is_deleted_again
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"

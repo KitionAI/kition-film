@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Deleting a vertex that was added to an animated mask gives the outline of the other keyframes back.
 - An auto-saved copy keeps what a newer version added to the file, as saving does.
 - Flatten keeps the timing of effects and masks on a reversed camera. It stops
   if the clip and its camera both change the same fixed effect.
