@@ -56,3 +56,23 @@ fn edit_original_is_a_read_command_with_an_output() {
     assert!(!command.mutates, "edit.editOriginal changes nothing");
     assert!(command.output_schema.is_some(), "edit.editOriginal declares {{paths}}");
 }
+
+/// Kition reads the keys of the commands here, and takes its own shortcuts only where the editor has
+/// no use for them. With another preset, or a key the person set, it still had the default ones.
+#[test]
+fn commands_are_listed_with_the_keys_the_person_chose() {
+    let mut document = project();
+    let keys = |document: &FilmDocument, id: &str| {
+        let command = document.commands().into_iter().find(|command| command.id == id).unwrap();
+        command.shortcut.into_iter().chain(command.more_shortcuts).collect::<Vec<_>>()
+    };
+    let default: Vec<_> = document.commands().into_iter().map(|command| (command.id, command.shortcut)).collect();
+    document.execute("shortcut.loadPreset", json!({"name": kition_film_engine::shortcuts::FCP_PRESET})).unwrap();
+    assert_eq!(keys(&document, "sequence.addEdit"), ["Cmd+B"]);
+    document.execute("shortcut.set", json!({"command": "sequence.addEdit", "keys": "Cmd+Shift+Y"})).unwrap();
+    assert!(keys(&document, "sequence.addEdit").contains(&"Cmd+Shift+Y".to_owned()));
+    document.execute("shortcut.clear", json!({"command": "sequence.addEdit"})).unwrap();
+    assert!(keys(&document, "sequence.addEdit").is_empty());
+    document.execute("shortcut.loadPreset", json!({"name": kition_film_engine::shortcuts::DEFAULT_PRESET})).unwrap();
+    assert_eq!(document.commands().into_iter().map(|command| (command.id, command.shortcut)).collect::<Vec<_>>(), default);
+}

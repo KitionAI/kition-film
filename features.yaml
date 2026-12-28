@@ -554,6 +554,7 @@ features:
     priority: P2
     status: partial
     commands: [prefs.get, prefs.set, prefs.reset, perf.stats, command.list, state.inspect, prefs.schema, shortcut.registerExternal, shortcut.list, shortcut.get, shortcut.set, shortcut.clear, shortcut.undo, shortcut.redo, shortcut.conflicts, shortcut.forKey, shortcut.resolve, shortcut.presets, shortcut.loadPreset, shortcut.savePreset, shortcut.deletePreset, shortcut.export, shortcut.import, shortcut.audit, event.list, event.clear, help.systemReport]
+    cases: [regressions/issue-chosen-keys-reach-the-host]
     paths: [crates/engine/engine/src/shortcuts.rs, bindings/wasm/src/files.rs, bindings/wasm/src/prefs.rs, crates/engine/engine/src/panels.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."

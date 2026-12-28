@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-chosen-keys-reach-the-host
+feature: film.app.shortcuts
+intent: >-
+  The list of commands Kition reads names the keys of the preset the person chose, or set by hand. It
+  named the default ones, so Kition took a key the editor used, and left it one it did not use.
+layer: gate
+source: { kind: synthetic, from: bindings/wasm/tests/commands_described.rs, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: commands_described, filter: commands_are_listed_with_the_keys_the_person_chose }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-27"

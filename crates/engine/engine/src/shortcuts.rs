@@ -960,6 +960,22 @@ impl Shortcuts {
         self.bindings.iter().find(|b| b.command == id && b.panel.is_none()).map(|b| b.keys.clone())
     }
 
+    /// The application-wide keys, the menus' first, of the commands that have others than in Kition
+    /// Film Default: none for a command that lost its keys.
+    pub fn changed_keys(&self) -> BTreeMap<String, Vec<String>> {
+        if !self.modified && self.preset == DEFAULT_PRESET {
+            return BTreeMap::new();
+        }
+        let default = self.builtin(DEFAULT_PRESET).unwrap_or_default();
+        let keys = |bindings: &[Binding], id: &str| -> Vec<String> {
+            bindings.iter().filter(|b| b.command == id && b.panel.is_none()).map(|b| b.keys.clone()).collect()
+        };
+        let ids = self.bindings.iter().map(|b| &b.command).chain(default.iter().map(|b| &b.command));
+        let ids: std::collections::BTreeSet<String> = ids.cloned().collect();
+        let changed = ids.into_iter().map(|id| (keys(&self.bindings, &id), keys(&default, &id), id));
+        changed.filter(|(now, before, _)| now != before).map(|(now, _, id)| (id, now)).collect()
+    }
+
     /// The command a chord runs with `panel` focused (panel shortcuts first).
     pub fn resolve(&self, chord: &Chord, panel: Option<&str>, p: Platform) -> Option<&Binding> {
         let eff = chord.effective(p);
