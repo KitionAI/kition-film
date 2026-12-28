@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An auto-saved copy keeps what a newer version added to the file, as saving does.
 - Flatten keeps the timing of effects and masks on a reversed camera. It stops
   if the clip and its camera both change the same fixed effect.
 - A trim keeps playing when the file is read again. Undo takes back the whole trim

@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-backup-keeps-unknown-entries
+feature: film.file.projects
+intent: >-
+  An auto-save, the journal kept for recovery and the project file auto-save writes over keep the
+  entries of the file this version does not know. They were written without them.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/autosave_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "autosave_tests::what_auto_save_writes_has_the_unknown_entries_of_the_file"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"

@@ -201,10 +201,16 @@ pub fn encode_project(project: &Project) -> Result<Vec<u8>> {
     encode_as(project, None, None)
 }
 
-/// [`encode_project`] under the document id `doc_id` (a new one when `None`) and with `comments`: a
-/// backup of a project written apart from its KDM state (the engine's auto-save) keeps the project's
-/// identity and what people wrote on it ([`FilmSession::comments`]).
+/// [`encode_project`] under the document id `doc_id` (a new one when `None`) and with `comments`
+/// ([`FilmSession::comments`]).
 pub fn encode_as(project: &Project, doc_id: Option<&str>, comments: Option<&Comments>) -> Result<Vec<u8>> {
+    encode_backup(project, doc_id, comments, None)
+}
+
+/// [`encode_as`] for a backup of a project written apart from its KDM state (the engine's auto-save):
+/// it keeps the project's identity, what people wrote on it, and what else its file holds (`base`, as
+/// [`save_file`] takes it).
+pub fn encode_backup(project: &Project, doc_id: Option<&str>, comments: Option<&Comments>, base: Option<&FileBase>) -> Result<Vec<u8>> {
     let doc = match doc_id {
         Some(id) => DocId::parse(id)?,
         None => DocId::new(),
@@ -215,7 +221,7 @@ pub fn encode_as(project: &Project, doc_id: Option<&str>, comments: Option<&Comm
     if let Some(comments) = comments {
         session.take_kept_comments(comments)?;
     }
-    save_file(&session, None)
+    save_file(&session, base)
 }
 
 /// `project` as the package of a document whose id and object ids follow from the content alone,

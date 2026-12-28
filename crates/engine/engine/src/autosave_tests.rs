@@ -215,6 +215,43 @@ fn what_auto_save_writes_has_the_comments() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+/// What this version does not know in a file is in no project either: an auto-save, the recovery journal
+/// and the project file auto-save writes over all keep it.
+#[test]
+fn what_auto_save_writes_has_the_unknown_entries_of_the_file() {
+    use kition_film_format::container;
+    let d = temp_dir("unknown");
+    let proj = d.join("later.kfilm").to_string_lossy().to_string();
+    let entry = ("later/notes.bin".to_owned(), b"made by a later version".to_vec());
+    let mut made = demo();
+    made.execute("file.saveAs", json!({"path": proj})).unwrap();
+    let mut parts = container::read(&std::fs::read(&proj).unwrap()).unwrap();
+    parts.extra.push(entry.clone());
+    std::fs::write(&proj, container::write(&parts).unwrap()).unwrap();
+
+    let mut s = Session::default();
+    start(&mut s, &d);
+    s.execute("file.open", json!({"path": proj})).unwrap();
+    s.execute("timeline.setTrack", json!({"track": "V1", "name": "Picture"})).unwrap();
+    let holds = |path: &str| {
+        let parts = container::read(&std::fs::read(path).unwrap()).unwrap();
+        assert!(parts.extra.contains(&entry), "{path}");
+    };
+    let rev = s.revision;
+    wait_for("journal", || journaled(&mut s) == rev);
+    holds(&s.persistence.as_ref().unwrap().session_dir.join("snapshot.kfilm").to_string_lossy());
+    s.execute("prefs.set", json!({"key": "autoSave.saveCurrentProject", "value": true})).unwrap();
+    let saved = s.execute("file.autoSaveNow", json!({})).unwrap();
+    holds(saved["path"].as_str().unwrap());
+    wait_for("project saved", || {
+        s.poll_persistence();
+        !s.is_dirty()
+    });
+    holds(&proj);
+    s.shutdown();
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 /// A state whose comments cannot be read is not written without them: the last whole one stays, the
 /// editor is told, once, and the next change tries again.
 #[test]

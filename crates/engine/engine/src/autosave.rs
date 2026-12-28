@@ -659,12 +659,14 @@ struct Snapshot {
     doc_id: Option<String>,
     /// Its comments, which the project does not hold ([`crate::comments`]).
     comments: Option<kdm_model::Comments>,
+    /// What else the file it was opened from holds.
+    base: Option<kdm_model::file::FileBase>,
 }
 
 impl Snapshot {
     /// The project file of this state, as `file.save` writes it.
     fn encode(&self) -> Result<Vec<u8>, String> {
-        kdm_model::file::encode_as(&self.project, self.doc_id.as_deref(), self.comments.as_ref()).map_err(|e| e.to_string())
+        kdm_model::file::encode_backup(&self.project, self.doc_id.as_deref(), self.comments.as_ref(), self.base.as_ref()).map_err(|e| e.to_string())
     }
 }
 
@@ -801,8 +803,9 @@ impl Persistence {
         path: Option<String>,
         doc_id: Option<String>,
         comments: Option<kdm_model::Comments>,
+        base: Option<kdm_model::file::FileBase>,
     ) {
-        let _ = self.tx.send(Msg::Dirty(Box::new(Snapshot { project, revision, path, doc_id, comments })));
+        let _ = self.tx.send(Msg::Dirty(Box::new(Snapshot { project, revision, path, doc_id, comments, base })));
     }
 
     pub(crate) fn send_clean(&self) {

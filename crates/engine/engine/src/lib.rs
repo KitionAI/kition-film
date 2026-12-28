@@ -878,7 +878,7 @@ impl Session {
         let Some(p) = self.persistence.as_mut() else { return };
         match comments {
             Ok(comments) => {
-                p.send_dirty(self.project.clone(), self.revision, self.path.clone(), doc, comments);
+                p.send_dirty(self.project.clone(), self.revision, self.path.clone(), doc, comments, self.file_base.clone());
                 (p.last_sent, p.unread) = (Some(cur), None);
             }
             Err(why) => {
