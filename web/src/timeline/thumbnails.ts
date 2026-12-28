@@ -31,12 +31,13 @@ export const STRIP_BYTES = 64 * 1024 * 1024
  * The Timeline's head thumbnails (upstream `app.thumbnail(…, 160)`): `itemFrame` at the asked width
  * (160 × device scale), through the shared one-in-flight queue, kept in an LRU of `max`. A sequence
  * item keeps only its newest revision's frame, shown while a newer one loads. A frame the engine
- * cannot give (no picture) is kept as null, so it is not asked again. `release` frees an evicted
- * picture's memory. Another cache on the same queue names itself (`prefix`), so its requests never
- * join this one's: their keys' frames may mean other times. `weigh` says what a picture counts for
- * against `max` (1 each without it); `later` sends its requests once no other waits.
+ * cannot give (no picture) is kept as null, so it is not asked again. If the decoder cannot
+ * allocate a surface, it returns undefined to keep the previous picture and allow another request.
+ * `release` frees an evicted picture's memory. Each cache on the queue has its own `prefix` because
+ * a frame can refer to different times. `weigh` gives a picture's cost against `max` (1 by default).
+ * `later` defers its requests until no others are waiting.
  */
-export function createThumbnails<V>({ invoke, queue, max = THUMBNAIL_BUDGET, decode, release, weigh, later = false, prefix = '' }: { invoke: EngineInvoke; queue: MediaQueue; max?: number; decode: (bytes: Uint8Array) => V; release?: (value: V) => void; weigh?: (value: V) => number; later?: boolean; prefix?: string }) {
+export function createThumbnails<V>({ invoke, queue, max = THUMBNAIL_BUDGET, decode, release, weigh, later = false, prefix = '' }: { invoke: EngineInvoke; queue: MediaQueue; max?: number; decode: (bytes: Uint8Array) => V | undefined; release?: (value: V) => void; weigh?: (value: V) => number; later?: boolean; prefix?: string }) {
   const cache = createRevisionCache<V | null>(max, (value) => {
     if (value != null) release?.(value)
   }, weigh ? (value) => (value == null ? 1 : weigh(value)) : undefined)
@@ -59,12 +60,13 @@ export function createThumbnails<V>({ invoke, queue, max = THUMBNAIL_BUDGET, dec
       return queue.want(
         prefix ? `${prefix}:${thumbnailKey(spec)}` : thumbnailKey(spec),
         async (live) => {
-          let image: V | null = null
+          let image: V | null | undefined
           try {
             image = decode((await invoke('itemFrame', spec.item, spec.seconds, spec.width)) as Uint8Array)
           } catch {
             image = null
           }
+          if (image === undefined) return
           if (live()) cache.set(base, spec.revision, image)
           else if (image != null) release?.(image)
         },
@@ -79,15 +81,30 @@ export function createThumbnails<V>({ invoke, queue, max = THUMBNAIL_BUDGET, dec
 export type Thumbnails<V> = ReturnType<typeof createThumbnails<V>>
 
 /** `itemFrame`'s answer (`[width u32 LE][height u32 LE]` then RGBA) as a canvas to draw from. */
-export function frameCanvas(bytes: Uint8Array): HTMLCanvasElement {
+export function frameCanvas(bytes: Uint8Array): HTMLCanvasElement | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const width = view.getUint32(0, true)
   const height = view.getUint32(4, true)
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  canvas.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer as ArrayBuffer, bytes.byteOffset + 8, width * height * 4), width, height), 0, 0)
-  return canvas
+  const pixels = new ImageData(new Uint8ClampedArray(bytes.buffer as ArrayBuffer, bytes.byteOffset + 8, width * height * 4), width, height)
+  // Retry once with the same pixels. A detached canvas without a usable
+  // context has dimensions but would draw a transparent thumbnail.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    try {
+      const context = canvas.getContext('2d')
+      if (context) {
+        context.putImageData(pixels, 0, 0)
+        if (!context.isContextLost?.()) return canvas
+      }
+    } catch (error) {
+      // A rejected canvas operation can also report a DOMException.
+      if (!(error instanceof DOMException)) throw error
+    }
+    releaseCanvas(canvas)
+  }
+  return undefined
 }
 
 /** Frees an evicted canvas's pixels at once (WebKit keeps a detached canvas's backing store until it is collected). */

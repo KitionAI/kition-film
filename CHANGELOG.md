@@ -33,6 +33,10 @@
   uniquely identifiable survivor. Otherwise the selection clears. A reread refuses a
   replacement or a moved selection even when the number of masks stays the same.
 
+- Project posters and Timeline thumbnails retry a frame when the browser cannot create its drawing
+  surface. If the retry fails, the previous picture stays available and reopening the view can
+  load the frame again.
+
 ## 0.2.2026122801
 
 - The comment commands are the ones of every kit: `comment.add` and `comment.reply` answer `{id}`, the id of the

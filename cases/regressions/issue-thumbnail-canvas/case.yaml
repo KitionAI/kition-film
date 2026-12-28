@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-thumbnail-canvas
+feature: film.timeline.thumbnails
+intent: >-
+  The Project panel and Timeline share thumbnail decoding. If a detached
+  canvas cannot accept a frame, keep the previous picture while retrying
+  and leave the frame available to request again. Never cache a blank
+  canvas for a valid picture. A clip with no picture still uses its icon.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: web/tests/scenarios/project-thumbnails.spec.mjs, license: owned }
+input: []
+steps:
+  - exec: { cmd: [node, --test, web/src/timeline/thumbnails.test.mjs] }
+  - exec: { cmd: [pnpm, --dir, web, exec, playwright, test, tests/scenarios/project-thumbnails.spec.mjs, --project=webkit, -g, "unavailable thumbnail canvas"] }
+expected:
+  - { actual: out:exec, compare: exit, value: 0 }
+tags: [browser]
+requires: [webkit]
+timeout_s: 60
+since: "2026-12-28"

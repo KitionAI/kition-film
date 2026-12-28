@@ -69,3 +69,37 @@ for (const subclip of [false, true]) {
     await showColor(film, item, colors[4])
   })
 }
+
+for (const untilRemount of [false, true]) {
+  const duration = untilRemount ? 'until remount' : 'on the first attempt'
+  test(`an unavailable thumbnail canvas ${duration} does not blank a new poster`, async ({ film }, testInfo) => {
+    const colors = [[255, 0, 0], [0, 0, 255], [0, 255, 0]]
+    const item = await coloredMedia(film, testInfo, colors, 24)
+    await film.command('project.view.set', { view: 'icon' })
+    await film.command('clip.setPosterFrame', { id: item, time: TICKS / 24 })
+    await showColor(film, item, colors[1])
+
+    // Interrupt decoding of the 64 by 36 source. Leave the monitor and the visible card alone.
+    const card = film.kit.getByTestId(`film-project-thumb-${item}`)
+    await card.evaluate((node, blocked) => {
+      const original = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+        if (!node.isConnected) HTMLCanvasElement.prototype.getContext = original
+        else if (kind === '2d' && !this.isConnected && this.width === 64 && this.height === 36) {
+          node.dataset.denied = '1'
+          if (blocked) throw new DOMException('Surface unavailable', 'InvalidStateError')
+          HTMLCanvasElement.prototype.getContext = original
+          return null
+        }
+        return original.call(this, kind, ...args)
+      }
+    }, untilRemount)
+    await film.command('clip.setPosterFrame', { id: item, time: 2 * TICKS / 24 })
+    await expect(card).toHaveAttribute('data-denied', '1')
+    if (!untilRemount) await showColor(film, item, colors[2])
+    await film.command('project.view.set', { view: 'list' })
+    await expect(card).toHaveCount(0)
+    await film.command('project.view.set', { view: 'icon' })
+    await showColor(film, item, colors[2])
+  })
+}
