@@ -19,7 +19,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/commands.rs")) == 0xd73e19656bdbde26
         && hash(include_str!("../../../../crates/engine/engine/src/project_tools.rs")) == 0x74c8bc23390ff351
-        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0xb8a2777bb942c0a8
+        && hash(include_str!("../../../../crates/engine/engine/src/lib.rs")) == 0x849add39d6c1ea59
         && hash(include_str!("../../../../crates/engine/engine/src/transcript.rs")) == 0x3bce1856f343a0ac
         && hash(include_str!("../../../../crates/engine/engine/src/sequence_extras.rs")) == 0x2d80fd2b9ebefcc5
 }

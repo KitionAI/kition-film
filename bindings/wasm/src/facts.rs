@@ -273,22 +273,26 @@ pub fn objects(session: &Session) -> Vec<ProjectedObject> {
         fields: serde_json::Map::from_iter([("items".into(), json!(items))]),
         at: None,
     });
+    let graphic = kition_film_engine::graphics::target_clip(session, &Value::Null);
     for sequence in session.project.sequences().filter_map(|item| session.project.sequence(item.id)) {
         for track in &sequence.video_tracks {
             for (index, clip) in track.items.iter().enumerate() {
                 if !matches!(session.project.item(clip.item).map(|item| &item.kind), Some(kition_film_engine::project::ItemKind::Graphic { .. })) {
                     continue;
                 }
-                let key = id(&json!(clip.id.0), "~followingClip");
-                out.push(ProjectedObject {
-                    id: key.clone(),
-                    ty: "PremiseFact".into(),
-                    fields: serde_json::Map::from_iter([
-                        ("key".into(), json!(key)),
-                        ("value".into(), json!(track.items.get(index.saturating_add(1)).map(|next| (next.id.0, next.start.0.to_string())))),
-                    ]),
-                    at: None,
-                });
+                // The selected clip or the topmost title at the playhead owns the indices.
+                // An empty list still owns the selection. Null belongs to another clip.
+                let layers = (graphic == Some(clip.id)).then_some(&session.state.graphic_layers);
+                let next = track.items.get(index.saturating_add(1)).map(|next| (next.id.0, next.start.0.to_string()));
+                for (name, value) in [("~followingClip", json!(next)), ("~graphicLayers", json!(layers))] {
+                    let key = id(&json!(clip.id.0), name);
+                    out.push(ProjectedObject {
+                        id: key.clone(),
+                        ty: "PremiseFact".into(),
+                        fields: serde_json::Map::from_iter([("key".into(), json!(key)), ("value".into(), value)]),
+                        at: None,
+                    });
+                }
             }
         }
     }

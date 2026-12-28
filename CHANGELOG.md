@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+- Deleting the active sequence or undoing its creation returns to the last open Timeline tab.
+  If no tabs remain, the Timeline stays empty. Previously the next edit could land on a
+  sequence whose tab you had closed.
+  Switching tabs also drops clip, caption, trim, mask and layer selections from the old
+  sequence. Copy no longer empties the clipboard after closing a tab, and editing a caption
+  in a simplified copy finds the caption under its own playhead. Temporary calls restore
+  the Trim Monitor counters with the original cut. Reopening the current sequence from
+  the Project panel, changing the clip selection or following the playhead to another
+  title no longer carries over the previous title's layer selection. This also applies
+  to temporary calls. Editing another title by ID uses its own default layers unless
+  you specify layers. Deleting a layer on an independent title keeps the original
+  title's selection. On a linked copy of a source graphic, surviving layers stay
+  selected when a sibling is deleted.
+  After a script, Undo or Redo, a selected layer follows its ID or, for layers
+  without IDs, its unique content and settings. If a change to the stack makes
+  the selection ambiguous, the editor drops it. Editing text in place keeps
+  the layer selected. When pinning assigns IDs and the layers change order,
+  the selection keeps its original order. Previously the same layer could
+  appear twice in the selection and the next text edit could land on the wrong layer.
+  Undoing a title no longer gives its layer selection to the title below.
+  If another editor moves a clip to a different sequence,
+  edits by ID still reach it and its old tab drops the selection.
+  After a temporary call, undo or redo, a surviving mask stays selected when its neighbours
+  move. Removing the selected mask could leave the next one selected and send edits to it.
+  Moving or inserting effects keeps the selection on the same effect. Removing the effect
+  clears its selection. Even two blurs with identical masks keep their own selections
+  when their settings differ. A mask edit naming a different effect must specify its own mask.
+  When one blur replaces another in a stack of the same size, the next edit follows a
+  uniquely identifiable survivor. Otherwise the selection clears. A reread refuses a
+  replacement or a moved selection even when the number of masks stays the same.
+
 ## 0.2.2026122801
 
 - The comment commands are the ones of every kit: `comment.add` and `comment.reply` answer `{id}`, the id of the

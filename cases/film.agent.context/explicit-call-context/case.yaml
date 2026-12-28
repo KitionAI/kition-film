@@ -8,6 +8,11 @@ intent: >-
   afterwards the open sequence, the playhead and the selection are as the person left them.
   Unknown ids, sequences and out-of-range times are refused with what is valid, and an agent's
   command given its clips, item or time leaves the editor as it was.
+  After a host command or batch reorders or removes graphic layers, the next edit uses
+  the surviving selection in its original order. Follow stable layer IDs when available
+  and keep only valid positions for layers without IDs. Undo and Redo keep the current
+  selection on surviving layers of the same title. Removing a title must not pass its
+  layer selection to the title below.
 layer: gate
 source:
   kind: synthetic

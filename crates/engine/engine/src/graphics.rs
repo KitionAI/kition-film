@@ -9,6 +9,7 @@
 
 use kition_film_geom::Vec2;
 use kition_film_project::graphic::{self, LayerContent, SHAPE_OPTS, eval_layer, layer_display_name, layer_indices, new_shape_layer, new_text_layer};
+use kition_film_project::graphic_preset::layer_uid;
 use kition_film_project::{ClipId, EffectInstance, ItemId, ItemKind, Label, Param, ParamValue, Sequence, TrackKind};
 use kition_film_render::graphic_clip::{item_layer_specs, layer_bounds_answer, layer_quad, text_layout};
 use kition_media_time::{Tick, TimeRange};
@@ -59,8 +60,51 @@ fn has_graphic(s: &Session) -> std::result::Result<(), String> {
     target_clip(s, &Value::Null).map(|_| ()).ok_or_else(|| "select a graphic clip".into())
 }
 
+// An explicit clip can differ from the title selected in the editor. Layer indices
+// belong to that title alone, even when both titles have the same number of layers.
+fn selected_layers(s: &Session, clip: ClipId) -> &[usize] {
+    if s.graphic_layer_owner() == Some(clip) { &s.state.graphic_layers } else { &[] }
+}
+
+/// Linked copies share layers, but their clip selections are independent. The
+/// next source sync will replace the selected copy's stack with the edited one.
+fn selection_after_layer_deletion(s: &Session, clip: ClipId, removed: usize) -> Option<Vec<usize>> {
+    let owner = s.graphic_layer_owner()?;
+    if owner == clip {
+        return Some(Vec::new());
+    }
+    let seq = s.active_sequence()?;
+    let (_, target) = seq.find_item(clip)?;
+    let (_, selected) = seq.find_item(owner)?;
+    if target.item != selected.item || !s.project.source_graphics.contains_key(&target.item) {
+        return None;
+    }
+    let old = layer_indices(&selected.effects);
+    let shared = layer_indices(&target.effects);
+    let surviving = s.state.graphic_layers.iter().filter_map(|&index| {
+        let uid = layer_uid(&selected.effects[*old.get(index)?]);
+        // Copies normally match by position. Only search if a known UID moved.
+        let at = match shared.get(index) {
+            Some(&i) if uid == 0 || layer_uid(&target.effects[i]) == uid => index,
+            _ if uid != 0 => shared.iter().position(|&i| layer_uid(&target.effects[i]) == uid)?,
+            _ => return None,
+        };
+        match at.cmp(&removed) {
+            std::cmp::Ordering::Less => Some(at),
+            std::cmp::Ordering::Equal => None,
+            std::cmp::Ordering::Greater => Some(at - 1),
+        }
+    });
+    Some(surviving.collect())
+}
+
 /// Effect index of graphic layer `layer` (or the selected / frontmost layer) of `clip`.
 pub(crate) fn layer_effect_index(s: &Session, clip: ClipId, p: &Value) -> Result<(usize, usize)> {
+    let selected = if matches!(p.get("layer"), Some(Value::Number(_) | Value::String(_))) { &[][..] } else { selected_layers(s, clip) };
+    resolve_graphic_layer(s, clip, p, selected)
+}
+
+fn resolve_graphic_layer(s: &Session, clip: ClipId, p: &Value, selected: &[usize]) -> Result<(usize, usize)> {
     let seq = s.active_sequence().ok_or(EngineError::NoSequence)?;
     let (_, it) = seq.find_item(clip).ok_or_else(|| bad("graphics", "no such clip"))?;
     let idx = layer_indices(&it.effects);
@@ -72,7 +116,7 @@ pub(crate) fn layer_effect_index(s: &Session, clip: ClipId, p: &Value) -> Result
         Some(Value::String(name)) => (0..idx.len())
             .find(|&i| layer_display_name(&it.effects[idx[i]], i).eq_ignore_ascii_case(name))
             .ok_or_else(|| bad("graphics", format!("no layer named `{name}`")))?,
-        _ => s.state.graphic_layers.first().copied().filter(|l| *l < idx.len()).unwrap_or(idx.len() - 1),
+        _ => selected.first().copied().filter(|l| *l < idx.len()).unwrap_or(idx.len() - 1),
     };
     let e = *idx.get(l).ok_or_else(|| bad("graphics", format!("no layer {l}")))?;
     Ok((l, e))
@@ -479,8 +523,9 @@ fn layers_p(s: &Session, clip: ClipId, p: &Value) -> Result<Vec<usize>> {
     if let Some(a) = p.get("layers").and_then(Value::as_array) {
         return Ok(a.iter().filter_map(Value::as_u64).map(|v| v as usize).collect());
     }
-    if !s.state.graphic_layers.is_empty() {
-        return Ok(s.state.graphic_layers.clone());
+    let selected = selected_layers(s, clip);
+    if !selected.is_empty() {
+        return Ok(selected.to_vec());
     }
     let (l, _) = layer_effect_index(s, clip, p)?;
     Ok(vec![l])
@@ -869,7 +914,8 @@ fn menu_commands() -> Vec<CommandSpec> {
                 if let Some(n) = f64_p(p, "sides") {
                     // fold the side count into the same undo step
                     let clip = ClipId(r["clip"].as_u64().unwrap_or(0));
-                    let (_, ei) = layer_effect_index(s, clip, &json!({"layer": r["layer"]}))?;
+                    // Both creation paths just selected the new layer on this clip.
+                    let (_, ei) = resolve_graphic_layer(s, clip, &r, &s.state.graphic_layers)?;
                     let mut props = serde_json::Map::new();
                     props.insert("sides".into(), json!(n));
                     let ph = s.playhead();
@@ -961,7 +1007,7 @@ fn menu_commands() -> Vec<CommandSpec> {
                 let frame = s.active_sequence().map(|q| (q.settings.width, q.settings.height)).unwrap_or((1920, 1080));
                 let want: Vec<usize> = match p.get("layers").and_then(Value::as_array) {
                     Some(a) => a.iter().filter_map(Value::as_u64).map(|v| v as usize).collect(),
-                    None => s.state.graphic_layers.clone(),
+                    None => selected_layers(s, clip).to_vec(),
                 };
                 let n = s.edit_sequence("Reset All Parameters", |q, _, _| {
                     let (_, it) = q.find_item_mut(clip).ok_or(kition_film_edit::EditError::NoItem(clip))?;
@@ -1133,6 +1179,8 @@ pub fn commands() -> Vec<CommandSpec> {
                     .unwrap_or_default();
                 if p.get("keepSelection").and_then(Value::as_bool) != Some(true) {
                     s.state.selection = vec![clip];
+                } else if !layers.is_empty() && target_clip(s, &Value::Null) != Some(clip) {
+                    return Err(bad("graphics.selectLayer", "omit `keepSelection` to select layers on another graphic"));
                 }
                 s.state.graphic_layers = layers;
                 Ok(Value::Null)
@@ -1140,11 +1188,14 @@ pub fn commands() -> Vec<CommandSpec> {
         ),
         spec("graphics.deleteLayer", "Delete Graphic Layer", &[], None, r#"{"clip":id?,"layer":n?}"#, has_graphic, |s, p| {
             let clip = target_clip(s, p).ok_or_else(|| bad("graphics.deleteLayer", "no graphic clip"))?;
-            let (_, ei) = layer_effect_index(s, clip, p)?;
+            let (layer, ei) = layer_effect_index(s, clip, p)?;
+            let selection = selection_after_layer_deletion(s, clip, layer);
             s.edit_sequence("Delete Graphic Layer", |q, _, st| {
                 let (_, it) = q.find_item_mut(clip).ok_or(kition_film_edit::EditError::NoItem(clip))?;
                 it.effects.remove(ei);
-                st.graphic_layers.clear();
+                if let Some(layers) = selection {
+                    st.graphic_layers = layers;
+                }
                 Ok(())
             })?;
             Ok(Value::Null)

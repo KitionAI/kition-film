@@ -1,0 +1,27 @@
+format: 1
+id: regressions/issue-sequence-tab-fallback
+feature: film.sequence.manage
+intent: >-
+  Deleting the active sequence or undoing its creation returns to the last surviving
+  Timeline tab, even after reordering or closing tabs. Removing the only open tab
+  leaves the Timeline empty until undo restores it. Undoing a simplified copy keeps
+  the next caption edit on the open source when the first sequence was closed.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/sequence_tabs_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "sequence_tabs_tests::tab_fallback_"
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "history_cache_compare::tab_fallback_after_simplify"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-27"

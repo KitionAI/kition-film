@@ -103,10 +103,32 @@ impl FilmDocument {
         self.session.snapshot().map_err(|error| error.to_string())
     }
 
+    // History steps can move layers and masks. Even an unrelated effect inserted
+    // before Opacity changes the effect index used by the next on-monitor edit.
+    pub(crate) fn with_editor_selection<T>(&mut self, command: &str, run: impl FnOnce(&mut Session) -> T) -> T {
+        let revision = self.session.revision;
+        let state = &self.session.state;
+        let history = matches!(command, "edit.undo" | "edit.redo");
+        let effects = matches!(command, "effect.apply" | "effect.move" | "effect.remove");
+        let saved = ((history && !state.graphic_layers.is_empty()) || ((history || effects) && state.selected_mask.is_some()))
+            .then(|| self.session.call_state());
+        let result = run(&mut self.session);
+        if let Some(saved) = saved
+            && self.session.revision != revision
+        {
+            if history {
+                self.session.restore_layer_and_mask_selection(&saved);
+            } else {
+                self.session.restore_mask_selection(&saved);
+            }
+        }
+        result
+    }
+
     /// Undoes the project's last local step on its KDM state. `done` is `false`, not an error, when
     /// there is nothing to undo; a comment that can no longer be taken back is an error.
     pub fn undo(&mut self) -> Result<(bool, Damage), String> {
-        let done = self.session.step_in(None, true).map_err(|error| error.to_string())?.is_some();
+        let done = self.with_editor_selection("edit.undo", |s| s.step_in(None, true)).map_err(|error| error.to_string())?.is_some();
         if done {
             self.settle_after("edit.undo");
         }
@@ -114,7 +136,7 @@ impl FilmDocument {
     }
 
     pub fn redo(&mut self) -> Result<(bool, Damage), String> {
-        let done = self.session.step_in(None, false).map_err(|error| error.to_string())?.is_some();
+        let done = self.with_editor_selection("edit.redo", |s| s.step_in(None, false)).map_err(|error| error.to_string())?.is_some();
         if done {
             self.settle_after("edit.redo");
         }
@@ -165,7 +187,7 @@ impl FilmDocument {
             && crate::acts::names_what_or_when(&params)
             && !crate::acts::moves_the_editor(command))
         .then(|| self.session.call_state());
-        let result = self.session.execute_as(command, params, origin).map_err(crate::command_failure);
+        let result = self.with_editor_selection(command, |s| s.execute_as(command, params, origin)).map_err(crate::command_failure);
         if let Some(kept) = kept {
             self.session.restore_call_state(&kept);
         }

@@ -553,6 +553,37 @@ fn graphic_placement(session: &Session, command: &str, params: &Value) -> Option
     Some(under)
 }
 
+// Naming a clip replaces the SDK's selection read. A missing layer can still
+// use that clip's selected layers. A named layer or layer list is independent.
+fn uses_graphic_selection(command: &str, params: &Value) -> bool {
+    match command {
+        "graphics.setText"
+        | "graphics.set"
+        | "graphics.setTextType"
+        | "graphics.deleteLayer"
+        | "graphics.arrangeLayer"
+        | "graphics.bringToFront"
+        | "graphics.bringForward"
+        | "graphics.sendBackward"
+        | "graphics.sendToBack"
+        | "graphics.pin"
+        | "graphics.setCharStyle" => !matches!(params.get("layer"), Some(Value::Number(_) | Value::String(_))),
+        "graphics.selectLayer" => {
+            params.get("keepSelection") == Some(&Value::Bool(true))
+                && params.get("layers").and_then(Value::as_array).is_some_and(|layers| layers.iter().any(Value::is_u64))
+        }
+        id if matches!(id, "graphics.resetAllParameters" | "graphics.align")
+            || id.starts_with("graphics.alignFrame.")
+            || id.starts_with("graphics.alignGroup.")
+            || id.starts_with("graphics.alignSelection.")
+            || id.starts_with("graphics.distribute") =>
+        {
+            !params.get("layers").is_some_and(Value::is_array)
+        }
+        _ => false,
+    }
+}
+
 fn graphic(session: &Session, command: &str, params: &Value) -> Option<Under> {
     if !command.starts_with("graphics.")
         || params.get("newClip").and_then(Value::as_bool) == Some(true)
@@ -582,6 +613,9 @@ fn graphic(session: &Session, command: &str, params: &Value) -> Option<Under> {
         source(session, target.item, &mut under);
     }
     under.premises.push(Premise::on(json!(target.item.0)).fields(["~sourceGraphic"]).positions(Vec::<String>::new()));
+    if params.get("clip").is_some_and(Value::is_number) && uses_graphic_selection(command, params) {
+        under.premises.push(Premise::on(json!(super::facts::id(&json!(clip.0), "~graphicLayers"))).fields(["value"]).positions(Vec::<String>::new()));
+    }
     if params.get("clip").is_none() {
         for selected in &session.state.selection {
             if let Some((_, selected)) = q.find_item(*selected) {

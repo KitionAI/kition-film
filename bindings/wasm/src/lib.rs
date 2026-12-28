@@ -106,7 +106,6 @@ struct Held {
 
 /// The project file lives in memory; everything else the project names is a lent file.
 struct KitServices {
-    restoring_reread: AtomicBool,
     memory: Mutex<HashMap<String, Held>>,
     /// How many files were written there.
     writes: AtomicU64,
@@ -140,7 +139,6 @@ struct KitServices {
 impl Default for KitServices {
     fn default() -> Self {
         Self {
-            restoring_reread: AtomicBool::new(false),
             memory: Mutex::default(),
             writes: AtomicU64::new(0),
             render_scale: AtomicU32::new(1.0f32.to_bits()),
@@ -259,6 +257,9 @@ impl ByteReader for LentReader {
 /// One open Kition Film project.
 pub struct FilmDocument {
     session: Session,
+    /// The original file is live during a clean reread. A discarded document
+    /// must not stay alive to validate a later, unrelated call's selections.
+    reread_source: Weak<kition_film_engine::project::Project>,
     name: String,
     services: Arc<KitServices>,
     /// What the last call context named (`on`, `part`, `time`): an agent's step names its objects
@@ -297,6 +298,7 @@ impl FilmDocument {
     fn on(session: Session, name: String, services: Arc<KitServices>) -> Self {
         let mut doc = Self {
             session,
+            reread_source: Weak::new(),
             name,
             services,
             context_named: Vec::new(),
@@ -558,7 +560,7 @@ impl FilmDocument {
     /// Runs `command` on the session, then lets the Program monitor and background work settle.
     fn run(&mut self, command: &str, params: Value) -> Result<Value, String> {
         let revision = self.session.revision;
-        let result = self.session.execute(command, params);
+        let result = self.with_editor_selection(command, |s| s.execute(command, params));
         // An edit puts the Program monitor back at rest: a scrub's approximate pictures never
         // outlive the scrub, whatever the editor does.
         if self.session.revision != revision {
@@ -790,7 +792,7 @@ impl KitDocument for FilmDocument {
     }
 
     fn carry_kdm_state_objects(&mut self, previous: &Self) -> Result<(), String> {
-        self.services.restoring_reread.store(true, Ordering::Relaxed);
+        self.reread_source = Arc::downgrade(&previous.session.project);
         self.session.presets.user.clone_from(&previous.session.presets.user);
         self.session.export_presets.user.clone_from(&previous.session.export_presets.user);
         self.session.export_presets.favorites.clone_from(&previous.session.export_presets.favorites);
@@ -1033,8 +1035,8 @@ impl KitDocument for FilmDocument {
         }
         let state: kition_film_engine::context::CallState =
             serde_json::from_value(saved["filmState"].clone()).map_err(|error| format!("this is not the editor state this kit answered: {error}"))?;
-        if self.services.restoring_reread.swap(false, Ordering::Relaxed) {
-            self.session.validate_call_state(&state).map_err(|error| error.to_string())?;
+        if let Some(previous) = std::mem::take(&mut self.reread_source).upgrade() {
+            self.session.validate_reread(&state, &previous).map_err(|error| error.to_string())?;
         }
         self.session.restore_call_state(&state);
         Ok(())

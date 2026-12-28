@@ -1,4 +1,5 @@
-//! masks.rs::target_clip, effect_index, edit_mask, add and remove. The
+//! masks.rs::target_clip, effect_index, mask_index, edit_mask, add and remove.
+//! An omitted index uses the same active mask inputs, now only on its own effect. The
 //! conversion and inverse check run even for metadata-only edits and topology.
 use kition_film_kit::FilmDocument;
 use kition_kit::{EditorState, KitDocument, Premise, Under};
@@ -24,7 +25,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
             include_str!("../../../../crates/engine/engine/src/masks.rs"),
             "fn target_clip(",
             "// ---------------------------------------------------------------- tracking",
-            0xc50b73d14f9cc0fa,
+            0x7dcc20724cbdd28b,
         )
 }
 

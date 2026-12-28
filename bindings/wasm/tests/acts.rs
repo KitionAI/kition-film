@@ -44,14 +44,20 @@ const ACTIVE: &[&str] = &[
     "st.targeting",
     "state.graphic_layers",
     "st.graphic_layers",
+    "saved.graphic_clip",
+    "saved.graphic_layer_uids",
+    "saved.graphic_layer_fingerprints",
     "state.source_item",
     "st.source_item",
     "state.source_playhead",
     "st.source_playhead",
     "state.edit_points",
     "st.edit_points",
+    "state.trim_shift",
+    "st.trim_shift",
     "state.selected_mask",
     "st.selected_mask",
+    "saved.mask_owner",
     "state.open_sequences",
     "st.open_sequences",
 ];
@@ -1016,7 +1022,12 @@ fn scanner_classifies_track_targeting_as_active_input() {
 
 #[test]
 fn scanner_classifies_selected_graphic_layers_as_active_input() {
-    for source in ["let layers = s.state.graphic_layers.clone();", "let first = st.graphic_layers.first();"] {
+    for source in [
+        "let layers = s.state.graphic_layers.clone();",
+        "let first = st.graphic_layers.first();",
+        "let owner = saved.graphic_clip;",
+        "let layers = &saved.graphic_layer_fingerprints;",
+    ] {
         assert!(reach(&code_only(source), source, &BTreeSet::new()).reads.contains("active"), "{source}");
     }
     let source = "st.graphic_layers = Vec::new();";
@@ -1025,7 +1036,7 @@ fn scanner_classifies_selected_graphic_layers_as_active_input() {
 
 #[test]
 fn scanner_classifies_restored_object_contexts_as_active() {
-    for field in ["source_item", "source_playhead", "edit_points", "selected_mask", "open_sequences"] {
+    for field in ["source_item", "source_playhead", "edit_points", "trim_shift", "selected_mask", "open_sequences"] {
         for receiver in ["s.state", "st"] {
             let source = format!("let previous = {receiver}.{field};");
             let found = reach(&code_only(&source), &source, &BTreeSet::new());

@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-mask-selection-history
+feature: film.sequence.manage
+intent: >-
+  A temporary command, batch, undo or redo keeps the same mask selected when a
+  sibling is removed or restored. Do not send the next edit to a mask that took
+  its place. A rename stays selected. A reread refuses a changed owner even
+  when the number of masks is unchanged. Moving the parent effect keeps the
+  selected mask on it. Removing that effect clears the selection. An omitted
+  mask index applies only to the selected clip and effect. Blurs with identical
+  masks and different settings keep their own masks through moves and history.
+  Replacing a blur while the stack size stays the same must not redirect
+  the next edit. Follow an unchanged survivor or clear an ambiguous selection.
+  Giving two blurs the same settings does not change the selected effect.
+layer: gate
+source: { kind: synthetic, from: bindings/wasm/tests/context.rs, license: Apache-2.0 }
+input: []
+steps:
+  - cargo-test: { package: kition-film-kit, test: context, filter: mask_ }
+  - cargo-test: { package: kition-film-kit, test: reread_continuity, filter: tab_context_reread_ }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-27"
+timeout_s: 300

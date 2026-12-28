@@ -74,7 +74,11 @@ impl Session {
         check.reread(&fresh.project, file).map_err(kdm_error)?;
         kdm.reread(&fresh.project, file).map_err(kdm_error)?;
         self.file_base = Some(base.clone());
+        let graphic = self.graphic_layer_owner();
         self.follow_kdm();
+        if graphic != self.graphic_layer_owner() {
+            self.state.graphic_layers.clear();
+        }
         self.saved_revision = self.revision;
         Ok(true)
     }

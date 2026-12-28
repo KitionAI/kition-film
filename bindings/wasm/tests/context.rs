@@ -115,6 +115,550 @@ fn a_context_moves_the_editor_and_restoring_puts_it_back() {
     assert_eq!(f.doc.editor_state(), saved);
 }
 
+fn selected_middle_mask() -> (FilmDocument, u64) {
+    let Fixture { mut doc, red, .. } = fixture();
+    for (x, name) in [(40, "A"), (120, "B"), (200, "C")] {
+        run(&mut doc, "mask.add", json!({"clip":red,"shape":"ellipse","center":[x,60],"size":[20,20]}));
+        run(&mut doc, "mask.set", json!({"name":name}));
+    }
+    run(&mut doc, "mask.select", json!({"clip":red,"effect":"opacity","mask":1}));
+    (doc, red)
+}
+
+#[test]
+fn temporary_mask_deletion_does_not_select_the_next_mask() {
+    let (mut doc, clip) = selected_middle_mask();
+    doc.execute_as("mask.remove", json!({"clip":clip,"effect":"opacity","mask":1}), &Origin::system("script")).unwrap();
+    assert!(doc.editor_state()["filmState"]["selectedMask"].is_null());
+    assert!(doc.execute("mask.set", json!({"name":"Unexpected"})).is_err());
+    let masks = run(&mut doc, "mask.list", json!({"clip":clip}));
+    assert_eq!(masks["masks"][1]["name"], "C");
+}
+
+#[test]
+fn temporary_mask_deletion_keeps_the_next_edit_on_a_surviving_mask() {
+    for (removed, expected) in [(2, ["A", "Edited"]), (0, ["Edited", "C"])] {
+        let (mut doc, clip) = selected_middle_mask();
+        doc.execute_as("mask.remove", json!({"clip":clip,"effect":"opacity","mask":removed}), &Origin::system("script")).unwrap();
+        run(&mut doc, "mask.set", json!({"name":"Edited"}));
+        let masks = run(&mut doc, "mask.list", json!({"clip":clip}));
+        assert_eq!(masks["masks"][0]["name"], expected[0], "removed {removed}");
+        assert_eq!(masks["masks"][1]["name"], expected[1], "removed {removed}");
+    }
+}
+
+#[test]
+fn temporary_mask_batch_preserves_the_mask_when_a_sibling_moves() {
+    let (mut doc, clip) = selected_middle_mask();
+    doc.model_batch(&json!({
+        "origin":{"kind":"person","principal":"person:local"},
+        "ops":[{"op":"command","id":"mask.remove","on":[clip],"params":{"effect":"opacity","mask":0}}]
+    }))
+    .unwrap();
+    run(&mut doc, "mask.set", json!({"name":"Edited"}));
+    let masks = run(&mut doc, "mask.list", json!({"clip":clip}));
+    assert_eq!(masks["masks"][0]["name"], "Edited");
+    assert_eq!(masks["masks"][1]["name"], "C");
+}
+
+#[test]
+fn temporary_mask_rename_and_an_explicit_edit_on_another_clip_keep_the_selection() {
+    let (mut doc, clip) = selected_middle_mask();
+    let other = v1(&doc)[1].0;
+    let script = Origin::system("script");
+    doc.execute_as("mask.set", json!({"clip":clip,"effect":"opacity","mask":1,"name":"Renamed"}), &script).unwrap();
+    doc.execute_as("mask.add", json!({"clip":other,"shape":"ellipse","center":[40,60],"size":[20,20]}), &script).unwrap();
+    run(&mut doc, "mask.set", json!({"inverted":true}));
+    let masks = run(&mut doc, "mask.list", json!({"clip":clip}));
+    assert_eq!(masks["masks"][1]["name"], "Renamed");
+    assert_eq!(masks["masks"][1]["inverted"], true);
+    assert_eq!(run(&mut doc, "mask.list", json!({"clip":other}))["masks"][0]["inverted"], false);
+}
+
+#[test]
+fn mask_history_undo_keeps_the_selected_mask_when_a_sibling_returns() {
+    let (mut doc, clip) = selected_middle_mask();
+    run(&mut doc, "mask.remove", json!({"clip":clip,"effect":"opacity","mask":0}));
+    run(&mut doc, "mask.select", json!({"clip":clip,"effect":"opacity","mask":0}));
+    assert!(doc.undo().unwrap().0);
+    run(&mut doc, "mask.set", json!({"name":"Edited"}));
+    let masks = run(&mut doc, "mask.list", json!({"clip":clip}));
+    assert_eq!(masks["masks"][0]["name"], "A");
+    assert_eq!(masks["masks"][1]["name"], "Edited");
+}
+
+#[test]
+fn mask_history_redo_clears_the_deleted_selection() {
+    let (mut doc, clip) = selected_middle_mask();
+    run(&mut doc, "mask.remove", json!({"clip":clip,"effect":"opacity","mask":1}));
+    run(&mut doc, "edit.undo", json!({}));
+    run(&mut doc, "mask.select", json!({"clip":clip,"effect":"opacity","mask":1}));
+    run(&mut doc, "edit.redo", json!({}));
+    assert!(doc.editor_state()["filmState"]["selectedMask"].is_null());
+    assert!(doc.execute("mask.set", json!({"name":"Unexpected"})).is_err());
+    assert_eq!(run(&mut doc, "mask.list", json!({"clip":clip}))["masks"][1]["name"], "C");
+}
+
+#[test]
+fn mask_restoring_a_snapshot_after_deleting_then_adding_does_not_target_a_sibling() {
+    let (mut doc, clip) = selected_middle_mask();
+    let saved = doc.editor_state();
+    run(&mut doc, "mask.remove", json!({"clip":clip,"effect":"opacity","mask":1}));
+    run(&mut doc, "mask.add", json!({"clip":clip,"shape":"ellipse","center":[250,60],"size":[20,20]}));
+    run(&mut doc, "mask.set", json!({"name":"D"}));
+    doc.restore_editor_state(&saved).unwrap();
+    assert!(doc.editor_state()["filmState"]["selectedMask"].is_null());
+    assert!(doc.execute("mask.set", json!({"name":"Unexpected"})).is_err());
+    assert_eq!(run(&mut doc, "mask.list", json!({"clip":clip}))["masks"][1]["name"], "C");
+}
+
+#[test]
+fn mask_restore_after_a_sibling_deletion_rejects_indistinguishable_copies() {
+    let (mut doc, clip) = selected_middle_mask();
+    run(&mut doc, "mask.add", json!({"clip":clip,"shape":"ellipse","center":[120,60],"size":[20,20]}));
+    run(&mut doc, "mask.set", json!({"name":"B"}));
+    run(&mut doc, "mask.select", json!({"clip":clip,"effect":"opacity","mask":1}));
+    let saved = doc.editor_state();
+    run(&mut doc, "mask.remove", json!({"clip":clip,"effect":"opacity","mask":0}));
+    doc.restore_editor_state(&saved).unwrap();
+    assert!(doc.editor_state()["filmState"]["selectedMask"].is_null());
+}
+
+fn masked_effects(second: &str) -> (FilmDocument, u64) {
+    let Fixture { mut doc, red, .. } = fixture();
+    for (index, effect, name, x) in [(0, "gaussianBlur", "Left", 40), (1, second, "Right", 180)] {
+        run(&mut doc, "effect.apply", json!({"clips":[red],"effect":effect}));
+        run(&mut doc, "mask.add", json!({"clip":red,"effect":index,"shape":"ellipse","center":[x,60],"size":[20,20]}));
+        run(&mut doc, "mask.set", json!({"name":name}));
+    }
+    run(&mut doc, "mask.select", json!({"clip":red,"effect":0,"mask":0}));
+    (doc, red)
+}
+
+#[test]
+fn mask_selection_follows_the_effect_through_move_undo_and_redo() {
+    for second in ["tint", "gaussianBlur"] {
+        let (mut doc, clip) = masked_effects(second);
+        run(&mut doc, "effect.move", json!({"clip":clip,"index":0,"to":1}));
+        assert_eq!(doc.editor_state()["filmState"]["selectedMask"]["effect"], 1);
+        assert!(doc.undo().unwrap().0);
+        assert_eq!(doc.editor_state()["filmState"]["selectedMask"]["effect"], 0);
+        run(&mut doc, "edit.redo", json!({}));
+        run(&mut doc, "mask.set", json!({"name":"Edited"}));
+        let masks = run(&mut doc, "mask.list", json!({"clip":clip}));
+        assert_eq!(masks["masks"][0]["name"], "Right");
+        assert_eq!(masks["masks"][1]["name"], "Edited");
+    }
+}
+
+#[test]
+fn mask_selection_is_cleared_when_its_effect_is_removed() {
+    for script in [true, false] {
+        let (mut doc, clip) = masked_effects("gaussianBlur");
+        let params = json!({"clip":clip,"index":0});
+        if script {
+            doc.execute_as("effect.remove", params, &Origin::system("script")).unwrap();
+        } else {
+            run(&mut doc, "effect.remove", params);
+        }
+        assert!(doc.execute("mask.set", json!({"name":"Unexpected"})).is_err());
+        let masks = run(&mut doc, "mask.list", json!({"clip":clip}));
+        assert_eq!(masks["masks"][0]["name"], "Right");
+        assert_eq!(masks["masks"][0]["selected"], false);
+    }
+}
+
+#[test]
+fn mask_selection_survives_removing_an_earlier_effect_in_a_batch() {
+    let (mut doc, clip) = masked_effects("gaussianBlur");
+    run(&mut doc, "mask.select", json!({"clip":clip,"effect":1,"mask":0}));
+    doc.model_batch(&json!({
+        "origin":{"kind":"person","principal":"person:local"},
+        "ops":[{"op":"command","id":"effect.remove","on":[clip],"params":{"clip":clip,"index":0}}]
+    }))
+    .unwrap();
+    run(&mut doc, "mask.set", json!({"name":"Edited"}));
+    assert_eq!(run(&mut doc, "mask.list", json!({"clip":clip}))["masks"][0]["name"], "Edited");
+}
+
+#[test]
+fn mask_selection_follows_opacity_when_a_standard_effect_is_inserted() {
+    let (mut doc, clip) = selected_middle_mask();
+    run(&mut doc, "effect.apply", json!({"clips":[clip],"effect":"gaussianBlur"}));
+    run(&mut doc, "mask.set", json!({"name":"Edited"}));
+    assert_eq!(run(&mut doc, "mask.list", json!({"clip":clip}))["masks"][1]["name"], "Edited");
+}
+
+#[test]
+fn mask_edits_cannot_borrow_an_index_from_another_effect() {
+    let (mut doc, clip) = masked_effects("tint");
+    for (command, params) in [
+        ("mask.set", json!({"clip":clip,"effect":1,"name":"Unexpected"})),
+        ("mask.translate", json!({"clip":clip,"effect":"tint","delta":[10,0]})),
+        ("mask.remove", json!({"clip":clip,"effect":"tint"})),
+    ] {
+        let before = run(&mut doc, "mask.list", json!({"clip":clip}));
+        assert!(doc.execute(command, params).is_err(), "{command}");
+        assert_eq!(run(&mut doc, "mask.list", json!({"clip":clip})), before);
+    }
+    run(&mut doc, "mask.set", json!({"clip":clip,"effect":"gaussianBlur","name":"Selected"}));
+    run(&mut doc, "mask.set", json!({"clip":clip,"effect":1,"mask":0,"name":"Explicit"}));
+    assert_eq!(run(&mut doc, "mask.list", json!({"clip":clip}))["masks"][1]["name"], "Explicit");
+    run(&mut doc, "mask.remove", json!({"clip":clip,"effect":1,"mask":0}));
+    let masks = run(&mut doc, "mask.list", json!({"clip":clip}));
+    assert_eq!(masks["masks"][0]["name"], "Selected");
+    assert_eq!(masks["masks"][0]["selected"], true);
+}
+
+#[test]
+fn mask_selection_in_older_snapshots_needs_a_valid_slot() {
+    let (mut doc, clip) = selected_middle_mask();
+    let mut saved = doc.editor_state();
+    saved["filmState"].as_object_mut().unwrap().remove("maskOwner");
+    run(&mut doc, "mask.select", json!({"none":true}));
+    doc.restore_editor_state(&saved).unwrap();
+    assert_eq!(doc.editor_state()["filmState"]["selectedMask"], saved["filmState"]["selectedMask"]);
+    for index in [2, 1] {
+        run(&mut doc, "mask.remove", json!({"clip":clip,"effect":"opacity","mask":index}));
+    }
+    doc.restore_editor_state(&saved).unwrap();
+    assert!(doc.editor_state()["filmState"]["selectedMask"].is_null());
+}
+
+fn window_blurs() -> (FilmDocument, u64) {
+    let Fixture { mut doc, red, .. } = fixture();
+    for (index, width) in [(0, 7.0), (1, 33.0)] {
+        run(&mut doc, "effect.apply", json!({"clips":[red],"effect":"gaussianBlur"}));
+        run(&mut doc, "effect.setParam", json!({"clip":red,"effect":index,"param":"blurriness","value":width}));
+        run(&mut doc, "mask.add", json!({"clip":red,"effect":index,"shape":"ellipse","center":[40,60],"size":[20,20]}));
+        run(&mut doc, "mask.set", json!({"name":"Window"}));
+    }
+    run(&mut doc, "mask.select", json!({"clip":red,"effect":0,"mask":0}));
+    (doc, red)
+}
+
+#[test]
+fn mask_selection_follows_the_blur_with_its_own_settings_when_masks_match() {
+    for source in ["editor", "script", "batch"] {
+        let (mut doc, clip) = window_blurs();
+        let params = json!({"clip":clip,"index":0,"to":1});
+        match source {
+            "editor" => {
+                run(&mut doc, "effect.move", params);
+                assert_eq!(doc.editor_state()["filmState"]["selectedMask"]["effect"], 1);
+                assert!(doc.undo().unwrap().0);
+                assert_eq!(doc.editor_state()["filmState"]["selectedMask"]["effect"], 0);
+                run(&mut doc, "edit.redo", json!({}));
+            }
+            "script" => {
+                doc.execute_as("effect.move", params, &Origin::system("script")).unwrap();
+            }
+            _ => {
+                doc.model_batch(&json!({
+                    "origin":{"kind":"person","principal":"person:local"},
+                    "ops":[{"op":"command","id":"effect.move","on":[clip],"params":params}]
+                }))
+                .unwrap();
+            }
+        }
+        run(&mut doc, "mask.set", json!({"name":"Edited"}));
+        let masks = run(&mut doc, "mask.list", json!({"clip":clip}));
+        let effects = &doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["effects"];
+        assert_eq!(effects[1]["params"]["blurriness"]["value"], 7.0);
+        assert_eq!(masks["masks"][0]["name"], "Window", "{source}");
+        assert_eq!(masks["masks"][1]["name"], "Edited", "{source}");
+    }
+}
+
+#[test]
+fn mask_selection_survives_only_if_its_blur_survives() {
+    for removed in [0, 1] {
+        let (mut doc, clip) = window_blurs();
+        run(&mut doc, "mask.select", json!({"clip":clip,"effect":1,"mask":0}));
+        run(&mut doc, "effect.remove", json!({"clip":clip,"index":removed}));
+        let selected = &doc.editor_state()["filmState"]["selectedMask"];
+        if removed == 1 {
+            assert!(selected.is_null());
+        } else {
+            assert_eq!(selected["effect"], 0);
+            assert!(doc.undo().unwrap().0);
+            assert_eq!(doc.editor_state()["filmState"]["selectedMask"]["effect"], 1);
+        }
+    }
+}
+
+#[test]
+fn mask_selection_stays_put_when_a_parameter_edit_makes_blurs_identical() {
+    for (index, width) in [(0, 33.0), (1, 7.0)] {
+        let (mut doc, clip) = window_blurs();
+        let params = json!({"clip":clip,"effect":index,"param":"blurriness","value":width});
+        doc.execute_as("effect.setParam", params, &Origin::system("script")).unwrap();
+        let effects = &doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["effects"];
+        assert_eq!(effects[0]["params"]["blurriness"]["value"], effects[1]["params"]["blurriness"]["value"]);
+        assert_eq!(doc.editor_state()["filmState"]["selectedMask"]["effect"], 0);
+        assert!(doc.undo().unwrap().0);
+        assert_eq!(doc.editor_state()["filmState"]["selectedMask"]["effect"], 0);
+    }
+}
+
+#[test]
+fn mask_selection_clears_after_deletion_when_the_blurs_cannot_be_distinguished() {
+    for older in [true, false] {
+        let (mut doc, clip) = window_blurs();
+        if !older {
+            run(&mut doc, "effect.setParam", json!({"clip":clip,"effect":1,"param":"blurriness","value":7.0}));
+        }
+        let mut saved = doc.editor_state();
+        if older {
+            saved["filmState"]["maskOwner"].as_object_mut().unwrap().remove("variants");
+        }
+        run(&mut doc, "effect.remove", json!({"clip":clip,"index":1}));
+        doc.restore_editor_state(&saved).unwrap();
+        assert!(doc.editor_state()["filmState"]["selectedMask"].is_null());
+    }
+}
+
+// Replace the first blur without changing the number of effects. The surviving
+// blur slides into the removed one's slot, even if all the masks still match.
+fn replace_first_blur(doc: &mut FilmDocument, clip: u64, name: &str) {
+    run(doc, "effect.remove", json!({"clip":clip,"index":0}));
+    run(doc, "effect.apply", json!({"clips":[clip],"effect":"gaussianBlur"}));
+    run(doc, "effect.setParam", json!({"clip":clip,"effect":1,"param":"blurriness","value":80.0}));
+    run(doc, "mask.add", json!({"clip":clip,"effect":1,"shape":"ellipse","center":[40,60],"size":[20,20]}));
+    run(doc, "mask.set", json!({"name":name}));
+}
+
+#[test]
+fn mask_restore_drops_the_removed_blur_even_if_a_matching_blur_was_added() {
+    for name in ["Window", "New"] {
+        let (mut doc, clip) = window_blurs();
+        let saved = doc.editor_state();
+        replace_first_blur(&mut doc, clip, name);
+        doc.restore_editor_state(&saved).unwrap();
+        assert!(doc.editor_state()["filmState"]["selectedMask"].is_null());
+        assert!(doc.execute("mask.set", json!({"name":"Unexpected"})).is_err());
+        let masks = run(&mut doc, "mask.list", json!({"clip":clip}));
+        assert_eq!(masks["masks"][0]["name"], "Window");
+        assert_eq!(masks["masks"][1]["name"], name);
+    }
+}
+
+#[test]
+fn mask_restore_follows_the_unique_surviving_blur_after_a_replacement() {
+    for name in ["Window", "New"] {
+        let (mut doc, clip) = window_blurs();
+        run(&mut doc, "mask.select", json!({"clip":clip,"effect":1,"mask":0}));
+        let saved = doc.editor_state();
+        replace_first_blur(&mut doc, clip, name);
+        doc.restore_editor_state(&saved).unwrap();
+        run(&mut doc, "mask.set", json!({"name":"Edited"}));
+        let masks = run(&mut doc, "mask.list", json!({"clip":clip}));
+        assert_eq!(masks["masks"][0]["name"], "Edited");
+        assert_eq!(masks["masks"][1]["name"], name);
+    }
+}
+
+#[test]
+fn mask_restore_after_a_move_and_edit_requires_an_identifiable_blur() {
+    for edited in [0, 1] {
+        let (mut doc, clip) = window_blurs();
+        let saved = doc.editor_state();
+        run(&mut doc, "effect.move", json!({"clip":clip,"index":0,"to":1}));
+        run(&mut doc, "effect.setParam", json!({"clip":clip,"effect":edited,"param":"blurriness","value":80.0}));
+        doc.restore_editor_state(&saved).unwrap();
+        if edited == 0 {
+            // The selected blur moved intact, and only the other blur changed.
+            assert_eq!(doc.editor_state()["filmState"]["selectedMask"]["effect"], 1);
+        } else {
+            // The same snapshot would result from removing the selected blur and adding one.
+            assert!(doc.editor_state()["filmState"]["selectedMask"].is_null());
+        }
+    }
+}
+
+#[test]
+fn mask_reread_rejects_a_replaced_blur_and_its_displaced_sibling() {
+    for selected in [0, 1] {
+        let (mut live, clip) = window_blurs();
+        run(&mut live, "mask.select", json!({"clip":clip,"effect":selected,"mask":0}));
+        live.mark_saved();
+        let saved = live.editor_state();
+        let mut fresh = FilmDocument::open("Edit.kfilm", &live.save(None).unwrap()).unwrap();
+        run(&mut fresh, "sequence.open", json!({"id":editor(&live).0}));
+        replace_first_blur(&mut fresh, clip, "Window");
+        fresh.carry_kdm_state_objects(&live).unwrap();
+        assert!(fresh.restore_editor_state(&saved).is_err());
+        assert_eq!(live.editor_state(), saved);
+    }
+}
+
+#[test]
+fn mask_reread_distinguishes_a_blur_reorder_from_a_parameter_edit() {
+    let (mut live, clip) = window_blurs();
+    live.mark_saved();
+    let saved = live.editor_state();
+    let bytes = live.save(None).unwrap();
+    for (command, params, allowed) in [
+        ("effect.move", json!({"clip":clip,"index":0,"to":1}), false),
+        ("effect.setParam", json!({"clip":clip,"effect":0,"param":"blurriness","value":33.0}), true),
+        ("effect.remove", json!({"clip":clip,"index":1}), true),
+    ] {
+        let mut fresh = FilmDocument::open("Edit.kfilm", &bytes).unwrap();
+        run(&mut fresh, "sequence.open", json!({"id":editor(&live).0}));
+        run(&mut fresh, command, params);
+        fresh.carry_kdm_state_objects(&live).unwrap();
+        assert_eq!(fresh.restore_editor_state(&saved).is_ok(), allowed, "{command}");
+    }
+}
+
+fn pinned_title() -> (FilmDocument, Value) {
+    let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
+    let clip = run(&mut doc, "graphics.newText", json!({"text":"A","newClip":true}))["clip"].clone();
+    for text in ["B", "C"] {
+        run(&mut doc, "graphics.newText", json!({"clip":clip,"text":text}));
+    }
+    run(&mut doc, "graphics.pin", json!({"clip":clip,"layer":0,"to":"frame"}));
+    (doc, clip)
+}
+
+#[test]
+fn temporary_graphic_reorder_keeps_the_original_layer_for_the_next_edit() {
+    let (mut doc, clip) = pinned_title();
+    run(&mut doc, "graphics.selectLayer", json!({"clip":clip,"layers":[0]}));
+    let uid = run(&mut doc, "graphics.list", json!({"clip":clip}))["layers"][0]["uid"].clone();
+    assert_ne!(uid, 0);
+    doc.execute_as("graphics.bringToFront", json!({"clip":clip,"layer":0}), &Origin::system("script")).unwrap();
+    run(&mut doc, "graphics.setText", json!({"text":"Edited"}));
+    let layers = run(&mut doc, "graphics.list", json!({"clip":clip}));
+    assert_eq!(layers["layers"][2]["uid"], uid);
+    assert_eq!(layers["layers"][2]["text"], "Edited", "the selected layer moved to the front");
+    assert_eq!(layers["layers"][0]["text"], "B");
+}
+
+#[test]
+fn temporary_graphic_reorder_tracks_a_multi_selection_when_a_sibling_moves() {
+    let (mut doc, clip) = pinned_title();
+    run(&mut doc, "graphics.selectLayer", json!({"clip":clip,"layers":[2,1]}));
+    doc.execute_as("graphics.bringToFront", json!({"clip":clip,"layer":0}), &Origin::system("script")).unwrap();
+    assert_eq!(doc.editor_state()["filmState"]["graphicLayers"], json!([1, 0]));
+    doc.execute_as("graphics.deleteLayer", json!({"clip":clip,"layer":0}), &Origin::system("script")).unwrap();
+    assert_eq!(doc.editor_state()["filmState"]["graphicLayers"], json!([0]));
+}
+
+#[test]
+fn temporary_graphic_batch_preserves_the_layer_when_a_sibling_moves() {
+    let (mut doc, clip) = pinned_title();
+    run(&mut doc, "graphics.selectLayer", json!({"clip":clip,"layers":[1]}));
+    doc.model_batch(&json!({
+        "origin":{"kind":"person","principal":"person:local"},
+        "ops":[{"op":"command","id":"graphics.bringToFront","on":[clip],"params":{"layer":0}}]
+    }))
+    .unwrap();
+    run(&mut doc, "graphics.setText", json!({"text":"Edited"}));
+    let layers = run(&mut doc, "graphics.list", json!({"clip":clip}));
+    assert_eq!(layers["layers"][0]["text"], "Edited");
+    assert_eq!(layers["layers"][1]["text"], "C");
+}
+
+#[test]
+fn graphic_history_undo_batch_keeps_the_next_edit_on_the_same_layer() {
+    let (mut doc, clip) = pinned_title();
+    run(&mut doc, "graphics.selectLayer", json!({"clip":clip,"layers":[1]}));
+    doc.model_batch(&json!({
+        "origin":{"kind":"person","principal":"person:local"},
+        "ops":[{"op":"command","id":"graphics.bringToFront","on":[clip],"params":{"layer":0}}]
+    }))
+    .unwrap();
+    assert_eq!(doc.editor_state()["filmState"]["graphicLayers"], json!([0]));
+    assert!(doc.undo().unwrap().0);
+    run(&mut doc, "graphics.setText", json!({"text":"Edited"}));
+    let layers = run(&mut doc, "graphics.list", json!({"clip":clip}));
+    assert_eq!(layers["layers"][1]["text"], "Edited", "B moved back to its original position");
+    assert_eq!(layers["layers"][0]["text"], "A");
+}
+
+#[test]
+fn graphic_history_commands_follow_the_same_layer_as_the_host_methods() {
+    let (mut doc, clip) = pinned_title();
+    run(&mut doc, "graphics.bringToFront", json!({"clip":clip,"layer":0}));
+    run(&mut doc, "edit.undo", json!({}));
+    let after_undo = doc.editor_state()["filmState"]["graphicLayers"].clone();
+    run(&mut doc, "graphics.selectLayer", json!({"clip":clip,"layers":[1]}));
+    doc.execute_as("edit.redo", json!({}), &Origin::person("person:local")).unwrap();
+    let after_redo = doc.editor_state()["filmState"]["graphicLayers"].clone();
+    assert_eq!((after_undo, after_redo), (json!([0]), json!([0])), "undo follows A, redo follows B");
+}
+
+#[test]
+fn graphic_history_redo_keeps_the_current_selection_in_order() {
+    let (mut doc, clip) = pinned_title();
+    run(&mut doc, "graphics.bringToFront", json!({"clip":clip,"layer":0}));
+    assert!(doc.undo().unwrap().0);
+    run(&mut doc, "graphics.selectLayer", json!({"clip":clip,"layers":[2,1]}));
+    assert!(doc.redo().unwrap().0);
+    assert_eq!(doc.editor_state()["filmState"]["graphicLayers"], json!([1, 0]), "C and B moved down one slot");
+}
+
+#[test]
+fn graphic_history_redo_drops_only_the_deleted_layer() {
+    let (mut doc, clip) = pinned_title();
+    run(&mut doc, "graphics.deleteLayer", json!({"clip":clip,"layer":1}));
+    assert!(doc.undo().unwrap().0);
+    run(&mut doc, "graphics.selectLayer", json!({"clip":clip,"layers":[1,2]}));
+    assert!(doc.redo().unwrap().0);
+    assert_eq!(doc.editor_state()["filmState"]["graphicLayers"], json!([1]));
+    run(&mut doc, "graphics.setText", json!({"text":"Edited"}));
+    assert_eq!(run(&mut doc, "graphics.list", json!({"clip":clip}))["layers"][1]["text"], "Edited");
+}
+
+#[test]
+fn graphic_history_undo_drops_missing_positions_without_ids() {
+    let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
+    let clip = run(&mut doc, "graphics.newText", json!({"text":"Back","newClip":true}))["clip"].clone();
+    run(&mut doc, "graphics.newText", json!({"clip":clip,"text":"Front"}));
+    run(&mut doc, "graphics.selectLayer", json!({"clip":clip,"layers":[1,0]}));
+    assert!(doc.undo().unwrap().0);
+    assert_eq!(doc.editor_state()["filmState"]["graphicLayers"], json!([0]));
+}
+
+#[test]
+fn graphic_history_undo_does_not_pass_a_selection_to_the_title_below() {
+    let (mut doc, clip) = pinned_title();
+    run(&mut doc, "graphics.newText", json!({"text":"Overlay","newClip":true}));
+    assert!(doc.undo().unwrap().0);
+    assert_eq!(doc.editor_state()["filmState"]["graphicLayers"], json!([]));
+    run(&mut doc, "graphics.setText", json!({"text":"Edited"}));
+    let layers = run(&mut doc, "graphics.list", json!({"clip":clip}));
+    assert_eq!(layers["layers"][0]["text"], "A");
+    assert_eq!(layers["layers"][2]["text"], "Edited", "the front layer is used when none is selected");
+}
+
+#[test]
+fn temporary_graphic_deletion_drops_only_the_removed_layer() {
+    let (mut doc, clip) = pinned_title();
+    run(&mut doc, "graphics.selectLayer", json!({"clip":clip,"layers":[1,2]}));
+    doc.execute_as("graphics.deleteLayer", json!({"clip":clip,"layer":1}), &Origin::system("script")).unwrap();
+    assert_eq!(doc.editor_state()["filmState"]["graphicLayers"], json!([1]));
+}
+
+#[test]
+fn temporary_graphic_without_uids_retains_only_valid_positions_and_accepts_older_snapshots() {
+    let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
+    let clip = run(&mut doc, "graphics.newText", json!({"text":"Back","newClip":true}))["clip"].clone();
+    run(&mut doc, "graphics.newText", json!({"clip":clip,"text":"Front"}));
+    assert_eq!(run(&mut doc, "graphics.list", json!({"clip":clip}))["layers"][1]["uid"], 0);
+    run(&mut doc, "graphics.selectLayer", json!({"clip":clip,"layers":[1]}));
+    let mut previous = doc.editor_state();
+    previous["filmState"].as_object_mut().unwrap().remove("graphicLayerUids");
+    run(&mut doc, "graphics.selectLayer", json!({"clip":clip,"layers":[0]}));
+    doc.restore_editor_state(&previous).unwrap();
+    assert_eq!(doc.editor_state()["filmState"]["graphicLayers"], json!([1]));
+    doc.execute_as("graphics.setText", json!({"clip":clip,"layer":0,"text":"Edited"}), &Origin::system("script")).unwrap();
+    assert_eq!(doc.editor_state()["filmState"]["graphicLayers"], json!([1]));
+    doc.execute_as("graphics.deleteLayer", json!({"clip":clip,"layer":1}), &Origin::system("script")).unwrap();
+    assert_eq!(doc.editor_state()["filmState"]["graphicLayers"], json!([]));
+}
+
 /// `at.time` is seconds from the sequence's start; the playhead goes to the start of the frame
 /// showing that time (23.976 fps: 3.5 s is frame 83).
 #[test]
