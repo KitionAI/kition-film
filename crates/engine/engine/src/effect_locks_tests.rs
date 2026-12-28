@@ -58,8 +58,10 @@ fn deleting_tracks_respects_locks() {
     refused(&mut s, "sequence.deleteTrack", &json!({"track": video.0}));
     refused(&mut s, "sequence.deleteTracks", &json!({"video": "V1", "audio": "A1"}));
     lock(&mut s, "V1", false);
+    // An empty locked track has nothing to keep.
     lock(&mut s, "A2", true);
-    refused(&mut s, "sequence.deleteTracks", &json!({"video": "V1", "audio": "empty"}));
+    s.execute("sequence.deleteTracks", json!({"audio": "empty"})).unwrap();
+    assert_eq!(s.active_sequence().unwrap().audio_tracks.len(), 1);
     s.execute("sequence.deleteTrack", json!({"track": "V1"})).unwrap();
     assert!(s.active_sequence().unwrap().track(video).is_none());
     s.execute("edit.undo", json!({})).unwrap();

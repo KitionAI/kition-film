@@ -1,4 +1,4 @@
-//! [`Session::execute`] refuses to delete a locked track or change the effects of its clips.
+//! [`Session::execute`] refuses to delete a locked track with clips on it or change the effects of its clips.
 //! Only the locks that stop the command are premises. An effect follows its clip if it moves.
 //!
 //! A title's layers (`graphics.*`) and the level and pan a pass of the Clip Mixer records are not
@@ -22,26 +22,23 @@ impl Session {
         q.all_tracks().filter(|track| track.locked && targets.iter().any(|clip| track.item(*clip).is_some())).map(|track| track.id).collect()
     }
 
+    /// A locked track keeps what is on it. An empty one has nothing to keep.
     fn locked_deletions(&self, command: &str, params: &Value) -> Vec<TrackId> {
         let Some(q) = self.active_sequence() else { return Vec::new() };
-        let named = |key| track_p(self, params, key, command).ok().flatten();
+        let kept = |key: &str| {
+            let id = track_p(self, params, key, command).ok().flatten()?;
+            q.track(id).filter(|track| track.locked && !track.items.is_empty()).map(|track| track.id)
+        };
         if command == "sequence.deleteTrack" {
-            return named("track").filter(|id| q.track(*id).is_some_and(|t| t.locked)).into_iter().collect();
+            return kept("track").into_iter().collect();
         }
-        let mut locked = Vec::new();
-        for (key, tracks) in [("video", &q.video_tracks), ("audio", &q.audio_tracks)] {
-            if matches!(str_p(params, key), Some("empty" | "allEmpty" | "all-empty")) {
-                // Delete Tracks keeps the first track when every track of this kind is empty.
-                let keep = usize::from(tracks.iter().all(|t| t.items.is_empty()));
-                locked.extend(tracks.iter().skip(keep).filter(|t| t.locked && t.items.is_empty()).map(|t| t.id));
-            } else if tracks.len() > 1
-                && let Some(id) = named(key)
-                && tracks.iter().any(|t| t.id == id && t.locked)
-            {
-                locked.push(id);
-            }
-        }
-        locked
+        // "empty" names no track, and the last track of a kind stays whatever is named.
+        let named = |key: &str| !matches!(str_p(params, key), Some("empty" | "allEmpty" | "all-empty"));
+        [("video", &q.video_tracks), ("audio", &q.audio_tracks)]
+            .into_iter()
+            .filter(|(key, tracks)| tracks.len() > 1 && named(key))
+            .filter_map(|(key, tracks)| kept(key).filter(|id| tracks.iter().any(|track| track.id == *id)))
+            .collect()
     }
 
     /// The clips whose effects `command` writes with `params`, found as the command finds them; none

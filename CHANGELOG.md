@@ -40,6 +40,8 @@
   a caption, or a clip the call does not name, and the refusal says which. Deleting the clip was
   refused, but deleting its track took the clip along.
 - Delete Track and Delete Tracks leave locked tracks and their clips in place.
+- Delete Track and Delete Tracks leave a locked track with clips on it in place. An agent's `edit.delete` does
+  too, unless it names every clip on the track.
 - Flatten keeps muted and disabled camera tracks silent and carries their volume into clip gain.
   It stops if mute or volume automation is active or the combined gain is out of range.
 - A frame hold on a sound keeps the same sample when you change speed, play backwards or seek.

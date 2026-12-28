@@ -1008,7 +1008,22 @@ fn delete(s: &mut Session, p: &Value) -> Res {
                 if of == TrackOf::Captions {
                     super::premises::inner(s, "caption.deleteTrack", json!({ "track": id.0 }))?;
                 } else {
-                    super::premises::inner(s, "sequence.deleteTrack", json!({ "track": id.0 }))?;
+                    // A locked track keeps the clips the call does not name. One whose clips are all
+                    // named goes with them.
+                    let named = |clip: ClipId| clips.iter().any(|(of, list)| *of == seq && list.contains(&clip.0));
+                    let track = s.project.sequence(seq).and_then(|q| q.track(id));
+                    let with_its_clips = track.is_some_and(|track| track.locked && track.items.iter().all(|clip| named(clip.id)));
+                    let params = json!({ "track": id.0 });
+                    if with_its_clips {
+                        super::premises::as_editor(s, "sequence.deleteTrack", params, &[]);
+                        s.edit_sequence("Delete Track", |q, _, _| {
+                            q.video_tracks.retain(|track| track.id != id);
+                            q.audio_tracks.retain(|track| track.id != id);
+                            Ok(())
+                        })?;
+                    } else {
+                        super::premises::inner(s, "sequence.deleteTrack", params)?;
+                    }
                 }
             }
             "transition" => {
