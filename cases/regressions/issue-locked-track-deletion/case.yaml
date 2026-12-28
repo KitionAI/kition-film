@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-locked-track-deletion
+feature: film.sequence.manage
+intent: >-
+  A locked track keeps all its clips. Deleting tracks together stops before removing
+  any of them if one is locked. Unlocking the track allows deletion.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/effect_locks_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: effect_locks_tests::deleting_tracks_respects_locks
+expected:
+  - { actual: "out:cargo-test", compare: exit, value: 0 }
+since: "2026-12-27"

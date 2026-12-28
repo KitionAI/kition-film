@@ -45,6 +45,27 @@ fn refused(s: &mut Session, command: &str, params: &Value) {
     assert_eq!(s.history.undo.len(), undo, "{command}");
 }
 
+#[test]
+fn deleting_tracks_respects_locks() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"name": "Cut", "video": 2, "audio": 2})).unwrap();
+    let item = s.execute("item.newBarsAndTone", json!({"duration": 254_016_000_000_i64})).unwrap();
+    s.execute("timeline.place", json!({"item": item["item"], "track": "V1", "audioTrack": "A1", "time": 0})).unwrap();
+    let video = s.active_sequence().unwrap().video_tracks[0].id;
+    assert_eq!(s.active_sequence().unwrap().video_tracks[0].items.len(), 1);
+    lock(&mut s, "V1", true);
+    refused(&mut s, "sequence.deleteTrack", &json!({"track": "v1"}));
+    refused(&mut s, "sequence.deleteTrack", &json!({"track": video.0}));
+    refused(&mut s, "sequence.deleteTracks", &json!({"video": "V1", "audio": "A1"}));
+    lock(&mut s, "V1", false);
+    lock(&mut s, "A2", true);
+    refused(&mut s, "sequence.deleteTracks", &json!({"video": "V1", "audio": "empty"}));
+    s.execute("sequence.deleteTrack", json!({"track": "V1"})).unwrap();
+    assert!(s.active_sequence().unwrap().track(video).is_none());
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.active_sequence().unwrap().track(video).unwrap().items.len(), 1);
+}
+
 /// Every command that writes the effects of a clip, their keyframes or their masks, is refused while the
 /// clip's track is locked, and does its work again once that is unlocked.
 #[test]
