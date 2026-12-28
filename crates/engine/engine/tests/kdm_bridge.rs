@@ -740,64 +740,75 @@ fn playing_trim_on_sequence_switch_ends_in_the_original_tab() {
 /// file is read again, and one undo takes both back.
 #[test]
 fn playing_trim_on_reread_keeps_an_edit_point_that_reached_its_limit() {
-    let mut s = new_session();
-    s.execute("sequence.new", json!({"name": "Two"})).unwrap();
-    let frames = |s: &Session, n: i64| s.sequence_rate().tick_of(n).0;
-    let long = frames(&s, 100);
-    let matte = s.execute("item.newColorMatte", json!({"color": {"rgb": "#FF0000"}, "duration": long})).unwrap()["item"].clone();
-    let place = |s: &mut Session, track: &str, time: i64| {
-        s.execute("timeline.place", json!({"item": matte, "track": track, "time": time})).unwrap()["clips"][0].as_u64().unwrap()
-    };
-    let (free, held) = (place(&mut s, "V1", 0), place(&mut s, "V2", 0));
-    for clip in [free, held] {
-        let shorter = -frames(&s, 50);
-        s.execute("timeline.trim", json!({"clip": clip, "edge": "out", "mode": "regular", "delta": shorter})).unwrap();
+    // the edit point at the limit is the last one selected, and the first one
+    for held_first in [false, true] {
+        let mut s = new_session();
+        s.execute("sequence.new", json!({"name": "Two"})).unwrap();
+        let frames = |s: &Session, n: i64| s.sequence_rate().tick_of(n).0;
+        let long = frames(&s, 100);
+        let matte = s.execute("item.newColorMatte", json!({"color": {"rgb": "#FF0000"}, "duration": long})).unwrap()["item"].clone();
+        let place = |s: &mut Session, track: &str, time: i64| {
+            s.execute("timeline.place", json!({"item": matte, "track": track, "time": time})).unwrap()["clips"][0].as_u64().unwrap()
+        };
+        let (free, held) = (place(&mut s, "V1", 0), place(&mut s, "V2", 0));
+        for clip in [free, held] {
+            let shorter = -frames(&s, 50);
+            s.execute("timeline.trim", json!({"clip": clip, "edge": "out", "mode": "regular", "delta": shorter})).unwrap();
+        }
+        // right behind the held one when that is the first: it cannot move at all
+        let after = frames(&s, if held_first { 50 } else { 53 });
+        place(&mut s, "V2", after);
+        let ends = |s: &Session| [free, held].map(|clip| s.active_sequence().unwrap().find_item(ClipId(clip)).unwrap().1.end().0);
+        let before = ends(&s);
+        assert_eq!(before, [frames(&s, 50); 2]);
+        let (snapshot, bytes) = (s.snapshot().unwrap(), s.file_bytes().unwrap());
+
+        let points = if held_first { [held, free] } else { [free, held] };
+        for (n, clip) in points.into_iter().enumerate() {
+            s.execute("trim.selectEditPoint", json!({"clip": clip, "edge": "out", "kind": "trim", "add": n > 0})).unwrap();
+        }
+        s.execute("trim.shuttle", json!({"direction": "forward", "clock": 10000})).unwrap();
+        s.execute("trim.tick", json!({"clock": 10500})).unwrap();
+        let rolled = ends(&s);
+        assert_eq!(rolled[1], after, "the clip after it is the limit");
+        assert!(rolled[0] > frames(&s, 53));
+
+        let mut fresh = Session::default();
+        fresh.open_with_kdm_state(&bytes, &snapshot).unwrap();
+        fresh.execute("timeline.setTrack", json!({"track": "V3", "name": "Outside"})).unwrap();
+        assert!(s.reconcile_file(&fresh).unwrap());
+        assert_eq!(ends(&s), rolled);
+        let trim = s.trim_play.dynamic.as_ref().unwrap();
+        assert!(!trim.at_limit, "it goes on");
+        assert_eq!(trim.offset.0, rolled[0] - before[0], "the trim went as far as its furthest edit point");
+        s.execute("trim.tick", json!({"clock": 10500})).unwrap();
+        assert_eq!(ends(&s), rolled, "the same moment again moves nothing");
+        s.execute("trim.shuttleStop", json!({})).unwrap();
+        assert_eq!(ends(&s), rolled);
+        assert_eq!(s.kdm_resets(), 0);
+        assert!(s.kdm().unwrap().holds(&s.project).unwrap(), "the state and the project say the same");
+        assert!(s.undo().is_some());
+        assert_eq!(ends(&s), before);
     }
-    let after = frames(&s, 53);
-    place(&mut s, "V2", after);
-    let ends = |s: &Session| [free, held].map(|clip| s.active_sequence().unwrap().find_item(ClipId(clip)).unwrap().1.end().0);
-    let before = ends(&s);
-    assert_eq!(before, [frames(&s, 50); 2]);
-    let (snapshot, bytes) = (s.snapshot().unwrap(), s.file_bytes().unwrap());
-
-    s.execute("trim.selectEditPoint", json!({"clip": free, "edge": "out", "kind": "trim"})).unwrap();
-    s.execute("trim.selectEditPoint", json!({"clip": held, "edge": "out", "kind": "trim", "add": true})).unwrap();
-    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 10000})).unwrap();
-    s.execute("trim.tick", json!({"clock": 10500})).unwrap();
-    let rolled = ends(&s);
-    assert_eq!(rolled[1], after, "the clip after it is the limit");
-    assert!(rolled[0] > after);
-
-    let mut fresh = Session::default();
-    fresh.open_with_kdm_state(&bytes, &snapshot).unwrap();
-    fresh.execute("timeline.setTrack", json!({"track": "V3", "name": "Outside"})).unwrap();
-    assert!(s.reconcile_file(&fresh).unwrap());
-    assert_eq!(ends(&s), rolled);
-    let trim = s.trim_play.dynamic.as_ref().unwrap();
-    assert!(!trim.at_limit, "it goes on");
-    s.execute("trim.shuttleStop", json!({})).unwrap();
-    assert_eq!(ends(&s), rolled);
-    assert!(s.undo().is_some());
-    assert_eq!(ends(&s), before);
-    assert_same_as_kdm_state(&mut s);
 }
 
 /// A call of several commands makes the trim a step before the first of them, so none of them can
 /// stop or cancel it: it is refused, and the trim plays on.
 #[test]
 fn playing_trim_on_a_call_that_steers_it_plays_on() {
-    let person = Origin::person("person:local");
-    for command in ["trim.cancelDynamic", "trim.shuttleStop", "trim.shuttle", "trim.playAround"] {
+    let origins = [Origin::person("person:local"), Origin::agent("test"), Origin::system("host")];
+    let commands = ["trim.cancelDynamic", "trim.shuttleStop", "trim.shuttle", "trim.playAround", "trim.tick"];
+    for (origin, command) in origins.iter().flat_map(|origin| commands.map(|command| (origin, command))) {
         let mut s = new_session();
         let clip = first_video_clip(&s).0;
         let rolled = playing_a_trim(&mut s, clip);
         let steps = s.history.undo.len();
-        let refused = s.execute_grouped_as("Steer", &person, |s| s.execute(command, json!({"clock": 10500})));
-        assert!(refused.is_err(), "{command}");
-        assert!(s.trim_play.dynamic.is_some(), "{command}");
-        assert_eq!((cut_of(&s), s.history.undo.len()), (rolled, steps), "{command}");
+        let refused = s.execute_grouped_as("Steer", origin, |s| s.execute(command, json!({"clock": 10500})));
+        assert!(refused.is_err(), "{command} of {origin:?}");
+        assert!(s.trim_play.dynamic.is_some(), "{command} of {origin:?}");
+        assert_eq!((cut_of(&s), s.history.undo.len()), (rolled, steps), "{command} of {origin:?}");
         s.execute("trim.shuttleStop", json!({})).unwrap();
-        assert_eq!((cut_of(&s), s.history.undo.len()), (rolled, steps + 1), "{command}");
+        assert_eq!((cut_of(&s), s.history.undo.len()), (rolled, steps + 1), "{command} of {origin:?}");
         assert_same_as_kdm_state(&mut s);
     }
 }

@@ -926,8 +926,13 @@ fn flatten_outer_effects_refuse_a_mask_over_a_moved_camera_and_an_effect_that_ru
     outer.effects = vec![blur.clone()];
     assert_eq!(flatten(&mut fx, &outer).unwrap()[0].effect("motion").unwrap().f64_at("scale", f(0)), 0.75);
     blur.masks.push(Mask::new("Window", MaskPath::rect(0.0, 0.0, 30.0, 30.0)));
-    outer.effects = vec![blur];
+    outer.effects = vec![blur.clone()];
     assert!(flatten(&mut fx, &outer).is_err());
+    // The clip's own Motion moves the mask as before.
+    let moved = std::mem::take(&mut fx.seq.video_tracks[0].items[0].effects);
+    outer.effects = [moved.clone(), vec![blur]].concat();
+    assert_eq!(flatten(&mut fx, &outer).unwrap()[0].effects.iter().filter(|e| !e.masks.is_empty()).count(), 1);
+    fx.seq.video_tracks[0].items[0].effects = moved;
 
     outer.effects = vec![find_effect("strobe").unwrap().instance()];
     assert!(flatten(&mut fx, &outer).is_ok(), "one camera for the whole clip");
@@ -937,6 +942,11 @@ fn flatten_outer_effects_refuse_a_mask_over_a_moved_camera_and_an_effect_that_ru
     track.items[0].duration = f(12);
     track.items.push(later);
     assert!(flatten(&mut fx, &outer).is_err());
+    outer.effects = vec![find_effect("vrDigitalGlitch").unwrap().instance()];
+    assert!(flatten(&mut fx, &outer).is_err());
+    outer.effects = vec![find_effect("vrBlur").unwrap().instance()];
+    assert!(flatten(&mut fx, &outer).is_ok(), "it looks the same on every part of the clip");
+    outer.effects = vec![find_effect("strobe").unwrap().instance()];
     outer.effects[0].enabled = false;
     assert_eq!(flatten(&mut fx, &outer).unwrap().len(), 2);
 }

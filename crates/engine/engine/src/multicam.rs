@@ -918,7 +918,16 @@ fn flatten(s: &mut Session, p: &Value) -> Result<Value> {
                         let angle = it.multicam.map(|m| m.angle as usize).unwrap_or(0);
                         if let Some(nt) = nested.angle_video_track_index(angle).and_then(|i| nested.video_tracks.get(i)) {
                             let dest = seq.video_tracks[*ti].id;
-                            pieces.extend(edit::multicam::flatten_items(it, nt, ctx, &mut links)?.into_iter().map(|x| (dest, x)));
+                            let shots = edit::multicam::flatten_items(it, nt, ctx, &mut links)?;
+                            // A mask lies on the clip's picture, which has the size of the cameras' sequence.
+                            let frame = (nested.settings.width, nested.settings.height);
+                            let resized = |shot: &TrackItem| kition_film_render::source_size(&project, shot.item).is_some_and(|size| size != frame);
+                            if it.effects.iter().any(|e| !e.masks.is_empty()) && shots.iter().any(resized) {
+                                return Err(EngineError::Other(
+                                    "can't flatten the masks of a clip over a camera whose picture has another size than its sequence".into(),
+                                ));
+                            }
+                            pieces.extend(shots.into_iter().map(|x| (dest, x)));
                         }
                     }
                     TrackKind::Audio => {

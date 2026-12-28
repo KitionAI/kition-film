@@ -609,8 +609,8 @@ fn a_mask_vertex_that_is_deleted_again_leaves_the_handles_as_they_were() {
     }
 }
 
-/// A key with another number of vertices has other edges, and the mask does not move into it: adding
-/// and deleting a vertex on one key leaves it, and the path without keys, as they are.
+/// A key with another number of vertices, and the path without keys, take an added vertex too, and lose
+/// it again: their outline stays all the while.
 #[test]
 fn a_mask_vertex_that_is_deleted_again_leaves_the_keys_with_other_vertices() {
     use kition_film_geom::Vec2;
@@ -640,19 +640,32 @@ fn a_mask_vertex_that_is_deleted_again_leaves_the_keys_with_other_vertices() {
     };
     s.execute("mask.addVertex", json!({"after": 0, "at": [460, 290]})).unwrap();
     let (still, keys) = paths(&s);
-    assert_eq!((&still, &keys[0]), (&more, &more), "the added vertex is the second key's");
-    assert_eq!(keys[1].as_path().unwrap().len(), 5);
+    assert_eq!([&still, &keys[0], &keys[1]].map(|path| path.as_path().unwrap().len()), [7, 7, 5]);
     s.execute("mask.removeVertex", json!({"vertex": 1})).unwrap();
     let (still, keys) = paths(&s);
-    assert_eq!((&still, &keys[0]), (&more, &more), "the deleted vertex is the second key's");
+    for path in [&still, &keys[0]] {
+        let (path, more) = (path.as_path().unwrap(), more.as_path().unwrap());
+        assert_eq!(path.len(), more.len());
+        for (now, before) in path.vertices.iter().zip(&more.vertices) {
+            for (now, before) in [(now.p, before.p), (now.t_in, before.t_in), (now.t_out, before.t_out)] {
+                assert!((now - before).length() < 1e-6, "{now:?}, not {before:?}");
+            }
+        }
+    }
     assert_eq!(keys[1].as_path().unwrap().len(), 4);
+    // The first vertex after that is one of their own: only the key it is deleted on loses it.
+    s.execute("mask.addVertex", json!({"after": 0, "at": [460, 290]})).unwrap();
+    s.execute("mask.removeVertex", json!({"vertex": 2})).unwrap();
+    let (still, keys) = paths(&s);
+    assert_eq!([&still, &keys[0], &keys[1]].map(|path| path.as_path().unwrap().len()), [7, 7, 4]);
 }
 
-/// A corner put exactly on the middle of an edge cut no curve: deleting it leaves the handles beside it.
+/// A corner without handles splits an edge too, when its neighbours' handles lead straight to it:
+/// deleting it leaves the outline as it was.
 #[test]
-fn a_mask_vertex_that_is_deleted_again_on_the_middle_of_an_edge_leaves_the_handles() {
+fn a_mask_vertex_that_is_deleted_again_on_the_middle_of_an_edge_leaves_the_outline() {
     use kition_film_geom::Vec2;
-    use kition_film_project::mask::{MaskPath, MaskVertex};
+    use kition_film_project::mask::{MaskPath, MaskVertex, cubic};
 
     let vertex = |p: (f64, f64), t_in: (f64, f64), t_out: (f64, f64)| MaskVertex {
         p: Vec2::new(p.0, p.1),
@@ -666,10 +679,19 @@ fn a_mask_vertex_that_is_deleted_again_on_the_middle_of_an_edge_leaves_the_handl
         MaskVertex::corner(Vec2::new(100.0, 200.0)),
         MaskVertex::corner(Vec2::new(0.0, 200.0)),
     ];
-    let mut path = MaskPath { vertices: vertices.clone(), closed: true };
+    let mut path = MaskPath { vertices, closed: true };
+    let before = path.segments();
     crate::masks::join_mask_edge(&mut path, 1);
-    let left: Vec<_> = [0, 2, 3, 4].map(|i| vertices[i]).to_vec();
-    assert_eq!(path.vertices, left);
+    let after = path.segments();
+    assert_eq!((before.len(), after.len()), (5, 4));
+    assert_eq!(after[1..], before[2..], "the other edges");
+    let [a, b, c, d] = after[0];
+    for (half, [p, q, r, s]) in before[..2].iter().copied().enumerate() {
+        for t in [0.0, 0.25, 0.5, 0.75, 1.0] {
+            let (was, is) = (cubic(p, q, r, s, t), cubic(a, b, c, d, (half as f64 + t) * 0.5));
+            assert!((is - was).length() < 1e-9, "the outline moved: {is:?} != {was:?}");
+        }
+    }
 }
 
 #[test]

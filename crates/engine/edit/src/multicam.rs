@@ -237,6 +237,7 @@ pub fn flatten_items(outer: &TrackItem, source_track: &Track, ctx: &mut EditCtx,
         if source_track.kind == TrackKind::Audio {
             flatten_sound(&mut it, source_track, outer)?;
         }
+        let moved = it.effects.iter().any(|own| own.effect == "motion" && !own.is_default_intrinsic());
         // Each fixed effect has its own slot. A camera's Motion leaves room for
         // the outer clip's Opacity, including its masks.
         for e in &outer.effects {
@@ -245,7 +246,7 @@ pub fn flatten_items(outer: &TrackItem, source_track: &Track, ctx: &mut EditCtx,
             }
             let name = e.def().map_or(e.effect.as_str(), |def| def.name);
             // A mask lies on the clip's picture: under the camera's own Motion it would move with it.
-            if !e.masks.is_empty() && it.effects.iter().any(|own| own.effect == "motion" && !own.is_default_intrinsic()) {
+            if !e.masks.is_empty() && moved {
                 return Err(EditError::Other(format!("can't flatten the masks of {name} over a camera with its own Motion")));
             }
             if e.runs_with_its_clip() && (it.start, it.duration) != (range.start, range.duration) {

@@ -518,6 +518,7 @@ pub fn shuttle(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// `trim.tick {clock}`: advance dynamic trimming / loop playback to `clock` (call once per frame).
 pub fn tick(s: &mut Session, clock: f64) -> Result<Value> {
+    steer(s, "trim.tick")?;
     if let Some(d) = s.trim_play.dynamic.clone() {
         let want = d.anchor_offset + frames_for(s, (clock - d.anchor_clock).max(0.0) * d.speed);
         if want != d.offset {
@@ -564,7 +565,8 @@ fn apply_dynamic(s: &mut Session, offset: Tick) -> Result<Tick> {
     apply_moves(s, &each)
 }
 
-/// [`apply_dynamic`] with a movement for each edit point.
+/// [`apply_dynamic`] with a movement for each edit point. Returns the movement of the one that went
+/// furthest: the others stopped at a limit before it.
 fn apply_moves(s: &mut Session, moves: &[Tick]) -> Result<Tick> {
     let Some(d) = s.trim_play.dynamic.clone() else { return Ok(Tick::ZERO) };
     let baseline = rebased_before(&s.project, &d)?;
@@ -574,11 +576,11 @@ fn apply_moves(s: &mut Session, moves: &[Tick]) -> Result<Tick> {
     let (redo, outdated_redo) = (std::mem::take(&mut s.history.redo), s.history.outdated_redo);
     s.history.limit = usize::MAX;
     s.project = baseline.clone();
-    let r = if moves.iter().all(|m| *m == Tick::ZERO) { Ok(vec![Some(json!(0))]) } else { trim_each_raw(s, moves) };
+    let r = if moves.iter().all(|m| *m == Tick::ZERO) { Ok(vec![Some(json!(0)); moves.len()]) } else { trim_each_raw(s, moves) };
     let (applied, moved) = match r {
         Ok(each) => {
             let moved: Vec<Tick> = each.iter().map(|m| m.as_ref().and_then(Value::as_i64).map(Tick).unwrap_or_default()).collect();
-            (each.into_iter().flatten().next().as_ref().and_then(Value::as_i64).map(Tick).unwrap_or_default(), moved)
+            (moved.iter().copied().max_by_key(|m| m.0.abs()).unwrap_or_default(), moved)
         }
         Err(_) => {
             // refused outright (e.g. it would break sync): stay where we were
@@ -591,13 +593,14 @@ fn apply_moves(s: &mut Session, moves: &[Tick]) -> Result<Tick> {
     s.history.limit = limit;
     (s.history.redo, s.history.outdated_redo) = (redo, outdated_redo);
     s.journal.truncate(journal_len);
+    let primary = moved.first().copied().unwrap_or_default();
     if let Some(dynamic) = s.trim_play.dynamic.as_mut() {
         dynamic.before = baseline;
         dynamic.applied = s.project.clone();
         dynamic.moved = moved;
     }
     s.state.trim_shift = d.shift_before;
-    add_shift(s, applied);
+    add_shift(s, primary);
     // the Program monitor follows the moving edit
     if let Some(t) = s.active_sequence().and_then(|q| s.state.edit_points.first().and_then(|e| edit_time(q, e))) {
         s.set_playhead(t);
@@ -712,7 +715,7 @@ pub(crate) fn put_back(s: &mut Session, lifted: Lifted) -> Result<()> {
         return Ok(());
     }
     if let Some(d) = s.trim_play.dynamic.as_mut() {
-        (d.before, d.applied, d.offset, d.moved) = (s.project.clone(), s.project.clone(), Tick::ZERO, Vec::new());
+        (d.before, d.applied, d.offset, d.moved) = (s.project.clone(), s.project.clone(), Tick::ZERO, vec![Tick::ZERO; moves.len()]);
     }
     // As inside `trim.tick`: its edits are no commands of their own.
     s.exec_depth += 1;

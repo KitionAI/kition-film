@@ -877,6 +877,26 @@ fn flatten_keeps_the_sound_on_the_tracks_below_of_a_clip_flattened_with_it() {
     assert_eq!(tracks.iter().map(|t| t.items.len()).collect::<Vec<_>>(), [1, 2, 1]);
 }
 
+/// A mask is stored in the pixels of its clip's picture. A camera with a picture of another size would
+/// show it elsewhere.
+#[test]
+fn flatten_keeps_a_mask_only_over_a_camera_of_the_sequences_size() {
+    let (mut s, items, src, _) = mc_session("camera1");
+    let clip = s.active_sequence().unwrap().video_tracks[0].items[0].id.0;
+    s.execute("mask.add", json!({"clip": clip, "shape": "rectangle"})).unwrap();
+    s.execute("clip.multicamFlatten", json!({"clips": [clip]})).unwrap();
+    let flat = s.active_sequence().unwrap().video_tracks[0].items[0].clone();
+    assert_eq!((flat.item, flat.effect("opacity").unwrap().masks.len()), (items[0], 1));
+    s.execute("edit.undo", json!({})).unwrap();
+
+    std::sync::Arc::make_mut(&mut s.project).sequence_mut(src).unwrap().settings.width = 2 * W;
+    s.reset_kdm();
+    let before = s.active_sequence().unwrap().clone();
+    let refused = s.execute("clip.multicamFlatten", json!({"clips": [clip]})).unwrap_err().to_string();
+    assert!(refused.contains("another size"), "{refused}");
+    assert_eq!(*s.active_sequence().unwrap(), before);
+}
+
 #[test]
 fn flatten_replaces_with_camera_clips() {
     let (mut s, items, _, _) = mc_session("switch");

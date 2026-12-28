@@ -276,7 +276,15 @@ impl Session {
     /// whose one call is several of the engine's commands (an agent's call, which names its objects
     /// by id and writes whole values).
     pub fn execute_grouped_as<T>(&mut self, label: &str, origin: &Origin, run: impl FnOnce(&mut Session) -> Result<T>) -> Result<T> {
-        self.run_as(label, origin, true, |s| s.execute_grouped(label, run))
+        let plays = self.exec_depth == 0 && self.trim_play.dynamic.is_some();
+        self.run_as(label, origin, true, |s| {
+            // `run_as` made the person's trim a step already for an agent or a host.
+            let settled = plays && s.trim_play.dynamic.is_none();
+            s.trim_play.settled |= settled;
+            let result = s.execute_grouped(label, run);
+            s.trim_play.settled &= !settled;
+            result
+        })
     }
 
     fn execute_grouped<T>(&mut self, label: &str, run: impl FnOnce(&mut Session) -> Result<T>) -> Result<T> {
