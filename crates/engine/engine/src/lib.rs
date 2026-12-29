@@ -1003,17 +1003,20 @@ impl Session {
         // trim's history step is replicated with this command instead of being missed.
         // A scratch copy (a preview) never replicates.
         let history_before = (self.exec_depth == 0 && !self.scratch).then(|| self.history.mark());
+        // Before the trim is settled, so that a refused call leaves it running.
+        if let Err(unread) = commands::refuse_unread(id, &params) {
+            return Err(self.disabled(spec, &params).unwrap_or(unread));
+        }
         if self.exec_depth == 0 && spec.journal && self.trim_play.active() {
             self.settle_trim_playback(id)?;
         }
-        if let Err(why) = self.enabled_for(spec, &params) {
-            let e = EngineError::Disabled(id.to_string(), why);
-            if self.exec_depth == 0 {
-                self.log.push(panels::Level::Warning, id, e.to_string());
+        if let Some(e) = self.disabled(spec, &params) {
+            // the trim settled above is a step of its own
+            if let Some(history_before) = history_before {
+                self.sync_kdm_after_command(history_before);
             }
             return Err(e);
         }
-        commands::refuse_unread(id, &params)?;
         let editing_context = (self.epoch, self.state.active_sequence);
         // Reopening the active tab can move the target from a selected title to the one under
         // the playhead. Graphics commands can explicitly select layers on a new title.
@@ -1118,6 +1121,15 @@ impl Session {
         self.state.selection = clips;
         self.state.project_selection = items;
         by_params
+    }
+
+    /// The refusal of a call that [`Self::enabled_for`] turns down, which the log keeps.
+    fn disabled(&mut self, spec: &CommandSpec, params: &Value) -> Option<EngineError> {
+        let e = EngineError::Disabled(spec.id.to_string(), self.enabled_for(spec, params).err()?);
+        if self.exec_depth == 0 {
+            self.log.push(panels::Level::Warning, spec.id, e.to_string());
+        }
+        Some(e)
     }
 
     /// Whether the command can run on the current selection (what the menus show).

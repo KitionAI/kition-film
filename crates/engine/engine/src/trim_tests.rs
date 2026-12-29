@@ -109,6 +109,29 @@ fn dynamic_roll_forward_is_one_undo_step() {
     assert_eq!(v1(&s).into_iter().find(|c| c.0 == left).unwrap().2, cut, "undo restores the cut in one step");
 }
 
+/// A call refused for what it names, or because nothing is selected, does not end the trim a person plays.
+#[test]
+fn a_refused_call_leaves_a_played_trim_running() {
+    let mut s = demo();
+    let (left, _) = select_first_cut(&mut s, "roll");
+    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 0})).unwrap();
+    s.execute("trim.tick", json!({"clock": 500})).unwrap();
+    let offset = s.trim_play.dynamic.as_ref().unwrap().offset;
+    assert_eq!(offset, s.sequence_rate().tick_of(frames(&s, 0.5)), "the trim has moved the cut");
+    let (project, undo, playhead) = (s.project.clone(), s.history.undo.len(), s.playhead());
+    for clips in [vec![], vec![ClipId(left)]] {
+        s.state.selection = clips;
+        for command in ["clip.group", "edit.cut"] {
+            s.execute(command, json!({"clip": left})).expect_err(command);
+            assert!(Arc::ptr_eq(&s.project, &project), "{command} changed the project");
+            assert_eq!((s.history.undo.len(), s.playhead()), (undo, playhead), "{command}");
+            assert_eq!(s.trim_play.dynamic.as_ref().map(|trim| trim.offset), Some(offset), "{command} ended the trim");
+        }
+    }
+    let stopped = s.execute("trim.shuttleStop", json!({"clock": 500})).unwrap();
+    assert_eq!((&stopped["committed"], s.history.undo.len()), (&json!(true), undo + 1));
+}
+
 #[test]
 fn pressing_l_again_doubles_speed_and_j_reverses() {
     let mut s = demo();
