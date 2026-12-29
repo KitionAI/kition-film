@@ -3264,6 +3264,7 @@ fn build() -> Vec<CommandSpec> {
                         (ParamValue::Path(path), Some(m)) => ParamValue::Path(path.transformed(m)),
                         (v, _) => v,
                     };
+                    crate::masks::check_path("effect.setParam", &v)?;
                     if keyed.is_some() && !prm.is_animated() {
                         prm.put_keyframe(mt, v);
                     } else {
@@ -3606,10 +3607,15 @@ fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
         }
         let def = if p.get("mask").is_some() { None } else { e.def().and_then(|d| d.param(&pid)) };
         let prm = crate::masks::target_param(e, p, &pid).ok_or_else(|| bad("keyframe", "no such param"))?;
+        let given = |was: &ParamValue, value: &Value| {
+            let value = json_to_param_of(was, def, value, "keyframe")?;
+            crate::masks::check_path("keyframe", &value).map(|()| value)
+        };
         match op {
             "add" => {
                 // toggle: remove if a keyframe sits at the playhead, else add
                 if !prm.remove_keyframe_at(mt_now) {
+                    crate::masks::check_path("keyframe", &prm.value_at(mt_now))?;
                     prm.add_keyframe(mt_now);
                 }
             }
@@ -3622,7 +3628,7 @@ fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
                 if let Some(i) = prm.keyframes.iter().position(|k| k.time == from) {
                     // a new `value` is checked before anything changes
                     let value = match (p.get("value"), prm.keyframes.get(i)) {
-                        (Some(v), Some(k)) => Some(json_to_param_of(&k.value, def, v, "keyframe")?),
+                        (Some(v), Some(k)) => Some(given(&k.value, v)?),
                         _ => None,
                     };
                     let mut k = prm.keyframes.remove(i);
@@ -3639,7 +3645,7 @@ fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
                 let at = mtime.ok_or_else(|| bad("keyframe", "need `mediaTime`"))?;
                 let k = prm.keyframes.iter_mut().find(|k| k.time == at).ok_or_else(|| bad("keyframe", "no keyframe at that time"))?;
                 if let Some(v) = p.get("value") {
-                    k.value = json_to_param_of(&k.value, def, v, "keyframe")?;
+                    k.value = given(&k.value, v)?;
                 }
                 if let Some(x) = f64_p(p, "inInfluence") {
                     k.in_influence = x.clamp(0.01, 1.0);

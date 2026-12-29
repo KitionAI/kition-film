@@ -260,8 +260,26 @@ fn edit_mask<R>(s: &mut Session, p: &Value, label: &str, f: impl FnOnce(&mut Mas
     }
 }
 
-fn set_path_at(m: &mut Mask, t: Tick, path: MaskPath) {
-    m.path.set_at(t, ParamValue::Path(path));
+/// Asked of a mask path that a command is to write: a closed one has the vertices of an outline. One that is only
+/// carried, as with a copied effect or when the animation is turned off, is not asked: a project can have it already.
+pub(crate) fn check_path(command: &str, value: &ParamValue) -> Result<()> {
+    if value.as_path().is_some_and(|path| path.closed && path.len() < fewest_vertices(path)) {
+        return Err(bad(command, "a closed mask path has at least 3 vertices: give the mask such a path"));
+    }
+    Ok(())
+}
+
+fn set_path_at(command: &str, m: &mut Mask, t: Tick, path: MaskPath) -> Result<()> {
+    let path = ParamValue::Path(path);
+    check_path(command, &path)?;
+    m.path.set_at(t, path);
+    Ok(())
+}
+
+/// The fewest vertices of a path that has edges to add one to: three make an outline, and an open path can be a
+/// single point.
+fn fewest_vertices(path: &MaskPath) -> usize {
+    if path.closed { 3 } else { 1 }
 }
 
 fn add(s: &mut Session, p: &Value) -> Result<Value> {
@@ -384,7 +402,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
         if let Some(path) = path {
-            set_path_at(m, t, path.transformed(&to_clip));
+            set_path_at("mask.set", m, t, path.transformed(&to_clip))?;
         }
         Ok(())
     })?;
@@ -427,8 +445,7 @@ fn move_vertex(s: &mut Session, p: &Value) -> Result<Value> {
                 v.p = to.unwrap_or_else(|| v.p + delta.unwrap_or_default());
             }
         }
-        set_path_at(m, t, path);
-        Ok(())
+        set_path_at("mask.moveVertex", m, t, path)
     })?;
     Ok(Value::Null)
 }
@@ -438,8 +455,7 @@ fn translate(s: &mut Session, p: &Value) -> Result<Value> {
     edit_mask(s, p, "Move Mask", move |m, t, to_clip| {
         let d = linear(&to_clip).apply(d);
         let path = m.path_at(t).transformed(&Affine::translate(d.x, d.y));
-        set_path_at(m, t, path);
-        Ok(())
+        set_path_at("mask.translate", m, t, path)
     })?;
     Ok(Value::Null)
 }
@@ -517,14 +533,17 @@ fn add_vertex(s: &mut Session, p: &Value) -> Result<Value> {
     let at = p.get("at").and_then(pt).ok_or_else(|| bad("mask.addVertex", "need `at`"))?;
     edit_mask(s, p, "Add Mask Vertex", move |m, t, to_clip| {
         let at = to_clip.apply(at);
+        // Every key takes the vertex on an edge it has. A mask without keys needs none: its path takes the first too.
+        let few = m.path.keyframes.iter().filter_map(|k| k.value.as_path()).find(|path| path.len() < fewest_vertices(path));
+        if let Some(few) = few {
+            let has = if few.is_empty() { "has no vertices" } else { "has too few vertices for a closed path" };
+            return Err(bad("mask.addVertex", format!("a keyframe of the mask {has}: set its path first")));
+        }
         let mut path = m.path_at(t);
         let index = |path: &MaskPath| after.saturating_add(1).min(path.len());
         let mut straight = true;
         for k in &m.path.keyframes {
             if let ParamValue::Path(other) = &k.value {
-                if other.vertices.is_empty() {
-                    return Err(bad("mask.addVertex", "an animated mask keyframe has no vertices"));
-                }
                 straight &= k.time == t || straight_mask_edge(other, index(other));
             }
         }
@@ -537,17 +556,17 @@ fn add_vertex(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
         // The path for when there are no keys has the same vertices: deleting one takes it from there too.
+        // One too short for a closed path, which an old project can have, stays as it is.
         if !m.path.keyframes.is_empty()
             && let ParamValue::Path(still) = &mut m.path.value
-            && !still.vertices.is_empty()
+            && still.len() >= fewest_vertices(still)
         {
             let i = index(still);
             split_mask_edge(still, i, straight_mask_edge(still, i));
         }
         let index = index(&path);
         path.vertices.insert(index, MaskVertex::corner(at));
-        set_path_at(m, t, path);
-        Ok(())
+        set_path_at("mask.addVertex", m, t, path)
     })?;
     Ok(Value::Null)
 }
@@ -600,8 +619,7 @@ fn toggle_smooth(s: &mut Session, p: &Value) -> Result<Value> {
         } else {
             path.vertices[vi] = MaskVertex::corner(v.p);
         }
-        set_path_at(m, t, path);
-        Ok(())
+        set_path_at("mask.toggleVertexSmooth", m, t, path)
     })?;
     Ok(Value::Null)
 }

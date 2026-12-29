@@ -227,6 +227,242 @@ fn a_vertex_is_refused_when_any_key_of_the_mask_has_no_points() {
     }
 }
 
+/// A closed path has three vertices or more. No call writes one with fewer. In a project that has one already,
+/// a vertex is not added to the mask, at whichever key.
+#[test]
+fn a_closed_mask_path_keeps_three_vertices() {
+    use kition_film_project::{MaskPath, ParamValue};
+    let (mut s, clip) = demo();
+    let (id, seq) = (s.state.active_sequence.unwrap(), s.active_sequence().unwrap());
+    let (start, rate) = (seq.find_item(clip).unwrap().1.start, seq.settings.frame_rate);
+    s.set_playhead(start);
+    let corners = json!([[300, 300], [500, 300], [500, 500], [300, 500]]);
+    s.execute("mask.add", json!({"path": corners})).unwrap();
+    s.execute("effect.toggleAnimation", json!({"clip": clip.0, "effect": "opacity", "mask": 0, "param": "path"})).unwrap();
+    let param = |path: &serde_json::Value| json!({"clip": clip.0, "effect": "opacity", "mask": 0, "param": "path", "value": path});
+    s.execute("effect.setParam", param(&corners)).unwrap();
+    let before = s.project.clone();
+    for path in [json!([]), json!([[300, 300], [500, 500]]), json!({"closed": true, "vertices": [{"p": [300, 300]}, {"p": [500, 500]}]})] {
+        s.execute("mask.add", json!({"clip": clip.0, "path": path})).unwrap_err();
+        s.execute("mask.set", json!({"path": path, "feather": 3})).unwrap_err();
+        s.execute("effect.setParam", param(&path)).unwrap_err();
+        assert_eq!(s.project, before, "{path}");
+    }
+
+    s.set_playhead(start + rate.tick_of(10));
+    s.execute("mask.set", json!({"path": corners})).unwrap();
+    let mask = &mut std::sync::Arc::make_mut(&mut s.project).sequence_mut(id).unwrap().find_item_mut(clip).unwrap().1;
+    let mask = &mut mask.effects.iter_mut().find(|e| e.effect == "opacity").unwrap().masks[0];
+    assert_eq!(mask.path.keyframes.len(), 2);
+    let ParamValue::Path(MaskPath { vertices, .. }) = &mut mask.path.keyframes[1].value else { panic!("a path") };
+    vertices.truncate(2);
+    let before = s.project.clone();
+    for at in [0, 5, 10] {
+        s.set_playhead(start + rate.tick_of(at));
+        for after in [0, 1, 3] {
+            let refused = s.execute("mask.addVertex", json!({"after": after, "at": [290, 400]})).unwrap_err().to_string();
+            assert!(refused.contains("too few vertices"), "at {at}, after {after}: {refused}");
+            assert_eq!(s.project, before);
+        }
+    }
+    s.execute("mask.set", json!({"path": corners})).unwrap();
+    s.execute("mask.addVertex", json!({"after": 3, "at": [290, 400]})).unwrap();
+}
+
+/// A project can hold a closed path of two vertices. A command that makes another one of it, or a new keyframe
+/// with it, is refused. The rest of the mask changes.
+#[test]
+fn a_closed_mask_path_with_few_vertices_is_not_written_again() {
+    use kition_film_project::{MaskPath, ParamValue};
+    let (mut s, clip) = demo();
+    let (id, seq) = (s.state.active_sequence.unwrap(), s.active_sequence().unwrap());
+    let (start, rate) = (seq.find_item(clip).unwrap().1.start, seq.settings.frame_rate);
+    let path = json!({"clip": clip.0, "effect": "opacity", "mask": 0, "param": "path"});
+    let corners = json!([[300, 300], [500, 300], [500, 500], [300, 500]]);
+    s.set_playhead(start);
+    s.execute("mask.add", json!({"path": corners})).unwrap();
+    s.execute("effect.toggleAnimation", path.clone()).unwrap();
+    s.set_playhead(start + rate.tick_of(10));
+    s.execute("mask.set", json!({"path": corners})).unwrap();
+    let mask = &mut std::sync::Arc::make_mut(&mut s.project).sequence_mut(id).unwrap().find_item_mut(clip).unwrap().1;
+    let mask = &mut mask.effects.iter_mut().find(|e| e.effect == "opacity").unwrap().masks[0];
+    let ParamValue::Path(MaskPath { vertices, .. }) = &mut mask.path.keyframes[0].value else { panic!("a path") };
+    vertices.truncate(2);
+
+    let before = s.project.clone();
+    let (whole, vertex) = (json!({"delta": [10, 0]}), json!({"vertex": 1, "delta": [10, 0]}));
+    for (at, command, params) in [
+        (0, "mask.translate", &whole),
+        (0, "mask.moveVertex", &vertex),
+        (5, "mask.translate", &whole),
+        (5, "mask.moveVertex", &vertex),
+        (5, "mask.toggleVertexSmooth", &json!({"vertex": 1})),
+        (5, "effect.addKeyframe", &path),
+    ] {
+        s.set_playhead(start + rate.tick_of(at));
+        let refused = s.execute(command, params.clone()).unwrap_err().to_string();
+        assert!(refused.contains("at least 3 vertices"), "{command} at {at}: {refused}");
+        assert_eq!(s.project, before, "{command} at {at}");
+    }
+
+    s.execute("mask.set", json!({"feather": 3})).unwrap();
+    s.set_playhead(start + rate.tick_of(10));
+    s.execute("mask.translate", json!({"delta": [10, 0]})).unwrap();
+    s.set_playhead(start);
+    s.execute("mask.set", json!({"path": corners})).unwrap();
+    s.execute("mask.translate", json!({"delta": [10, 0]})).unwrap();
+}
+
+/// A mask without keyframes has one path. An open one with no vertices takes its first, and a closed one of two,
+/// which an old project can have, takes the third. One vertex more does not close a path of one.
+#[test]
+fn a_mask_without_keyframes_takes_a_vertex_on_a_short_path() {
+    use kition_film_project::{MaskPath, ParamValue};
+    for (closed, has, taken) in [(false, 0, true), (false, 1, true), (true, 2, true), (true, 1, false), (true, 0, false)] {
+        let (mut s, clip) = demo();
+        let (id, seq) = (s.state.active_sequence.unwrap(), s.active_sequence().unwrap());
+        s.set_playhead(seq.find_item(clip).unwrap().1.start);
+        s.execute("mask.add", json!({"path": [[300, 300], [500, 300], [500, 500], [300, 500]]})).unwrap();
+        let item = std::sync::Arc::make_mut(&mut s.project).sequence_mut(id).unwrap().find_item_mut(clip).unwrap().1;
+        let mask = &mut item.effects.iter_mut().find(|e| e.effect == "opacity").unwrap().masks[0];
+        let ParamValue::Path(path) = &mut mask.path.value else { panic!("a path") };
+        path.vertices.truncate(has);
+        path.closed = closed;
+        let (path, before): (MaskPath, _) = (path.clone(), s.project.clone());
+
+        let call = s.execute("mask.addVertex", json!({"after": has.saturating_sub(1), "at": [580, 460]}));
+        assert_eq!(call.is_ok(), taken, "closed {closed}, {has} vertices: {call:?}");
+        if !taken {
+            assert_eq!(s.project, before, "closed {closed}, {has} vertices");
+            continue;
+        }
+        let mask = &s.project.sequence(id).unwrap().find_item(clip).unwrap().1.effect("opacity").unwrap().masks[0];
+        let now = mask.path.value.as_path().unwrap();
+        assert!(mask.path.keyframes.is_empty());
+        assert_eq!((now.closed, now.len(), &now.vertices[..has]), (closed, has + 1, &path.vertices[..]), "closed {closed}, {has} vertices");
+    }
+}
+
+/// Two keyframes of an old project have closed paths of two vertices. Between them the mask shows a third such path,
+/// and that one stays when the animation is turned off there.
+#[test]
+fn turning_the_animation_of_a_mask_off_keeps_the_path_of_that_moment() {
+    use kition_film_project::ParamValue;
+    let (mut s, clip) = demo();
+    let (id, seq) = (s.state.active_sequence.unwrap(), s.active_sequence().unwrap());
+    let (start, rate) = (seq.find_item(clip).unwrap().1.start, seq.settings.frame_rate);
+    let animation = json!({"clip": clip.0, "effect": "opacity", "mask": 0, "param": "path"});
+    s.set_playhead(start);
+    s.execute("mask.add", json!({"path": [[300, 300], [500, 300], [500, 500], [300, 500]]})).unwrap();
+    s.execute("effect.toggleAnimation", animation.clone()).unwrap();
+    s.set_playhead(start + rate.tick_of(10));
+    s.execute("mask.translate", json!({"delta": [40, 0]})).unwrap();
+    let item = std::sync::Arc::make_mut(&mut s.project).sequence_mut(id).unwrap().find_item_mut(clip).unwrap().1;
+    let path = &mut item.effects.iter_mut().find(|e| e.effect == "opacity").unwrap().masks[0].path;
+    for key in &mut path.keyframes {
+        let ParamValue::Path(path) = &mut key.value else { panic!("a path") };
+        path.vertices.truncate(2);
+    }
+    let shown = path.value_at(path.keyframes[0].time + rate.tick_of(5));
+    assert_eq!(path.keyframes.len(), 2);
+    assert!(path.keyframes.iter().all(|key| key.value != shown));
+
+    s.set_playhead(start + rate.tick_of(5));
+    s.execute("effect.toggleAnimation", animation).unwrap();
+    let path = &s.project.sequence(id).unwrap().find_item(clip).unwrap().1.effect("opacity").unwrap().masks[0].path;
+    assert_eq!((path.keyframes.len(), &path.value), (0, &shown));
+}
+
+/// The path for when there are no keys can be such a one while the only key is an open path. A vertex is added to
+/// the key, and deleted again from one that keeps three, and the other path stays as it is.
+#[test]
+fn a_vertex_comes_and_goes_beside_a_closed_path_with_few_vertices_that_no_key_shows() {
+    use kition_film_project::ParamValue;
+    for open in [1, 2, 4] {
+        let (mut s, clip) = demo();
+        let (id, seq) = (s.state.active_sequence.unwrap(), s.active_sequence().unwrap());
+        let start = seq.find_item(clip).unwrap().1.start;
+        s.set_playhead(start);
+        s.execute("mask.add", json!({"path": [[300, 300], [500, 300], [500, 500], [300, 500]]})).unwrap();
+        s.execute("effect.toggleAnimation", json!({"clip": clip.0, "effect": "opacity", "mask": 0, "param": "path"})).unwrap();
+        let item = std::sync::Arc::make_mut(&mut s.project).sequence_mut(id).unwrap().find_item_mut(clip).unwrap().1;
+        let path = &mut item.effects.iter_mut().find(|e| e.effect == "opacity").unwrap().masks[0].path;
+        assert_eq!(path.keyframes.len(), 1);
+        let (ParamValue::Path(still), ParamValue::Path(key)) = (&mut path.value, &mut path.keyframes[0].value) else { panic!("paths") };
+        still.vertices.truncate(2);
+        key.vertices.truncate(open);
+        (still.closed, key.closed) = (true, false);
+        let before = path.clone();
+        let path_of = |s: &Session| s.active_sequence().unwrap().find_item(clip).unwrap().1.effect("opacity").unwrap().masks[0].path.clone();
+
+        s.execute("mask.addVertex", json!({"after": open - 1, "at": [580, 460]})).unwrap();
+        let added = path_of(&s);
+        assert_eq!((added.keyframes[0].value.as_path().unwrap().len(), &added.value), (open + 1, &before.value), "{open} vertices");
+        if open >= 3 {
+            s.execute("mask.removeVertex", json!({"vertex": open})).unwrap();
+            assert_eq!(path_of(&s), before, "{open} vertices");
+        }
+    }
+}
+
+/// Such a path stays as it is where a command only carries it: with its keyframe, its effect or its clip. A call
+/// that gives one is refused.
+#[test]
+fn a_closed_mask_path_with_few_vertices_is_carried_as_it_is() {
+    let (mut s, clip) = demo();
+    let (id, seq) = (s.state.active_sequence.unwrap(), s.active_sequence().unwrap());
+    let (start, rate) = (seq.find_item(clip).unwrap().1.start, seq.settings.frame_rate);
+    let other = seq.video_tracks[0].items.iter().find(|it| it.id != clip).unwrap().id;
+    let of_mask = |more: serde_json::Value| {
+        let mut params = json!({"clip": clip.0, "effect": "opacity", "mask": 0, "param": "path"});
+        params.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        params
+    };
+    s.set_playhead(start);
+    s.execute("mask.add", json!({"path": [[300, 300], [500, 300], [500, 500], [300, 500]]})).unwrap();
+    s.execute("effect.toggleAnimation", of_mask(json!({}))).unwrap();
+    let item = std::sync::Arc::make_mut(&mut s.project).sequence_mut(id).unwrap().find_item_mut(clip).unwrap().1;
+    let opacity = item.effects.iter().position(|e| e.effect == "opacity").unwrap();
+    let mask = &mut item.effects[opacity].masks[0];
+    let kition_film_project::ParamValue::Path(path) = &mut mask.path.keyframes[0].value else { panic!("a path") };
+    path.vertices.truncate(2);
+    let (key, short) = (mask.path.keyframes[0].time, mask.path.keyframes[0].value.clone());
+    let path_of = |s: &Session, clip: ClipId| {
+        let item = s.project.sequence(id).unwrap().find_item(clip).unwrap().1;
+        item.effect("opacity").unwrap().masks[0].path.clone()
+    };
+    let vertices = |path: &kition_film_project::Param| path.keyframes.iter().map(|k| k.value.as_path().unwrap().len()).collect::<Vec<_>>();
+
+    let before = s.project.clone();
+    let given = json!([[300, 300], [500, 500]]);
+    let to = (key + rate.tick_of(5)).0;
+    for (command, params) in [
+        ("effect.setKeyframe", json!({"mediaTime": key.0, "value": given})),
+        ("effect.moveKeyframe", json!({"mediaTime": key.0, "to": to, "value": given})),
+        ("effect.setParam", json!({"value": given})),
+    ] {
+        let refused = s.execute(command, of_mask(params)).unwrap_err().to_string();
+        assert!(refused.contains("at least 3 vertices"), "{command}: {refused}");
+        assert_eq!(s.project, before, "{command}");
+    }
+
+    s.execute("preset.save", json!({"clip": clip.0, "name": "short mask", "effects": [opacity]})).unwrap();
+    s.execute("preset.apply", json!({"preset": "short mask", "clips": [other.0]})).unwrap();
+    assert_eq!(vertices(&path_of(&s, other)), [2]);
+    s.execute("edit.undo", json!({})).unwrap();
+    s.state.selection = vec![clip];
+    s.execute("edit.copy", json!({})).unwrap();
+    s.execute("edit.pasteAttributes", json!({"clips": [other.0]})).unwrap();
+    assert_eq!(vertices(&path_of(&s, other)), [2]);
+
+    s.execute("effect.moveKeyframe", of_mask(json!({"mediaTime": key.0, "to": to}))).unwrap();
+    let moved = path_of(&s, clip);
+    assert_eq!((moved.keyframes[0].time.0, &moved.keyframes[0].value), (to, &short));
+    s.execute("effect.toggleAnimation", of_mask(json!({}))).unwrap();
+    let still = path_of(&s, clip);
+    assert_eq!((still.keyframes.len(), &still.value), (0, &short));
+}
+
 #[test]
 fn an_empty_animated_mask_path_reports_an_error_without_panicking() {
     use kition_film_project::{MaskPath, ParamValue};
@@ -434,6 +670,32 @@ fn n27_pending_tracking_cannot_write_into_a_mask_that_reused_its_index() {
     assert_eq!(s.execute("mask.list", json!({})).unwrap(), before, "removing the tracked mask must not redirect its paths into the next mask");
     assert_eq!(s.history.undo.len(), history);
     assert!(s.mask_jobs.is_empty());
+}
+
+/// A closed path of two vertices with handles has a picture inside it to track. What is tracked is on the keyframes
+/// when the job says that it is done.
+#[test]
+fn a_closed_mask_path_of_two_vertices_is_tracked() {
+    let (mut s, clip) = tracking_session();
+    let rate = kition_media_time::FrameRate::FPS_24;
+    s.set_playhead(rate.tick_of(10));
+    let c = truth(10.0).apply(kition_film_geom::Vec2::ZERO);
+    s.execute("mask.add", json!({"effect": "opacity", "shape": "ellipse", "center": [c.x, c.y], "size": [90, 90]})).unwrap();
+    let id = s.state.active_sequence.unwrap();
+    let item = std::sync::Arc::make_mut(&mut s.project).sequence_mut(id).unwrap().find_item_mut(clip).unwrap().1;
+    let mask = &mut item.effects.iter_mut().find(|e| e.effect == "opacity").unwrap().masks[0];
+    let kition_film_project::ParamValue::Path(path) = &mut mask.path.value else { panic!("a path") };
+    // Nearly the same circle from its top and its bottom: each handle is two thirds of its height.
+    path.vertices = [path.vertices[0], path.vertices[2]].to_vec();
+    for vertex in &mut path.vertices {
+        (vertex.t_in, vertex.t_out) = (vertex.t_in * 2.4, vertex.t_out * 2.4);
+    }
+
+    let tracked = s.execute("mask.track", json!({"direction": "forward", "frames": 1, "wait": true})).unwrap();
+    assert!(tracked["status"]["finished"] == true && tracked["status"]["result"]["error"].is_null(), "{tracked}");
+    let mask = &s.project.sequence(id).unwrap().find_item(clip).unwrap().1.effect("opacity").unwrap().masks[0];
+    let keys: Vec<_> = mask.path.keyframes.iter().map(|k| (k.time, k.value.as_path().unwrap().len())).collect();
+    assert_eq!(keys, [(rate.tick_of(10), 2), (rate.tick_of(11), 2)]);
 }
 
 #[test]

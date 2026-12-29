@@ -2,7 +2,13 @@ format: 1
 id: regressions/issue-mask-path-of-few-vertices
 feature: film.effects.keyframes
 intent: >-
-  Adding a vertex to a mask is refused while any keyframe has no points, wherever the playhead is.
+  Adding a vertex to a mask is refused while any keyframe has no points, or fewer than three on a closed path,
+  wherever the playhead is. A mask without keyframes takes one on a short path when an outline comes of it, and
+  an open path takes its first. A command that was to write a closed path with fewer than three points from its
+  call, or would make one by an edit or a new keyframe, refuses it; a keyframe move that finds no keyframe writes
+  none. A path that an old project has stays as it is, also when its clip or effect is copied, and it can be
+  tracked. Turning the animation off keeps the path of that moment. The path for when there are no keyframes stays
+  as it is too when it is so short and a vertex comes and goes on a keyframe.
 layer: gate
 source:
   kind: synthetic
@@ -13,6 +19,27 @@ steps:
   - cargo-test:
       package: kition-film-engine
       filter: "a_vertex_is_refused_when_any_key_of_the_mask_has_no_points"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_closed_mask_path_keeps_three_vertices"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_closed_mask_path_with_few_vertices_is_not_written_again"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_closed_mask_path_with_few_vertices_is_carried_as_it_is"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_closed_mask_path_of_two_vertices_is_tracked"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_mask_without_keyframes_takes_a_vertex_on_a_short_path"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "turning_the_animation_of_a_mask_off_keeps_the_path_of_that_moment"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_vertex_comes_and_goes_beside_a_closed_path_with_few_vertices_that_no_key_shows"
 expected:
   - actual: out:cargo-test
     compare: exit

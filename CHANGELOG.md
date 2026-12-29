@@ -22,6 +22,10 @@
   and only a part of the camera shows.
 - Flattening a masked multi-camera clip notices when someone changes the size of a camera's picture
   meanwhile.
+- A command that was to write a closed mask path with fewer than three vertices from its call, or would make one
+  by an edit or a new keyframe, refuses it; a keyframe move that finds no keyframe writes none. A path
+  that an old project has is still copied with its clip or effect and tracked, and turning the animation
+  off keeps the path of that moment.
 - An agent's insert is refused as out of date when somebody changed a clip on another track that the
   insert would cut in two.
 
