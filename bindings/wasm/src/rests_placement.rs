@@ -228,7 +228,8 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         if let Some(track) = tracks.first().filter(|_| added || !looked.is_empty()) {
             answer.premises.push(leaf(json!(seq.0), &[if track.kind == TrackKind::Video { "~videoTrackOrder" } else { "~audioTrackOrder" }]));
         }
-        for track in looked.iter().filter(|_| !opens) {
+        // A row looks for room at the times its clips take, which are held below on a track they go on.
+        for track in looked.iter().filter(|track| !opens && !(automated && targets.contains(&track.id))) {
             answer.premises.push(leaf(json!(track.id.0), &["props.locked", "~editEdges"]));
         }
     }

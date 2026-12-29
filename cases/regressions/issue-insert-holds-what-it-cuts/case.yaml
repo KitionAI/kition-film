@@ -9,7 +9,7 @@ intent: >-
   row of pictures also opens the sound track patched for it, and rests on the sound it cuts there. A
   row that begins with a rest opens its gap where the rest begins: what it rests on and what it tells go by
   that place. On a further track it goes on whose sync lock is off no gap opens, and it rests there only on
-  the time its clips take.
+  the time its clips take: another clip that comes to that track elsewhere leaves the row as it was.
 layer: gate
 source:
   kind: synthetic

@@ -758,6 +758,28 @@ fn a_row_rests_on_a_further_track_as_its_gap_opens_there_or_not() {
             .collect();
         let window = if follows { (2 * SECOND, 2 * SECOND + 1) } else { (3 * SECOND, 4 * SECOND) };
         assert_eq!(times, [(json!(window.0.to_string()), json!(window.1.to_string()))], "sync lock: {follows}");
+        let v2 = |under: &Under, name: &str| {
+            let has =
+                |need: &Premise| need.id == json!(track.0) && need.fields.as_ref().is_some_and(|fields| fields.iter().any(|field| field == name));
+            under.premises.iter().any(has)
+        };
+        assert_eq!([v2(&under, "props.locked"), v2(&under, "~editEdges")], [true, false], "its lock, and not where all its clips are");
+        if !follows {
+            // Another clip comes to V2 after the row: what the call rests on there is as it was. One that comes
+            // where the pictures go sends them to a new track, and where the clips of V2 are is held then.
+            let place = |doc: &mut FilmDocument, time: i64| {
+                doc.execute("timeline.place", json!({"item":matte,"track":"V2","time":time})).unwrap();
+                doc.execute("playhead.set", json!({"time":2 * SECOND})).unwrap();
+            };
+            place(&mut doc, 8 * SECOND);
+            assert_eq!(normalized(doc.under("clip.automateToSequence", &p).unwrap().unwrap()), normalized(under.clone()));
+            doc.execute("edit.undo", json!({})).unwrap();
+            place(&mut doc, 3 * SECOND);
+            let past = doc.under("clip.automateToSequence", &p).unwrap().unwrap();
+            assert!(v2(&past, "~editEdges") && v2(&past, "props.locked") && !past.within.iter().any(|window| window.parent == json!(track.0)));
+            doc.execute("edit.undo", json!({})).unwrap();
+            doc.execute("playhead.set", json!({"time":2 * SECOND})).unwrap();
+        }
         let answer = doc.execute("clip.automateToSequence", p).unwrap();
         let cut: Vec<_> = answer["cut"].as_array().unwrap().iter().map(|told| &told["clip"]).collect();
         assert_eq!(cut, [&across].into_iter().filter(|_| follows).collect::<Vec<_>>(), "{answer}");
