@@ -1,6 +1,6 @@
 //! Complete label paths, including native suppression of the opposite default
 //! selection, assigned fields, owner eligibility and the SDK's parameter roles.
-//! Source: commands.rs::edit.label and clip_ops.rs::apply_label/can_label.
+//! Source: commands.rs::edit.label/clips_p/listed_clips and clip_ops.rs::label_clips/apply_label/can_label.
 //! The global Selection and Part declarations are deliberately accounted for
 //! as MORE on explicit-target/item-only variants, rather than called exact.
 use std::collections::{BTreeMap, BTreeSet};
@@ -36,14 +36,19 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     }
     matches_source(
         include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/clip_ops.rs")),
-        "fn apply_label(",
+        "pub(crate) fn label_clips(",
         "fn select_label_group(",
-        0x859f716fa5e7fac5,
+        0x0766a6c22c6ff3d2,
     ) && matches_source(
         include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/commands.rs")),
         "        cmd!(\"edit.label\",",
         "        // ================= Clip =================",
         0x2be9062c82ec3874,
+    ) && matches_source(
+        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/commands.rs")),
+        "pub fn clips_p(",
+        "/// The clip `clip.rename` names;",
+        0x03b038edcebf2df5,
     )
 }
 

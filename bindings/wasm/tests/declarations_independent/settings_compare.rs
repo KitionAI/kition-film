@@ -1,4 +1,4 @@
-//! commands.rs::sequence.settings and edit/frame_size.rs::scale_motion.
+//! commands.rs::sequence.settings/settings_size and edit/frame_size.rs::scale_motion.
 //! The preset label copies the complete old size/rate; working_space is always
 //! assigned from Color. Motion scaling only visits first Motion instances.
 use super::sync_compare::normalized;
@@ -24,6 +24,12 @@ pub fn compared_path(command: &str, path: &str) -> bool {
             "            \"sequence.settings\",",
             "        cmd!(\"sequence.renderEffectsInToOut\"",
             0x0f60e37faf158bab,
+        )
+        && super::patches_compare::matches_source(
+            include_str!("../../../../crates/engine/engine/src/commands.rs"),
+            "pub(crate) fn settings_size(",
+            "/// The track parameter `k` names:",
+            0x9289e64abf76eedf,
         )
 }
 
