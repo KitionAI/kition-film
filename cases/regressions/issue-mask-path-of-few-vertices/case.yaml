@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-mask-path-of-few-vertices
+feature: film.effects.keyframes
+intent: >-
+  Adding a vertex to a mask is refused while any keyframe has no points, wherever the playhead is.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/masks_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_vertex_is_refused_when_any_key_of_the_mask_has_no_points"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-29"

@@ -200,6 +200,33 @@ fn hostile_vertex_index_and_mask_name_counters_do_not_panic() {
     assert!(panics.is_empty(), "these inputs must never panic: {panics:?}");
 }
 
+/// A path of a keyframe can be set to no points at all. No key has then an edge for a new vertex, whichever key
+/// the playhead is on and wherever the vertex is to go: the call is refused and changes nothing.
+#[test]
+fn a_vertex_is_refused_when_any_key_of_the_mask_has_no_points() {
+    for empty in [0, 10] {
+        let (mut s, clip) = demo();
+        let seq = s.active_sequence().unwrap();
+        let (start, rate) = (seq.find_item(clip).unwrap().1.start, seq.settings.frame_rate);
+        s.set_playhead(start);
+        s.execute("mask.add", json!({"shape": "rectangle", "center": [400, 400], "size": [200, 200]})).unwrap();
+        s.execute("effect.toggleAnimation", json!({"clip": clip.0, "effect": "opacity", "mask": 0, "param": "path"})).unwrap();
+        s.set_playhead(start + rate.tick_of(10));
+        s.execute("mask.translate", json!({"delta": [15, 0]})).unwrap();
+        s.set_playhead(start + rate.tick_of(empty));
+        s.execute("mask.set", json!({"path": {"closed": false, "vertices": []}})).unwrap();
+        let before = s.project.clone();
+        for at in [0, 5, 10] {
+            s.set_playhead(start + rate.tick_of(at));
+            for after in [0_u64, 99, u64::MAX] {
+                let refused = s.execute("mask.addVertex", json!({"after": after, "at": [440, 220]})).unwrap_err().to_string();
+                assert!(refused.contains("has no vertices"), "key {empty}, at {at}, after {after}: {refused}");
+                assert_eq!(s.project, before);
+            }
+        }
+    }
+}
+
 #[test]
 fn an_empty_animated_mask_path_reports_an_error_without_panicking() {
     use kition_film_project::{MaskPath, ParamValue};
