@@ -481,11 +481,8 @@ fn save(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// The clips `preset.apply` names, else the selected ones.
-pub(crate) fn apply_clips(s: &Session, p: &Value) -> Vec<ClipId> {
-    match p.get("clips").and_then(Value::as_array) {
-        Some(a) => a.iter().filter_map(|v| v.as_u64().map(ClipId)).collect(),
-        None => s.state.selection.clone(),
-    }
+pub(crate) fn apply_clips(s: &Session, p: &Value) -> Result<Vec<ClipId>> {
+    crate::commands::listed_clips(s, p, "preset.apply")
 }
 
 /// Whether `preset` goes on the clips of audio tracks; every other one goes on those of video tracks.
@@ -496,7 +493,7 @@ pub(crate) fn is_audio(preset: &EffectPreset) -> bool {
 fn apply(s: &mut Session, p: &Value) -> Result<Value> {
     let name = str_p(p, "preset").ok_or_else(|| bad("preset.apply", "need `preset`: a preset's name"))?;
     let preset = s.presets.find(name).ok_or_else(|| bad("preset.apply", format!("no preset `{name}`")))?;
-    let clips = apply_clips(s, p);
+    let clips = apply_clips(s, p)?;
     if clips.is_empty() {
         return Err(bad("preset.apply", "select clips first"));
     }

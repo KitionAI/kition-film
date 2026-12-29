@@ -1120,18 +1120,16 @@ fn clip_peaks(s: &Session, clips: &[kition_film_project::ClipId]) -> Vec<(kition
     out
 }
 
-fn gain_targets(s: &Session, p: &Value) -> Vec<kition_film_project::ClipId> {
-    let sel: Vec<kition_film_project::ClipId> = match p.get("clips").and_then(Value::as_array) {
-        Some(a) => a.iter().filter_map(|v| v.as_u64().map(kition_film_project::ClipId)).collect(),
-        None => s.state.selection.clone(),
-    };
-    crate::commands::with_links(s, &sel)
+/// The clips whose gain `clip.audioGain` sets and `clip.audioPeak` reads: those listed, or selected, and with
+/// Linked Selection the clips linked to them.
+pub(crate) fn gain_targets(s: &Session, p: &Value, cmd: &str) -> Result<Vec<kition_film_project::ClipId>> {
+    Ok(crate::commands::with_links(s, &crate::commands::listed_clips(s, p, cmd)?))
 }
 
 /// `clip.audioPeak`: the peak amplitude of the selection (with its current clip gain), as the Audio
 /// Gain dialog shows it.
 pub fn audio_peak(s: &mut Session, p: &Value) -> Result<Value> {
-    let clips = gain_targets(s, p);
+    let clips = gain_targets(s, p, "clip.audioPeak")?;
     let seq = active_seq(s)?;
     let gain = |c: kition_film_project::ClipId| seq.find_item(c).map(|(_, i)| i.gain).unwrap_or(0.0);
     let peaks = clip_peaks(s, &clips);
@@ -1158,7 +1156,7 @@ pub fn audio_gain(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(CMD, format!("mode {mode} takes `{param}`, not `{other}`")));
     }
     let db = f64_p(p, param).ok_or_else(|| bad(CMD, format!("mode {mode} needs `{param}` (dB)")))?;
-    let clips = gain_targets(s, p);
+    let clips = gain_targets(s, p, CMD)?;
     let new_gain: Vec<(kition_film_project::ClipId, f64)> = match param {
         "gain" => clips.iter().map(|c| (*c, db)).collect(),
         "delta" => {

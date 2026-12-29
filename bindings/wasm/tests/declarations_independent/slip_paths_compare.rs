@@ -157,3 +157,44 @@ fn slips_compare_all_keys_link_closures_restricted_routes_frame_holds_and_delta_
         }
     }
 }
+
+/// A slip changes the clip named, or those selected, and with Linked Selection the clips linked to them. The
+/// tracks of these that are locked refuse it, so their lock is a premise; an open track is none.
+#[test]
+fn slips_compare_the_locked_tracks_of_the_clips_they_change() {
+    let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
+    let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
+    let tone = doc.execute("item.newBarsAndTone", json!({"duration":1016064000000_i64})).unwrap()["item"].clone();
+    doc.execute("timeline.place", json!({"item":tone,"track":"V1","audioTrack":"A1","time":0,"duration":254_016_000_000i64})).unwrap();
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    let q = project.sequence(ItemId(sequence)).unwrap();
+    let (picture, sound) = (&q.video_tracks[0], &q.audio_tracks[0]);
+    let clips = [picture.items[0].id.0, sound.items[0].id.0];
+    assert!(picture.items[0].link.is_some() && picture.items[0].link == sound.items[0].link);
+    for linked in [false, true] {
+        doc.execute("sequence.linkedSelection", json!({"on":linked})).unwrap();
+        for (index, clip) in clips.into_iter().enumerate() {
+            doc.execute("timeline.select", json!({"clips":[clip],"linked":false})).unwrap();
+            for &(command, _) in PATHS {
+                let params = if command == "timeline.slip" { json!({"clip":clip,"delta":2_540_160_000i64}) } else { json!({}) };
+                let open = doc.under(command, &params).unwrap().unwrap();
+                for locked in [vec![], vec![0], vec![1], vec![0, 1]] {
+                    for track in &locked {
+                        let name = ["V1", "A1"][*track];
+                        doc.execute("timeline.setTrack", json!({"track":name,"locked":true})).unwrap();
+                    }
+                    let mut want = open.clone();
+                    let stopped = locked.iter().filter(|track| linked || **track == index);
+                    want.premises.extend(stopped.clone().map(|track| leaf([picture.id.0, sound.id.0][*track], ["props.locked"])));
+                    let held = normalized(doc.under(command, &params).unwrap().unwrap());
+                    assert_eq!(held, normalized(want), "{command}/clip {index}/linked={linked}/locked={locked:?}");
+                    let refused = doc.execute(command, params.clone()).is_err_and(|error| error.to_string().contains("track is locked"));
+                    assert_eq!(refused, stopped.count() > 0, "{command}/clip {index}/linked={linked}/locked={locked:?}");
+                    for track in ["V1", "A1"] {
+                        doc.execute("timeline.setTrack", json!({"track":track,"locked":false})).unwrap();
+                    }
+                }
+            }
+        }
+    }
+}

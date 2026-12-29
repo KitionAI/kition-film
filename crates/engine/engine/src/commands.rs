@@ -382,6 +382,31 @@ pub fn clips_p(s: &Session, p: &Value) -> Vec<ClipId> {
         None => clip_p(p, "clip").map(|c| vec![c]).unwrap_or_else(|| s.state.selection.clone()),
     }
 }
+/// The clips named to a command that takes a list of them: `clips`, or else the selection. One `clip` is
+/// refused: such a command does not read it, and what is selected can be another.
+pub(crate) fn listed_clips(s: &Session, p: &Value, cmd: &str) -> Result<Vec<ClipId>> {
+    if p.get("clip").is_some_and(|clip| !clip.is_null()) {
+        return Err(bad(cmd, "takes `clips`, a list, not `clip`"));
+    }
+    Ok(clips_p(s, p))
+}
+
+/// The clip `clip.rename` names; none when it names a project item.
+pub(crate) fn renamed_clip(s: &Session, p: &Value) -> Option<ClipId> {
+    if item_p(p, "id").is_some() {
+        return None;
+    }
+    clip_p(p, "clip").or_else(|| s.state.selection.first().copied())
+}
+
+/// The frame size `sequence.settings` gives the sequence `q`.
+pub(crate) fn settings_size(q: &kition_film_project::Sequence, p: &Value) -> Result<(u32, u32)> {
+    const CMD: &str = "sequence.settings";
+    let width = checked_u32_p(p, "width", CMD)?.unwrap_or(q.settings.width);
+    let height = checked_u32_p(p, "height", CMD)?.unwrap_or(q.settings.height);
+    Ok((width, height))
+}
+
 /// The track parameter `k` names: a track id, or "V1" / "A2" (kind and 1-based number).
 /// `Ok(None)` when the parameter is absent. Naming a track the active sequence does not have is
 /// an error (bad parameters of `cmd`): callers fall back to a default track only when no track
@@ -1788,7 +1813,7 @@ fn build() -> Vec<CommandSpec> {
         cmd!("clip.rename", "Rename…", ["Clip"], None, r#"{"clip":id?,"id":id?,"name":str}"#, always, |s, p| {
             let name = str_p(p, "name").ok_or_else(|| bad("clip.rename", "need `name`"))?.to_string();
             let item = item_p(p, "id");
-            let clip = clip_p(p, "clip").or_else(|| s.state.selection.first().copied());
+            let clip = renamed_clip(s, p);
             let seq = s.state.active_sequence;
             s.edit("Rename", |pr, _| {
                 if let Some(i) = item {
@@ -2182,12 +2207,7 @@ fn build() -> Vec<CommandSpec> {
                     }
                     let q = pr.sequence_mut(id).ok_or(EngineError::NoSequence)?;
                     let old_size = (q.settings.width, q.settings.height);
-                    if let Some(w) = checked_u32_p(&p, "width", CMD)? {
-                        q.settings.width = w;
-                    }
-                    if let Some(h) = checked_u32_p(&p, "height", CMD)? {
-                        q.settings.height = h;
-                    }
+                    (q.settings.width, q.settings.height) = settings_size(q, &p)?;
                     if let Some(f) = fps {
                         q.settings.frame_rate = f;
                     }

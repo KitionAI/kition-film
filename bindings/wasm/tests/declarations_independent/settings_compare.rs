@@ -150,3 +150,32 @@ fn color_settings_compare_patch_subsets_native_types_and_label_normalization() {
         }
     }
 }
+
+/// A new frame size that scales Motion changes the clips of every video track. The locked ones with a clip it
+/// changes refuse it, so their lock is a premise; without `scaleMotion`, or at the same size, none is.
+#[test]
+fn motion_scaling_compares_the_locked_tracks_in_its_way() {
+    let mut doc = FilmDocument::create("Edit.kfilm", 320, 180).unwrap();
+    let item = doc.execute("item.newColorMatte", json!({"duration":508032000000_i64})).unwrap()["item"].clone();
+    doc.execute("timeline.place", json!({"item":item,"track":"V1","time":0})).unwrap();
+    doc.execute("sequence.addTracks", json!({"video":1,"audio":0})).unwrap();
+    let tracks: Vec<u64> = {
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+        let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
+        project.sequence(ItemId(sequence)).unwrap().video_tracks.iter().map(|track| track.id.0).collect()
+    };
+    let scaled = json!({"width":640,"height":360,"scaleMotion":true});
+    let calls = [(scaled.clone(), true), (json!({"width":640,"height":360}), false), (json!({"width":320,"height":180,"scaleMotion":true}), false)];
+    let open: Vec<Under> = calls.iter().map(|(params, _)| doc.under("sequence.settings", params).unwrap().unwrap()).collect();
+    // V2 is empty: its lock keeps nothing
+    for track in ["V1", "V2"] {
+        doc.execute("timeline.setTrack", json!({"track":track,"locked":true})).unwrap();
+    }
+    for ((params, stopped), mut want) in calls.into_iter().zip(open) {
+        if stopped {
+            want.premises.push(Premise::on(json!(tracks[0])).fields(["props.locked"]).positions(Vec::<String>::new()));
+        }
+        assert_eq!(normalized(doc.under("sequence.settings", &params).unwrap().unwrap()), normalized(want), "{params}");
+    }
+    assert!(doc.execute("sequence.settings", scaled).unwrap_err().to_string().contains("locked tracks: V1; unlock"));
+}

@@ -2437,12 +2437,16 @@ impl FilmDocument {
         Ok(rests_search::complete(&self.session, command, params, result).map(|mut under| {
             facts::scope(&mut under);
             facts::selection(&self.session, command, params, &mut under);
-            under.premises.extend(
-                self.session
-                    .clip_locks(command, params)
-                    .into_iter()
-                    .map(|track| kition_kit::Premise::on(json!(track.0)).fields(["props.locked"]).positions(Vec::<String>::new())),
-            );
+            let project = &self.session.project;
+            under.premises.extend(self.session.clip_locks(command, params).into_iter().map(|track| {
+                // a caption track is told by its sequence
+                let captions = project.sequences().find(|item| project.sequence(item.id).is_some_and(|q| q.caption_track(track).is_some()));
+                match captions {
+                    Some(item) => kition_kit::Premise::on(json!(item.id.0)).fields([format!("sequence.captionTracks[id={}].locked", track.0)]),
+                    None => kition_kit::Premise::on(json!(track.0)).fields(["props.locked"]),
+                }
+                .positions(Vec::<String>::new())
+            }));
             let mut under = rests_core::coalesce(under);
             facts::assignments(&self.session, &mut under, command, params);
             under

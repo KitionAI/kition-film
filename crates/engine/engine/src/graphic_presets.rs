@@ -1072,7 +1072,15 @@ pub fn fonts_used(s: &Session) -> Vec<(String, String, usize)> {
     v
 }
 
-fn replace_fonts(s: &mut Session, p: &Value) -> Result<Value> {
+/// What `file.replaceFonts` looks for, and what it puts there.
+struct FontSwap {
+    from: String,
+    from_style: Option<String>,
+    to: String,
+    to_style: Option<String>,
+}
+
+fn font_swap(p: &Value) -> Result<FontSwap> {
     let (from, from_style) = match p.get("from") {
         Some(Value::String(f)) => (f.clone(), None),
         Some(Value::Object(o)) => {
@@ -1090,41 +1098,76 @@ fn replace_fonts(s: &mut Session, p: &Value) -> Result<Value> {
     if from.is_empty() || to.is_empty() {
         return Err(bad("file.replaceFonts", "font families cannot be empty"));
     }
+    Ok(FontSwap { from, from_style, to, to_style })
+}
+
+impl FontSwap {
+    fn matches(&self, family: &str, style: &str) -> bool {
+        family.eq_ignore_ascii_case(&self.from) && self.from_style.as_ref().is_none_or(|from| from.eq_ignore_ascii_case(style))
+    }
+
+    /// Replaces the font of a text layer and of its character styles; answers how many it replaced.
+    fn layer(&self, e: &mut EffectInstance) -> usize {
+        let mut n = 0;
+        let (fam, st) = (text_of(e, "fontFamily"), text_of(e, "fontStyle"));
+        if self.matches(&fam, &st) {
+            e.params.insert("fontFamily".into(), kition_film_project::Param::new(ParamValue::Text(self.to.clone())));
+            if let Some(ts) = &self.to_style {
+                e.params.insert("fontStyle".into(), kition_film_project::Param::new(ParamValue::Text(ts.clone())));
+            }
+            n += 1;
+        }
+        if let Some(x) = e.layer.as_mut() {
+            for r in &mut x.runs {
+                let rf = r.style.font_family.clone().unwrap_or_else(|| fam.clone());
+                let rs = r.style.font_style.clone().unwrap_or_else(|| st.clone());
+                if r.style.font_family.is_some() && self.matches(&rf, &rs) {
+                    r.style.font_family = Some(self.to.clone());
+                    if let Some(ts) = &self.to_style {
+                        r.style.font_style = Some(ts.clone());
+                    }
+                    n += 1;
+                }
+            }
+        }
+        n
+    }
+
+    /// Replaces the font of a caption track; answers whether it was the one looked for.
+    fn captions(&self, track: &mut kition_film_project::CaptionTrack) -> bool {
+        let found = self.from_style.is_none() && track.style.font.eq_ignore_ascii_case(&self.from);
+        if found {
+            track.style.font = self.to.clone();
+        }
+        found
+    }
+}
+
+/// The locked tracks, of any sequence, with titles or captions whose font `file.replaceFonts` would change.
+pub(crate) fn locked_font_uses(s: &Session, p: &Value) -> Vec<kition_film_project::TrackId> {
+    let Ok(swap) = font_swap(p) else { return Vec::new() };
+    let sequences = s.project.sequences().filter_map(|item| s.project.sequence(item.id));
+    let mut locked = Vec::new();
+    for q in sequences {
+        let titles = |track: &&kition_film_project::Track| {
+            let mut layers = track.items.iter().flat_map(|item| &item.effects).filter(|e| e.effect == graphic::TEXT_LAYER);
+            track.locked && layers.any(|e| swap.layer(&mut e.clone()) > 0)
+        };
+        locked.extend(q.video_tracks.iter().filter(titles).map(|track| track.id));
+        locked.extend(q.caption_tracks.iter().filter(|track| track.locked && swap.captions(&mut (*track).clone())).map(|track| track.id));
+    }
+    locked
+}
+
+fn replace_fonts(s: &mut Session, p: &Value) -> Result<Value> {
+    let swap = font_swap(p)?;
     let n = s.edit("Replace Fonts", move |pr, _| {
         let mut n = 0usize;
-        let matches = |fam: &str, st: &str| fam.eq_ignore_ascii_case(&from) && from_style.as_ref().is_none_or(|x| x.eq_ignore_ascii_case(st));
-        for_each_layer(pr, |e| {
-            let (fam, st) = (text_of(e, "fontFamily"), text_of(e, "fontStyle"));
-            if matches(&fam, &st) {
-                e.params.insert("fontFamily".into(), kition_film_project::Param::new(ParamValue::Text(to.clone())));
-                if let Some(ts) = &to_style {
-                    e.params.insert("fontStyle".into(), kition_film_project::Param::new(ParamValue::Text(ts.clone())));
-                }
-                n += 1;
-            }
-            if let Some(x) = e.layer.as_mut() {
-                for r in &mut x.runs {
-                    let rf = r.style.font_family.clone().unwrap_or_else(|| fam.clone());
-                    let rs = r.style.font_style.clone().unwrap_or_else(|| st.clone());
-                    if r.style.font_family.is_some() && matches(&rf, &rs) {
-                        r.style.font_family = Some(to.clone());
-                        if let Some(ts) = &to_style {
-                            r.style.font_style = Some(ts.clone());
-                        }
-                        n += 1;
-                    }
-                }
-            }
-        });
+        for_each_layer(pr, |e| n += swap.layer(e));
         let ids: Vec<ItemId> = pr.sequences().map(|q| q.id).collect();
         for id in ids {
             if let Some(sq) = pr.sequence_mut(id) {
-                for t in &mut sq.caption_tracks {
-                    if t.style.font.eq_ignore_ascii_case(&from) && from_style.is_none() {
-                        t.style.font = to.clone();
-                        n += 1;
-                    }
-                }
+                n += sq.caption_tracks.iter_mut().filter_map(|track| swap.captions(track).then_some(())).count();
             }
         }
         Ok(n)

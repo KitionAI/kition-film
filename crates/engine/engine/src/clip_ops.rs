@@ -904,17 +904,20 @@ fn close_project(s: &mut Session, p: &Value) -> Result<Value> {
 // Edit
 // ---------------------------------------------------------------------------------------------
 
+/// The clips `edit.label.*` labels: those listed, or the selected ones when it names no items either.
+pub(crate) fn label_clips(s: &Session, p: &Value, cmd: &str) -> Result<Vec<ClipId>> {
+    let clips = crate::commands::listed_clips(s, p, cmd)?;
+    Ok(if !p.get("clips").is_some_and(Value::is_array) && p.get("items").is_some() { Vec::new() } else { clips })
+}
+
 fn apply_label(s: &mut Session, p: &Value, l: Label) -> Result<Value> {
+    let cmd = format!("edit.label.{}", l.word());
     let items = match p.get("items").and_then(Value::as_array) {
         Some(a) => a.iter().filter_map(|v| v.as_u64().map(ItemId)).collect(),
         None if p.get("clips").is_some() => Vec::new(),
         None => s.state.project_selection.clone(),
     };
-    let clips = match p.get("clips").and_then(Value::as_array) {
-        Some(a) => a.iter().filter_map(|v| v.as_u64().map(ClipId)).collect(),
-        None if p.get("items").is_some() => Vec::new(),
-        None => s.state.selection.clone(),
-    };
+    let clips = label_clips(s, p, &cmd)?;
     if items.is_empty() && clips.is_empty() {
         return Err(EngineError::Other("select clips or project items".into()));
     }
@@ -1353,6 +1356,7 @@ pub(crate) fn channel_clips(s: &Session, p: &Value) -> Option<Vec<ClipId>> {
 }
 
 fn audio_channels(s: &mut Session, p: &Value) -> Result<Value> {
+    crate::commands::listed_clips(s, p, "clip.audioChannels")?;
     let items = channel_items(s, p);
     if let Some(clips) = channel_clips(s, p) {
         // timeline audio clips: which source channels each plays

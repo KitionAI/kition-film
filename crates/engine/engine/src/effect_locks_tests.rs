@@ -427,3 +427,119 @@ fn a_clip_mixer_pass_leaves_locked_tracks_out() {
     s.execute("mixer.recordStop", json!({"time": to})).unwrap();
     assert_ne!(level(&s), kept, "an open track takes the pass");
 }
+
+/// The lock is asked of the clips a command changes, found as the command finds them, whatever else a call
+/// names: what it does not read cannot open a locked track.
+#[test]
+fn a_lock_is_asked_of_the_clips_a_command_changes() {
+    let start = || {
+        let mut s = Session::default();
+        s.execute("sequence.new", json!({"name": "Cut", "video": 2, "audio": 2})).unwrap();
+        let item = s.execute("item.newBarsAndTone", json!({"duration": 254_016_000_000_i64})).unwrap()["item"].clone();
+        for (video, audio) in [("V1", "A1"), ("V2", "A2")] {
+            s.execute("timeline.place", json!({"item": item, "track": video, "audioTrack": audio, "time": 0})).unwrap();
+        }
+        let q = s.active_sequence().unwrap();
+        let sounds = [0, 1].map(|track| q.audio_tracks[track].items[0].id.0);
+        s.execute("sequence.linkedSelection", json!({"on": false})).unwrap();
+        s.execute("timeline.select", json!({"clips": [sounds[0]]})).unwrap();
+        lock(&mut s, "A1", true);
+        (s, sounds)
+    };
+    let (_, [locked, open]) = start();
+    // the clip selected is on A1, and the call names one on A2: the first four take a list of clips, and
+    // a renamed clip is named by `clip` or an item by its number
+    for (command, params, error) in [
+        ("clip.audioGain", json!({"clip": open, "mode": "set", "gain": -6.0}), "takes `clips`"),
+        ("preset.apply", json!({"clip": open, "preset": "Blur In"}), "takes `clips`"),
+        ("edit.label.rose", json!({"clip": open}), "takes `clips`"),
+        ("clip.audioChannels", json!({"clip": open, "channels": [0]}), "takes `clips`"),
+        ("clip.rename", json!({"clips": [open], "name": "Wind"}), "track is locked"),
+        ("clip.rename", json!({"id": "none", "name": "Wind"}), "track is locked"),
+    ] {
+        let (mut s, _) = start();
+        let kept = kdm_model::file::encode(&s.project);
+        let why = s.execute(command, params).expect_err(command).to_string();
+        assert!(why.contains(error), "{command}: {why}");
+        assert!(kdm_model::file::encode(&s.project) == kept, "{command} changed a clip");
+    }
+    // named in the list, the clip on A2 is changed, and the one on A1 refused
+    let (mut s, _) = start();
+    refused(&mut s, "clip.audioGain", &json!({"clips": [locked], "mode": "set", "gain": -6.0}));
+    s.execute("clip.audioGain", json!({"clips": [open], "mode": "set", "gain": -6.0})).unwrap();
+    let gain = |s: &Session, clip: u64| s.active_sequence().unwrap().find_item(ClipId(clip)).unwrap().1.gain;
+    assert_eq!((gain(&s, locked), gain(&s, open)), (0.0, -6.0));
+
+    // a shape goes to the title named: it has no `newClip`, which is for text
+    let (mut s, clip, track) = title();
+    s.execute("timeline.setTrack", json!({"track": track, "locked": true})).unwrap();
+    for (command, more) in [("graphics.newRectangle", json!({})), ("graphics.newPolygon", json!({"sides": 5})), ("graphics.newShape", json!({}))] {
+        let mut params = json!({"clip": clip, "newClip": true});
+        params.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        refused(&mut s, command, &params);
+    }
+}
+
+/// Scaling the Motion of a sequence with its frame size changes the clips of every video track: a locked
+/// one in the way is named, and nothing changes, the size neither.
+#[test]
+fn a_frame_size_that_scales_motion_waits_for_locked_tracks() {
+    let (mut s, clip, ..) = film();
+    let motion = |s: &Session| json!(s.active_sequence().unwrap().find_item(ClipId(clip)).unwrap().1.effect("motion"));
+    let size = |s: &Session| (s.active_sequence().unwrap().settings.width, s.active_sequence().unwrap().settings.height);
+    let (kept, old) = (motion(&s), size(&s));
+    let half = json!({"width": old.0 / 2, "height": old.1 / 2, "scaleMotion": true});
+    // sounds have no Motion
+    for track in ["V1", "A1"] {
+        lock(&mut s, track, true);
+    }
+    let undo = s.history.undo.len();
+    let why = s.execute("sequence.settings", half.clone()).unwrap_err().to_string();
+    assert!(why.contains("locked tracks: V1; unlock"), "{why}");
+    assert_eq!((motion(&s), size(&s), s.history.undo.len()), (kept.clone(), old, undo));
+    // the same size scales nothing, and without `scaleMotion` the clips stay as they are
+    s.execute("sequence.settings", json!({"width": old.0, "height": old.1, "scaleMotion": true, "name": "Reel"})).unwrap();
+    s.execute("sequence.settings", json!({"width": old.0 / 2, "height": old.1 / 2})).unwrap();
+    assert_eq!((motion(&s), size(&s)), (kept.clone(), (old.0 / 2, old.1 / 2)));
+    s.execute("edit.undo", json!({})).unwrap();
+    lock(&mut s, "V1", false);
+    s.execute("sequence.settings", half).unwrap();
+    assert_ne!(motion(&s), kept);
+}
+
+/// Replacing a font goes over the titles and captions of every sequence: a locked track with one that uses
+/// it is named, and the font stays everywhere. A locked track without it is not in the way.
+#[test]
+fn replacing_a_font_waits_for_locked_tracks() {
+    let (mut s, clip, track) = title();
+    s.execute("graphics.set", json!({"clip": clip, "layer": 0, "props": {"fontFamily": "Noto Serif"}})).unwrap();
+    let label = kition_film_edit::track_label(s.active_sequence().unwrap(), kition_film_project::TrackId(track));
+    let sequence = s.project.item(s.state.active_sequence.unwrap()).unwrap().name.clone();
+    s.execute("timeline.setTrack", json!({"track": track, "locked": true})).unwrap();
+    let swap = json!({"from": "Noto Serif", "to": "JetBrains Mono"});
+    let stays = |s: &mut Session, name: &str| {
+        let kept = kdm_model::file::encode(&s.project);
+        let why = s.execute("file.replaceFonts", swap.clone()).unwrap_err().to_string();
+        assert!(why.contains(&format!("locked tracks: {name}; unlock")), "{why}");
+        assert!(kdm_model::file::encode(&s.project) == kept);
+    };
+    stays(&mut s, &label);
+    assert_eq!(s.execute("file.replaceFonts", json!({"from": "Didot", "to": "JetBrains Mono"})).unwrap(), json!({"replaced": 0}));
+    // from another sequence the track is named with its own
+    s.execute("sequence.new", json!({"name": "Short", "video": 1, "audio": 1})).unwrap();
+    s.execute("caption.newTrack", json!({})).unwrap();
+    s.execute("caption.setStyle", json!({"track": "C1", "fontFamily": "Noto Serif"})).unwrap();
+    stays(&mut s, &format!("{label} of {sequence}"));
+    s.execute("caption.setTrack", json!({"track": "C1", "locked": true})).unwrap();
+    s.edit("open", |p, _| {
+        let sequences: Vec<_> = p.sequences().map(|item| item.id).collect();
+        for id in sequences {
+            p.sequence_mut(id).unwrap().all_tracks_mut().for_each(|track| track.locked = false);
+        }
+        Ok(())
+    })
+    .unwrap();
+    stays(&mut s, "C1");
+    s.execute("caption.setTrack", json!({"track": "C1", "locked": false})).unwrap();
+    assert_eq!(s.execute("file.replaceFonts", swap.clone()).unwrap(), json!({"replaced": 2}));
+}

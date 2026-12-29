@@ -7,15 +7,19 @@
 //! inside the new one (`min(W1/W0, H1/H0)`), so nothing is cropped and the old composition sits
 //! centred, letterboxed or pillarboxed, rather than filling the new frame.
 
-use kition_film_project::{ParamValue, Sequence, TrackKind};
+use std::cell::Cell;
+
+use kition_film_project::{ParamValue, Sequence, TrackId, TrackItem, TrackKind};
 
 /// Motion Scale's upper bound (the parameter's range, a ratio: 100 is 10,000%).
 const MAX_SCALE: f64 = 100.0;
 
-/// The uniform factor `k` and the old and new frame centres for `from` → `to`, or `None` for an
-/// empty frame on either side.
-fn fit(from: (u32, u32), to: (u32, u32)) -> Option<(f64, (f64, f64), (f64, f64))> {
-    if from.0 == 0 || from.1 == 0 || to.0 == 0 || to.1 == 0 {
+/// The uniform factor `k` and the old and new frame centres.
+type Fit = (f64, (f64, f64), (f64, f64));
+
+/// The [`Fit`] for `from` → `to`, or `None` when the size stays and for an empty frame on either side.
+fn fit(from: (u32, u32), to: (u32, u32)) -> Option<Fit> {
+    if from == to || from.0 == 0 || from.1 == 0 || to.0 == 0 || to.1 == 0 {
         return None;
     }
     let (w0, h0, w1, h1) = (f64::from(from.0), f64::from(from.1), f64::from(to.0), f64::from(to.1));
@@ -35,39 +39,49 @@ fn fit(from: (u32, u32), to: (u32, u32)) -> Option<(f64, (f64, f64), (f64, f64))
 /// - Only the intrinsic Motion effect changes, as the option's name says: the points of standard
 ///   effects (a Mirror centre, the Transform effect's Position) keep their pixel values.
 pub fn scale_motion(seq: &mut Sequence, from: (u32, u32), to: (u32, u32)) -> usize {
-    if from == to {
-        return 0;
+    let Some(fit) = fit(from, to) else { return 0 };
+    let video = seq.all_tracks_mut().filter(|t| t.kind == TrackKind::Video);
+    video.flat_map(|track| &mut track.items).filter_map(|item| rescale(item, fit)).count()
+}
+
+/// The locked tracks with a clip whose Motion [`scale_motion`] would change.
+pub fn locked_motion(seq: &Sequence, from: (u32, u32), to: (u32, u32)) -> Vec<TrackId> {
+    let Some(fit) = fit(from, to) else { return Vec::new() };
+    let changes = |item: &TrackItem| rescale(&mut item.clone(), fit) == Some(true);
+    seq.video_tracks.iter().filter(|track| track.locked && track.items.iter().any(changes)).map(|track| track.id).collect()
+}
+
+/// Rescales the Motion of `item`: whether that changed a value of it, or `None` without Motion.
+fn rescale(item: &mut TrackItem, (k, c0, c1): Fit) -> Option<bool> {
+    let refits = item.scale_to_frame;
+    let motion = item.effect_mut("motion")?;
+    let changed = Cell::new(false);
+    let taken = |old: f64, new: f64| {
+        // an automatic coordinate (NaN) stays automatic
+        changed.set(changed.get() || !(old == new || old.is_nan()));
+        new
+    };
+    if let Some(p) = motion.param_mut("position") {
+        p.map_values(|v| match v {
+            ParamValue::Vec2(mut v) => {
+                v.x = taken(v.x, c1.0 + k * (v.x - c0.0));
+                v.y = taken(v.y, c1.1 + k * (v.y - c0.1));
+                ParamValue::Vec2(v)
+            }
+            other => other,
+        });
     }
-    let Some((k, c0, c1)) = fit(from, to) else { return 0 };
-    let mut n = 0;
-    for track in seq.all_tracks_mut().filter(|t| t.kind == TrackKind::Video) {
-        for item in &mut track.items {
-            let refits = item.scale_to_frame;
-            let Some(motion) = item.effect_mut("motion") else { continue };
-            if let Some(p) = motion.param_mut("position") {
+    if !refits {
+        for id in ["scale", "scaleWidth"] {
+            if let Some(p) = motion.param_mut(id) {
                 p.map_values(|v| match v {
-                    ParamValue::Vec2(mut v) => {
-                        v.x = c1.0 + k * (v.x - c0.0);
-                        v.y = c1.1 + k * (v.y - c0.1);
-                        ParamValue::Vec2(v)
-                    }
+                    ParamValue::Float(s) => ParamValue::Float(taken(s, (s * k).clamp(0.0, MAX_SCALE))),
                     other => other,
                 });
             }
-            if !refits {
-                for id in ["scale", "scaleWidth"] {
-                    if let Some(p) = motion.param_mut(id) {
-                        p.map_values(|v| match v {
-                            ParamValue::Float(s) => ParamValue::Float((s * k).clamp(0.0, MAX_SCALE)),
-                            other => other,
-                        });
-                    }
-                }
-            }
-            n += 1;
         }
     }
-    n
+    Some(changed.get())
 }
 
 #[cfg(test)]
@@ -210,5 +224,25 @@ mod tests {
         assert_eq!(scale_motion(&mut seq, (1920, 1080), (1280, 0)), 0);
         // Debug, not ==: the automatic anchor is NaN, which never equals itself
         assert_eq!(format!("{:?}", seq.video_tracks[0].items[0].effects), format!("{:?}", before.video_tracks[0].items[0].effects));
+    }
+
+    /// Only the locked tracks whose clips the new size changes are in the way: a clip whose position is
+    /// automatic, and one that is refitted, stay as they are.
+    #[test]
+    fn a_locked_track_is_in_the_way_when_its_motion_changes() {
+        let mut seq = seq_with(vec![clip(1, (f64::NAN, f64::NAN), 1.0)]);
+        let track = seq.video_tracks[0].id;
+        let in_the_way = |seq: &Sequence, to: (u32, u32)| locked_motion(seq, (1920, 1080), to);
+        assert!(in_the_way(&seq, (1280, 720)).is_empty(), "the track is open");
+        seq.video_tracks[0].locked = true;
+        assert_eq!(in_the_way(&seq, (1280, 720)), [track], "the scale changes");
+        assert!(in_the_way(&seq, (1920, 1080)).is_empty(), "the same size");
+        assert!(in_the_way(&seq, (1920, 1200)).is_empty(), "the width decides the factor, 1, and the centre is found again");
+        seq.video_tracks[0].items[0].scale_to_frame = true;
+        assert!(in_the_way(&seq, (1280, 720)).is_empty(), "the clip is refitted");
+        seq.video_tracks[0].items[0] = clip(1, (960.0, 540.0), 1.0);
+        assert_eq!(in_the_way(&seq, (1920, 1200)), [track], "a placed clip moves with the centre");
+        scale_motion(&mut seq, (1920, 1080), (1920, 1200));
+        assert_eq!(pos(&seq, 0), (960.0, 600.0));
     }
 }

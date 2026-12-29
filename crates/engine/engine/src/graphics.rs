@@ -243,6 +243,16 @@ pub(crate) fn place_video_clip(
     })
 }
 
+/// The title a new layer of text goes to: the one named, unless it asks for a clip of its own (`newClip`).
+pub(crate) fn title_for_text(s: &Session, p: &Value) -> Option<ClipId> {
+    if p.get("newClip").and_then(Value::as_bool) == Some(true) { None } else { title_for_shape(s, p) }
+}
+
+/// The title a new shape goes to: the one named. A shape takes no `newClip`.
+pub(crate) fn title_for_shape(s: &Session, p: &Value) -> Option<ClipId> {
+    u64_p(p, "clip").map(ClipId).filter(|clip| s.active_sequence().is_some_and(|q| is_graphic(s, q, *clip)))
+}
+
 /// Add a layer to an existing graphic clip; returns the new layer index.
 fn add_layer(s: &mut Session, clip: ClipId, mut layer: kition_film_project::EffectInstance) -> Result<usize> {
     let frame = s.active_sequence().map(|q| (q.settings.width, q.settings.height)).unwrap_or((1920, 1080));
@@ -845,8 +855,7 @@ fn new_shape(s: &mut Session, p: &Value, default: Vec2) -> Result<Value> {
     let pos = frame_centre.or_else(|| vec2_p(p, "position")).or(path_centre).unwrap_or(Vec2::new(w as f64 / 2.0, h as f64 / 2.0));
     let points: Vec<[f64; 2]> = if k == 3 { points.iter().map(|q| [q.x - pos.x, q.y - pos.y]).collect() } else { Vec::new() };
     let layer = new_shape_layer(k, pos, size, points);
-    let into = u64_p(p, "clip").map(ClipId).filter(|c| s.active_sequence().is_some_and(|q| is_graphic(s, q, *c)));
-    let (clip, layer_i) = match into {
+    let (clip, layer_i) = match title_for_shape(s, p) {
         Some(c) => (c, add_layer(s, c, layer)?),
         None => (new_graphic_clip(s, layer, "Shape", p)?, 0),
     };
@@ -1094,9 +1103,7 @@ pub fn commands() -> Vec<CommandSpec> {
                         layer.params.insert(id.into(), Param::new(ParamValue::Text(v.into())));
                     }
                 }
-                let into = if p.get("newClip").and_then(Value::as_bool) == Some(true) { None } else { u64_p(p, "clip").map(ClipId) };
-                let into = into.filter(|c| s.active_sequence().is_some_and(|q| is_graphic(s, q, *c)));
-                let (clip, layer_i) = match into {
+                let (clip, layer_i) = match title_for_text(s, p) {
                     Some(c) => (c, add_layer(s, c, layer)?),
                     None => {
                         let name = text.lines().next().filter(|l| !l.trim().is_empty()).unwrap_or("Graphic").to_string();

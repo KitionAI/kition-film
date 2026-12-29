@@ -231,3 +231,26 @@ fn render_consumers_compare_mix_graph_and_reference_frame_membership() {
         }
     }
 }
+
+/// The locked tracks with a title or captions in the font refuse a replacement, so their lock is a premise. A
+/// caption track is told by its sequence.
+#[test]
+fn font_replacement_compares_the_locked_tracks_that_use_the_font() {
+    let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
+    let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
+    doc.execute("graphics.newText", json!({"text":"Title","fontFamily":"Noto Serif","time":0})).unwrap();
+    let captions = doc.execute("caption.newTrack", json!({})).unwrap()["track"].as_u64().unwrap();
+    doc.execute("caption.setStyle", json!({"track":"C1","fontFamily":"Noto Serif"})).unwrap();
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    let title = project.sequence(ItemId(sequence)).unwrap().video_tracks.iter().find(|track| !track.items.is_empty()).unwrap().id.0;
+    let (swap, other) = (json!({"from":"Noto Serif","to":"Inter"}), json!({"from":"Didot","to":"Inter"}));
+    let mut want = doc.under("file.replaceFonts", &swap).unwrap().unwrap();
+    let unused = normalized(doc.under("file.replaceFonts", &other).unwrap().unwrap());
+    doc.execute("timeline.setTrack", json!({"track":title,"locked":true})).unwrap();
+    doc.execute("caption.setTrack", json!({"track":"C1","locked":true})).unwrap();
+    want.premises.push(leaf(json!(title), ["props.locked"]));
+    want.premises.push(leaf(json!(sequence), [format!("sequence.captionTracks[id={captions}].locked")]));
+    assert_eq!(normalized(doc.under("file.replaceFonts", &swap).unwrap().unwrap()), normalized(want));
+    assert_eq!(normalized(doc.under("file.replaceFonts", &other).unwrap().unwrap()), unused);
+    assert!(doc.execute("file.replaceFonts", swap).is_err());
+}
