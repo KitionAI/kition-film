@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-ripple-trim-rests-on-captions
+feature: film.captions.edit
+intent: >-
+  A ripple trim moves the captions on the tracks that follow sync, and rests on the captions it moves and on the
+  lock and the sync state of every caption track. A locked caption track, and one that does not follow sync,
+  stays as it is. A trim without a ripple, and a speed change, leave the captions and rest on none of them.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/declarations_independent/direct_edits_compare.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "a_ripple_trim_rests_on_the_captions_it_moves_and_on_the_state_of_every_caption_track"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-29"

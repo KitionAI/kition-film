@@ -176,3 +176,65 @@ fn direct_edits_compare_implicit_operands_links_source_bounds_neighbours_and_rip
         }
     }
 }
+
+/// A caption track that follows sync, a locked one and one that does not follow it, each with a caption after
+/// the clip: a ripple trim rests on the state of all three and on the captions of the first alone, which are the
+/// ones it moves. A speed change moves none of them, and rests on none.
+#[test]
+fn a_ripple_trim_rests_on_the_captions_it_moves_and_on_the_state_of_every_caption_track() {
+    const SECOND: i64 = 254_016_000_000;
+    let mut doc = FilmDocument::create("Direct.kfilm", 64, 36).unwrap();
+    let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
+    let item = doc.execute("item.newBarsAndTone", json!({"duration":6 * SECOND})).unwrap()["item"].clone();
+    let placed = doc.execute("timeline.place", json!({"item":item,"track":"V1","audioTrack":"A1","time":0})).unwrap();
+    let clip = placed["clips"][0].as_u64().unwrap();
+    doc.execute("sequence.linkedSelection", json!({"on":true})).unwrap();
+    doc.execute("marker.rippleSequenceMarkers", json!({"on":false})).unwrap();
+    doc.execute("timeline.razor", json!({"clip":clip,"time":2 * SECOND})).unwrap();
+    let mut tracks = Vec::new();
+    for (name, state) in [("Follows", json!({})), ("Locked", json!({"locked":true})), ("Free", json!({"syncLock":false}))] {
+        let track = doc.execute("caption.newTrack", json!({"name":name})).unwrap()["track"].as_u64().unwrap();
+        for (at, text) in [(0, "over"), (3, "after")] {
+            doc.execute("caption.add", json!({"track":track,"time":at * SECOND,"duration":SECOND,"text":text})).unwrap();
+        }
+        let mut set = state;
+        set["track"] = json!(track);
+        doc.execute("caption.setTrack", set).unwrap();
+        tracks.push(track);
+    }
+    let captions = |doc: &FilmDocument| -> Vec<Vec<(i64, i64)>> {
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+        let q = project.sequence(ItemId(seq)).unwrap();
+        q.caption_tracks.iter().map(|track| track.captions.iter().map(|c| (c.start.0, c.duration.0)).collect()).collect()
+    };
+    let there = vec![vec![(0, SECOND), (3 * SECOND, SECOND)]; 3];
+    assert_eq!(captions(&doc), there);
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    for (command, ripple, p) in [
+        ("clip.speedDuration", true, json!({"clips":[clip],"speed":0.5,"ripple":true})),
+        ("clip.speedDuration", false, json!({"clips":[clip],"speed":2.0,"ripple":false})),
+        ("timeline.trim", true, json!({"clip":clip,"edge":"out","delta":-SECOND,"mode":"ripple"})),
+        ("timeline.trim", false, json!({"clip":clip,"edge":"out","delta":-SECOND,"mode":"regular"})),
+    ] {
+        let under = doc.under(command, &p).unwrap().unwrap();
+        assert_eq!(normalized(under.clone()), normalized(expected(&project, seq, command, &[], true, false, &p)), "{command}/{ripple}");
+        let named =
+            |field: String| under.premises.iter().any(|need| need.id == json!(seq) && need.fields.as_ref().is_some_and(|f| f.contains(&field)));
+        let moves = ripple && command == "timeline.trim";
+        for (at, track) in tracks.iter().enumerate() {
+            assert_eq!(named(format!("sequence.captionTracks[id={track}].locked")), moves, "{command}/{ripple}: the lock of C{}", at + 1);
+            assert_eq!(named(format!("sequence.captionTracks[id={track}].syncLock")), moves, "{command}/{ripple}: the sync lock of C{}", at + 1);
+            assert_eq!(named(format!("sequence.captions[track={track}]")), moves && at == 0, "{command}/{ripple}: the captions of C{}", at + 1);
+        }
+        assert_eq!(named("~captionTrackOrder".to_owned()), moves, "{command}/{ripple}");
+        doc.execute(command, p).unwrap();
+        let mut want = there.clone();
+        // the shorter clip closes one second before the later caption
+        if moves {
+            want[0] = vec![(0, SECOND), (2 * SECOND, SECOND)];
+        }
+        assert_eq!(captions(&doc), want, "{command}/{ripple}");
+        doc.execute("edit.undo", json!({})).unwrap();
+        assert_eq!(captions(&doc), there, "{command}/{ripple}: undone");
+    }
+}
