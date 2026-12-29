@@ -186,7 +186,7 @@ pub(super) fn expected(project: &Project, command: &str, target: u64, sequence: 
         );
         add(&mut expected, Premise::on(json!(clip.id.0)).fields(fields).positions(Vec::<String>::new()));
     }
-    add(&mut expected, leaf(target.id.0, &["sourceIn", "speed", "reverse", "props.frameHold"]));
+    add(&mut expected, leaf(target.id.0, &["sourceIn", "speed", "reverse", "props.frameHold", "props.holdFilters"]));
     add(&mut expected, Premise::on(json!(target.id.0)).fields(Vec::<String>::new()).positions(["start", "duration"]));
     if command.contains("align") || command.contains("distribute") || command.starts_with("graphics.new") || command == "graphics.resetAllParameters"
     {

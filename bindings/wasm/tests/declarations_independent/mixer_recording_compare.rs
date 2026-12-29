@@ -121,10 +121,12 @@ fn mixer_controls_compare_named_master_and_numeric_addresses_with_and_without_pa
             let mut want = Under::default();
             want.premises.push(leaf(audio, Vec::<String>::new()));
             if !active {
-                want.premises.push(leaf(audio, ["~clipOrder"]));
+                want.premises.push(leaf(audio, ["~clipOrder", "props.locked"]));
                 for clip in q.audio_tracks[0].items.iter().filter(|clip| clip.start.0 <= time && time < clip.end().0) {
-                    want.premises
-                        .push(leaf(clip.id.0, ["effects", "sourceIn", "speed", "reverse", "props.frameHold"]).positions(["start", "duration"]));
+                    want.premises.push(
+                        leaf(clip.id.0, ["effects", "sourceIn", "speed", "reverse", "props.frameHold", "props.holdFilters"])
+                            .positions(["start", "duration"]),
+                    );
                 }
             }
             let spec = doc.commands().into_iter().find(|s| s.id == "clipMixer.release").unwrap();
@@ -152,9 +154,12 @@ fn recorded_lanes_compare_modes_sampling_and_clip_source_mappings() {
             want.premises.push(stored(sequence, (id.0 != u64::MAX).then_some(id.0), "props.mixer.mode"));
         }
         if clip_lane {
-            want.premises.push(leaf(audio, ["~clipOrder"]));
+            want.premises.push(leaf(audio, ["~clipOrder", "props.locked"]));
             for clip in &q.audio_tracks[0].items {
-                want.premises.push(leaf(clip.id.0, ["effects", "sourceIn", "speed", "reverse", "props.frameHold"]).positions(["start", "duration"]));
+                want.premises.push(
+                    leaf(clip.id.0, ["effects", "sourceIn", "speed", "reverse", "props.frameHold", "props.holdFilters"])
+                        .positions(["start", "duration"]),
+                );
             }
         } else {
             lane(sequence, Some(audio), "volume", &mut want);

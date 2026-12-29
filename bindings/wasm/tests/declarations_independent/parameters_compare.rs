@@ -147,7 +147,7 @@ fn mask_parameter_mapping_compares_source_kinds_and_motion_fallbacks() {
                 let mut expected = Under::default();
                 expected.premises.push(
                     Premise::on(json!(clip))
-                        .fields(["effects", "item", "sourceIn", "speed", "reverse", "props.frameHold", "props.scaleToFrame"])
+                        .fields(["effects", "item", "sourceIn", "speed", "reverse", "props.frameHold", "props.holdFilters", "props.scaleToFrame"])
                         .positions(["start", "duration"]),
                 );
                 source_size(&loaded.project, ItemId(source), &mut expected);
@@ -352,7 +352,16 @@ fn effect_value_paths_compare_index_defaults_animation_mask_and_time_precedence(
                             if mask {
                                 expected.premises.push(
                                     Premise::on(json!(clip))
-                                        .fields(["effects", "item", "sourceIn", "speed", "reverse", "props.frameHold", "props.scaleToFrame"])
+                                        .fields([
+                                            "effects",
+                                            "item",
+                                            "sourceIn",
+                                            "speed",
+                                            "reverse",
+                                            "props.frameHold",
+                                            "props.holdFilters",
+                                            "props.scaleToFrame",
+                                        ])
                                         .positions(["start", "duration"]),
                                 );
                                 assert!(matches!(project.item(ItemId(media)).unwrap().kind, ItemKind::Media(_)));

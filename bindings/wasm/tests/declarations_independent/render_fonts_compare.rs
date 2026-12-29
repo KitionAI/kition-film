@@ -171,6 +171,7 @@ fn render_consumers_compare_mix_graph_and_reference_frame_membership() {
                             "effects",
                             "props.enabled",
                             "props.frameHold",
+                            "props.holdFilters",
                             "props.audioMixing.mute",
                             "props.sourceChannels",
                             "props.audioStream",

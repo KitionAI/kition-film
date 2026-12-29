@@ -147,7 +147,16 @@ fn mask_paths_compare_target_effect_mask_defaults_geometry_and_animation() {
                                     } else {
                                         expected.premises.push(
                                             Premise::on(json!(clip))
-                                                .fields(["effects", "item", "sourceIn", "speed", "reverse", "props.frameHold", "props.scaleToFrame"])
+                                                .fields([
+                                                    "effects",
+                                                    "item",
+                                                    "sourceIn",
+                                                    "speed",
+                                                    "reverse",
+                                                    "props.frameHold",
+                                                    "props.holdFilters",
+                                                    "props.scaleToFrame",
+                                                ])
                                                 .positions(["start", "duration"]),
                                         );
                                         expected

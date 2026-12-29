@@ -224,7 +224,7 @@ fn fit_fill_and_presets_compare_selection_precedence_source_routes_geometry_and_
                             if preset {
                                 need = need.positions(["duration", "clips"]);
                                 if save && mode == "none" {
-                                    need.fields.as_mut().unwrap().extend(["reverse", "props.frameHold"].map(str::to_owned));
+                                    need.fields.as_mut().unwrap().extend(["reverse", "props.frameHold", "props.holdFilters"].map(str::to_owned));
                                     need.positions.as_mut().unwrap().push("start".into());
                                 }
                             }

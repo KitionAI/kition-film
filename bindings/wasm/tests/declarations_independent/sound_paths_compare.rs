@@ -83,6 +83,9 @@ fn expected(project: &Project, sequence: u64, q: &Sequence, command: &str, param
         let mut positions = vec!["clips"];
         if audio_mixing || normalize {
             fields.extend(["item", "sourceIn", "speed", "reverse", "props.frameHold", "props.sourceChannels", "props.audioStream"]);
+            if audio_mixing {
+                fields.push("props.holdFilters");
+            }
             positions.extend(["start", "duration"]);
             if normalize || matches!(command, "audioMixing.autoMatch" | "audioMixing.generateDucking") {
                 source(&mut want, project, clip.item);
@@ -108,6 +111,7 @@ fn expected(project: &Project, sequence: u64, q: &Sequence, command: &str, param
                         "speed",
                         "reverse",
                         "props.frameHold",
+                        "props.holdFilters",
                         "props.sourceChannels",
                         "props.audioStream",
                     ],
