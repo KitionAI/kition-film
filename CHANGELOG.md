@@ -6,7 +6,7 @@
   tracks go on the next tracks that have room for them, or on new ones, in the same order and with their
   transitions.
 - Automate to Sequence places a row of sequences on tracks with room for the whole row, and its default
-  transitions join the sequences of the row to one another.
+  transitions join the sequences of the row where two of them meet. A fade a sequence begins with stays.
 - Keys you set on a held clip go where the playhead is, for effects, masks, titles and the clip
   mixer alike, and the effect panel shows the value there. With Hold Filters on they stay at the
   held frame. With the playhead at a clip's end each of them keys its last tick.

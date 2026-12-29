@@ -8,7 +8,7 @@ intent: >-
   chosen ones stay whole. What the placement rests on holds the tracks it looked at and their order, an
   insert opens its gap on the tracks it goes on, and a sequence that would need more tracks than one can
   have is refused before anything is placed. Sequences set in a row go on tracks with room for all of them,
-  overlap there, and are joined by transitions to one another alone.
+  overlap there, and are joined by transitions where two of them meet, unless one brings a fade of its own.
 layer: gate
 source:
   kind: synthetic
@@ -25,6 +25,15 @@ steps:
   - cargo-test:
       package: kition-film-engine
       filter: "nest_editing_tests::a_row_of_sequences_is_not_joined_to_the_title_before_it"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "nest_editing_tests::a_row_is_joined_only_where_two_of_its_clips_meet"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "nest_editing_tests::a_row_joins_a_sequence_only_to_the_one_before_it"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "nest_editing_tests::a_row_keeps_the_fade_a_sequence_begins_with"
   - cargo-test:
       package: kition-film-engine
       filter: "nest_editing_tests::a_row_is_refused_before_its_first_edit"

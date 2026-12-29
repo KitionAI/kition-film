@@ -1231,16 +1231,18 @@ fn automate_to_sequence(s: &mut Session, p: &Value) -> Result<Value> {
     let mut transitions = 0;
     if placement == "sequentially" && (vt || at) {
         let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
-        let row: std::collections::HashSet<_> = placed.iter().flat_map(|(_, ids)| ids.iter().copied()).collect();
         let mut edges = Vec::new();
-        for (k, ids) in placed.iter().skip(1) {
+        for ((_, previous), (k, ids)) in placed.iter().zip(placed.iter().skip(1)) {
+            let previous: std::collections::HashSet<_> = previous.iter().copied().collect();
             for c in ids {
                 let Some((tid, clip)) = q.find_item(*c) else { continue };
                 let Some(track) = q.track(tid) else { continue };
                 // Only where a source begins, not at the cuts inside a sequence that goes as its clips; and
-                // to a clip of the row, not to one that was there and ends where the source begins.
-                let joins = starts.get(*k) == Some(&clip.start) && !track.items.iter().any(|i| i.end() == clip.start && !row.contains(&i.id));
-                if !joins {
+                // only from a clip of the source before it that ends there on this track. A transition a
+                // sequence brings along at that cut stays.
+                let before = track.items.iter().find(|i| i.end() == clip.start && previous.contains(&i.id));
+                let joined = |t: &kition_film_project::Transition| t.to == Some(*c) || before.is_some_and(|i| t.from == Some(i.id));
+                if starts.get(*k) != Some(&clip.start) || before.is_none() || track.transitions.iter().any(joined) {
                     continue;
                 }
                 if (track.kind == TrackKind::Video && vt) || (track.kind == TrackKind::Audio && at) {

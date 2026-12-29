@@ -437,6 +437,69 @@ fn a_row_of_sequences_is_not_joined_to_the_title_before_it() {
     assert_eq!(layout(&s, TrackKind::Audio, 1), (vec![(0, 24), (24, 72)], vec![]));
 }
 
+/// The first source of a row has one layer and the second has two: past the first tracks nothing of the row
+/// ends where the second begins, so its upper picture and its second sound begin without a transition.
+#[test]
+fn a_row_is_joined_only_where_two_of_its_clips_meet() {
+    for method in ["insert", "overwrite"] {
+        let mut s = Session::default();
+        let sources = [layered(&mut s, 1), layered(&mut s, 2)];
+        new_sequence(&mut s, 24, 2);
+        s.execute("sequence.addTracks", json!({"video": 0, "audio": 1})).unwrap();
+        s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
+        s.execute("playhead.set", json!({"time": 0})).unwrap();
+        let row = json!({"items": [sources[0].0, sources[1].0], "ordering": "selection", "method": method, "overlap": SECOND});
+        let answer = s.execute("clip.automateToSequence", row).unwrap();
+        assert_eq!(answer["transitions"], 2, "{method}: the picture and the sound the two share");
+        let q = s.active_sequence().unwrap();
+        assert!(q.all_tracks().flat_map(|t| &t.transitions).all(|t| t.from.is_some() && t.to.is_some()), "{method}: none has one side alone");
+        let joined = (vec![(0, 24), (24, 72)], vec![(12, 36, 0, 1)]);
+        assert_eq!((layout(&s, TrackKind::Video, 0), layout(&s, TrackKind::Audio, 0)), (joined.clone(), joined), "{method}");
+        assert_eq!(layout(&s, TrackKind::Video, 1), (vec![(24, 48), (48, 72)], vec![(42, 54, 0, 1)]), "{method}: its own dissolve alone");
+        assert_eq!(layout(&s, TrackKind::Audio, 1), (vec![(24, 72)], vec![]), "{method}");
+    }
+}
+
+/// Three sequences in a row, the one in the middle with one layer less: the clips of the first and the last
+/// touch on the upper track, but what follows the first is the second. They are not joined.
+#[test]
+fn a_row_joins_a_sequence_only_to_the_one_before_it() {
+    let mut s = Session::default();
+    let sources = [layered(&mut s, 2), layered(&mut s, 1), layered(&mut s, 2)];
+    new_sequence(&mut s, 24, 2);
+    s.execute("sequence.addTracks", json!({"video": 0, "audio": 1})).unwrap();
+    s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
+    s.execute("playhead.set", json!({"time": 0})).unwrap();
+    let row = json!({"items": sources.map(|item| item.0), "ordering": "selection", "method": "overwrite", "overlap": SECOND});
+    let answer = s.execute("clip.automateToSequence", row).unwrap();
+    assert_eq!(answer["starts"], json!([0, SECOND, 2 * SECOND]));
+    assert_eq!(answer["transitions"], 4, "two pictures and two sounds");
+    let own = |start: i64| (start + 18, start + 30);
+    let (first, last) = (own(0), own(48));
+    let upper = (vec![(0, 24), (24, 48), (48, 72), (72, 96)], vec![(first.0, first.1, 0, 1), (last.0, last.1, 2, 3)]);
+    assert_eq!(layout(&s, TrackKind::Video, 1), upper, "the dissolves they bring along alone");
+    assert_eq!(layout(&s, TrackKind::Audio, 1), (vec![(0, 48), (48, 96)], vec![]));
+}
+
+/// A sequence that begins with a fade of its own keeps it where the row joins it to the one before.
+#[test]
+fn a_row_keeps_the_fade_a_sequence_begins_with() {
+    let mut s = Session::default();
+    let sources = [layered(&mut s, 1), layered(&mut s, 1)];
+    let first = clips(&s, TrackKind::Video, 0)[0].id.0;
+    s.execute("sequence.applyVideoTransition", json!({"clip": first, "edge": "in", "duration": SECOND / 4})).unwrap();
+    new_sequence(&mut s, 24, 1);
+    s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
+    s.execute("playhead.set", json!({"time": 0})).unwrap();
+    let row = json!({"items": [sources[0].0, sources[1].0], "ordering": "selection", "method": "overwrite", "overlap": SECOND});
+    let answer = s.execute("clip.automateToSequence", row).unwrap();
+    assert_eq!(answer["transitions"], 1, "the sounds are joined");
+    let track = &s.active_sequence().unwrap().video_tracks[0];
+    let begins = Some(track.items[1].id);
+    let at_it: Vec<_> = track.transitions.iter().filter(|t| t.to == begins).map(|t| (t.from, t.start.0, t.duration.0)).collect();
+    assert_eq!(at_it, [(None, SECOND, SECOND / 4)]);
+}
+
 /// Fills the sequence to the most tracks of `kind` it can have, all but the first locked.
 fn fill(s: &mut Session, kind: TrackKind) {
     s.edit("Tracks", |p, st| {
