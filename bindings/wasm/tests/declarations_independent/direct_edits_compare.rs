@@ -184,7 +184,8 @@ fn direct_edits_compare_implicit_operands_links_source_bounds_neighbours_and_rip
 fn a_ripple_trim_rests_on_the_captions_it_moves_and_on_the_state_of_every_caption_track() {
     const SECOND: i64 = 254_016_000_000;
     let mut doc = FilmDocument::create("Direct.kfilm", 64, 36).unwrap();
-    let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
+    let made = json!({"width":64,"height":36,"fps":24,"video":1,"audio":1});
+    let seq = doc.execute("sequence.new", made).unwrap()["sequence"].as_u64().unwrap();
     let item = doc.execute("item.newBarsAndTone", json!({"duration":6 * SECOND})).unwrap()["item"].clone();
     let placed = doc.execute("timeline.place", json!({"item":item,"track":"V1","audioTrack":"A1","time":0})).unwrap();
     let clip = placed["clips"][0].as_u64().unwrap();
