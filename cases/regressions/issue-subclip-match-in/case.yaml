@@ -16,4 +16,3 @@ steps:
 expected:
   - { actual: "out:exit", compare: exit, value: 0 }
 since: "2026-12-27"
-timeout_s: 300
