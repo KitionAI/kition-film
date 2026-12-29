@@ -244,6 +244,10 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
             want.premises.push(leaf(json!(track.id.0), &["props.locked", "~editEdges"]));
         }
     }
+    // commands.rs (lane_tracks): further sounds go after the track named, on the next ones or on new ones.
+    if !sound_auto && sounds > 1 {
+        want.premises.push(leaf(json!(seq), &["~audioTrackOrder"]));
+    }
     // commands.rs (ensure_audio_tracks): a new audio track is a copy of the first sound's track, else of
     // the last one, without its name, clips, transitions, lock, mute, solo and mixer state.
     if a.len() < sounds
