@@ -428,8 +428,8 @@ fn a_clip_mixer_pass_leaves_locked_tracks_out() {
     assert_ne!(level(&s), kept, "an open track takes the pass");
 }
 
-/// The Clip Mixer writes one track. Its lock is asked of that track by whichever name it is given, and two
-/// names for two tracks are refused with nothing changed.
+/// The Clip Mixer writes its `track`, and the lock is asked of that one. A `strip`, the Audio Track Mixer's
+/// word, is refused alone and beside a `track`, whichever tracks they are, with nothing changed.
 #[test]
 fn a_clip_mixer_touch_asks_the_lock_of_the_track_it_writes() {
     let (mut s, _, _, _) = film();
@@ -443,20 +443,29 @@ fn a_clip_mixer_touch_asks_the_lock_of_the_track_it_writes() {
         touch
     };
     let before = kdm_model::file::encode(&s.project);
-    for (track, strip) in [("A2", "A1"), ("A1", "A2")] {
-        let touch = values(json!({"track": track, "strip": strip}));
-        for command in ["clipMixer.touch", "clipMixer.release"] {
-            let error = s.execute(command, touch.clone()).expect_err(command).to_string();
-            assert!(error.contains(&format!("`track` is {track} and `strip` is {strip}")), "{command}: {error}");
+    let named = [
+        json!({"strip": "A2"}),
+        json!({"strip": a2.0}),
+        json!({"strip": null}),
+        json!({"track": "A2", "strip": "A1"}),
+        json!({"track": "A1", "strip": "A2"}),
+        json!({"track": "A2", "strip": a2.0}),
+    ];
+    for named in named {
+        for command in ["clipMixer.touch", "clipMixer.release", "clipMixer.setMode"] {
+            let mut params = values(named.clone());
+            params["mode"] = json!("write");
+            let error = s.execute(command, params).expect_err(command).to_string();
+            assert!(error.contains("takes `track`") && error.contains("not `strip`"), "{command} {named}: {error}");
         }
-        assert!(s.execute("clipMixer.setMode", json!({"track": track, "strip": strip, "mode": "write"})).is_err());
         assert_eq!(held(&s), [false, false], "nothing is heard of a refused touch");
     }
     assert!(s.state.clip_mixer_modes.is_empty());
-    refused(&mut s, "clipMixer.touch", &values(json!({"strip": "A1"})));
-    refused(&mut s, "clipMixer.touch", &values(json!({"track": a1.0, "strip": "A1"})));
+    for track in [json!("A1"), json!(a1.0)] {
+        refused(&mut s, "clipMixer.touch", &values(json!({"track": track})));
+    }
     assert_eq!(held(&s), [false, false]);
-    s.execute("clipMixer.touch", values(json!({"track": "A2", "strip": a2.0}))).unwrap();
+    s.execute("clipMixer.touch", values(json!({"track": "A2"}))).unwrap();
     assert_eq!(held(&s), [false, true]);
     assert!(kdm_model::file::encode(&s.project) == before);
 }

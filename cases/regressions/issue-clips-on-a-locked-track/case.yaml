@@ -6,8 +6,8 @@ intent: >-
   label, links and groups, the layers of a title, a saved Audio Mixing preset, Remix, and slips, slides,
   rolls and trims are refused while the clip or one changed with it is on a locked track, and nothing is
   written. Titles of one source graphic are kept by the lock of any of them. A pass of the Clip Mixer
-  leaves out the tracks that are locked, and a touch that names two tracks is refused. A clip on another track is changed as before, and unlocked the
-  same commands work. The lock is asked of the clips the command changes, whatever else the call names. A
+  leaves out the tracks that are locked, and its commands name a track as `track` alone. A clip on another
+  track is changed as before, and unlocked the same commands work. The lock is asked of the clips the command changes, whatever else the call names. A
   keyboard command that works on what is selected refuses a clip named in its call, and a trim that is
   being played goes on. A
   frame size that scales Motion, and Replace Fonts, go over whole sequences: they name the locked tracks
