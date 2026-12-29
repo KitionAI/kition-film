@@ -6,7 +6,9 @@ intent: >-
   time on a track it was not put on. When somebody changed that clip after the agent read the project,
   the agent's insert is refused and names the clip. A change of a clip the gap does not cut lets it through.
   Inserts at several markers rest on every clip one of them cuts, where the inserts before it moved it. A
-  row of pictures also opens the sound track patched for it, and rests on the sound it cuts there.
+  row of pictures also opens the sound track patched for it, and rests on the sound it cuts there. A
+  row that begins with a rest opens its gap where the rest begins: what it rests on and what it tells go by
+  that place.
 layer: gate
 source:
   kind: synthetic
@@ -26,6 +28,10 @@ steps:
       package: kition-film-kit
       test: declarations_independent
       filter: "an_inserted_row_of_pictures_rests_on_the_sound_it_cuts_on_its_track"
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "a_row_that_begins_with_a_rest_rests_on_what_its_whole_gap_changes"
 expected:
   - actual: out:cargo-test
     compare: exit

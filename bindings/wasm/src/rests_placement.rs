@@ -182,7 +182,14 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         .filter_map(Value::as_u64)
         .filter_map(|id| preview.active_sequence().and_then(|q| q.find_item(kition_film_engine::project::ClipId(id))))
         .collect::<Vec<_>>();
-    let first = placed.iter().map(|(_, clip)| clip.start.0).min();
+    // Where the first gap opens. A clip inserted by itself opens it at its start; a row that Automate to
+    // Sequence inserts, at the start of its first source, whose clips may begin later (project_tools.rs,
+    // `automate_to_sequence`).
+    let row = result.get("starts").and_then(Value::as_array).filter(|_| insert && !opens);
+    let first = match row.and_then(|starts| starts.first()).and_then(Value::as_i64) {
+        Some(start) if !placed.is_empty() => Some(start),
+        _ => placed.iter().map(|(_, clip)| clip.start.0).min(),
+    };
     // An insert (edit::insert, edit/src/lib.rs:247-266) opens its gap on every unlocked
     // sync-locked caption track too. Automate's sequential insert opens it on the clip tracks
     // alone and then overwrites (project_tools.rs:1200-1225).

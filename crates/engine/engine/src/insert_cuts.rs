@@ -40,20 +40,26 @@ pub fn cut_by_insert(before: &Sequence, after: &Sequence, (at, length): (Tick, T
     of_clips.chain(of_captions).collect()
 }
 
-/// The `cut` of an editor command's answer, for the clips `placed` it inserted into the open sequence of
-/// the project `before`: `[{clip | caption, rest, start, duration}]` on every track, the ones the clips
-/// went on too.
+/// The `cut` of an editor command's answer, for the clips `placed` it inserted together into the open
+/// sequence of the project `before`: their gap is as long as they are, from the first of them on.
 pub(crate) fn told(before: &Project, s: &Session, placed: &[ClipId]) -> Vec<Value> {
-    let Some((old, new)) = s.state.active_sequence.and_then(|id| before.sequence(id)).zip(s.active_sequence()) else { return Vec::new() };
+    let Some(new) = s.active_sequence() else { return Vec::new() };
     let spans = || placed.iter().filter_map(|id| new.find_item(*id)).map(|(_, clip)| clip.range());
-    let Some((at, end)) = spans().map(|span| span.start).min().zip(spans().map(|span| span.end()).max()) else { return Vec::new() };
-    let cuts = cut_by_insert(old, new, (at, end - at), &[]);
+    let gap = spans().map(|span| span.start).min().zip(spans().map(|span| span.end()).max());
+    gap.map(|(at, end)| told_of_gap(before, s, (at, end - at))).unwrap_or_default()
+}
+
+/// The `cut` of an editor command's answer, for an insert that opened the `gap` (its place and length) in
+/// the open sequence of the project `before`: `[{clip | caption, rest, start, duration}]` on every track,
+/// the ones the clips went on too.
+pub(crate) fn told_of_gap(before: &Project, s: &Session, gap: (Tick, Tick)) -> Vec<Value> {
+    let Some((old, new)) = s.state.active_sequence.and_then(|id| before.sequence(id)).zip(s.active_sequence()) else { return Vec::new() };
     let named = |cut: &Cut| {
         let mut out = json!({"rest": cut.rest, "start": cut.start.0, "duration": cut.duration.0});
         out[if cut.caption { "caption" } else { "clip" }] = json!(cut.id);
         out
     };
-    cuts.iter().map(named).collect()
+    cut_by_insert(old, new, gap, &[]).iter().map(named).collect()
 }
 
 #[cfg(test)]
