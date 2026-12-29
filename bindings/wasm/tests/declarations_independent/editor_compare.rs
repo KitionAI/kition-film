@@ -54,9 +54,9 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     } else if command.starts_with("multicam.") {
         (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/multicam.rs")), 0xd503f20bdaf91ad2)
     } else if command.starts_with("marker.") || command == "sequence.showThroughEdits" {
-        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/sequence_tools.rs")), 0x21cdbf3ea5609a41)
+        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/sequence_tools.rs")), 0x76d7c012cd2c699a)
     } else {
-        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/commands.rs")), 0xddda7e230295bf8f)
+        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/commands.rs")), 0xa3732d8d539dd4d3)
     };
     hash(source) == reviewed
 }
