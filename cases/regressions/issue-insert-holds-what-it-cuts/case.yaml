@@ -32,6 +32,9 @@ steps:
       package: kition-film-kit
       test: declarations_independent
       filter: "a_row_that_begins_with_a_rest_rests_on_what_its_whole_gap_changes"
+  - cargo-test:
+      package: kition-film-kit
+      filter: "the_facts_of_one_object_come_together_whatever_the_number_of_objects"
 expected:
   - actual: out:cargo-test
     compare: exit

@@ -821,13 +821,18 @@ fn source_marks(session: &Session, id: kition_film_engine::project::ItemId, mark
 /// one premise per id, so express their union before sending the answer.
 pub fn coalesce(mut under: Under) -> Under {
     let mut merged: Vec<Premise> = Vec::new();
+    let mut at: std::collections::HashMap<Value, usize> = std::collections::HashMap::new();
     for premise in under.premises {
-        if let Some(held) = merged.iter_mut().find(|held| held.id == premise.id) {
-            union(&mut held.fields, premise.fields);
-            union(&mut held.positions, premise.positions);
-            held.identities.extend(premise.identities);
-        } else {
-            merged.push(premise);
+        match at.get(&premise.id).and_then(|index| merged.get_mut(*index)) {
+            Some(held) => {
+                union(&mut held.fields, premise.fields);
+                union(&mut held.positions, premise.positions);
+                held.identities.extend(premise.identities);
+            }
+            None => {
+                at.insert(premise.id.clone(), merged.len());
+                merged.push(premise);
+            }
         }
     }
     under.premises = merged;
@@ -845,5 +850,29 @@ fn union(held: &mut Option<Vec<String>>, more: Option<Vec<String>>) {
         }
         (_, None) => *held = None,
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One premise for each object, in the order they were first named, with the facts of all of them; and an
+    /// answer about very many objects is put together in one pass over it.
+    #[test]
+    fn the_facts_of_one_object_come_together_whatever_the_number_of_objects() {
+        const OBJECTS: u64 = 200_000;
+        let on = |id: Value, field: &str| Premise::on(id).fields([field]).positions(Vec::<String>::new());
+        let mut premises: Vec<Premise> = (0..OBJECTS).map(|id| on(json!(id), "start")).collect();
+        premises.extend([on(json!("project"), "name"), on(json!(7), "effects"), on(json!(OBJECTS - 1), "start"), Premise::on(json!(8))]);
+        let began = std::time::Instant::now();
+        let merged = coalesce(Under { premises, ..Default::default() }).premises;
+        assert!(began.elapsed() < std::time::Duration::from_secs(5), "{:?} for {OBJECTS} objects", began.elapsed());
+        assert_eq!(merged.len() as u64, OBJECTS + 1);
+        assert!(merged.iter().zip(0..OBJECTS).all(|(held, id)| held.id == json!(id)));
+        let fields = |id: usize| merged[id].fields.clone();
+        assert_eq!(fields(7), Some(vec!["start".to_owned(), "effects".to_owned()]));
+        assert_eq!((fields(8), fields(OBJECTS as usize - 1)), (None, Some(vec!["start".to_owned()])));
+        assert_eq!(merged[OBJECTS as usize].id, json!("project"));
     }
 }
