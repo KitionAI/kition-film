@@ -273,3 +273,24 @@ fn a_caption_style_compares_the_lock_of_its_track() {
     assert_eq!(normalized(doc.under("caption.setStyle", &p).unwrap().unwrap()), normalized(want));
     assert!(doc.execute("caption.setStyle", p).is_err());
 }
+
+// regressions/issue-clips-on-a-locked-track
+/// Deleting a caption track is refused by its lock while a caption is on it: then the lock is a premise.
+#[test]
+fn deleting_a_caption_track_compares_the_lock_that_keeps_its_captions() {
+    let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
+    let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
+    let track = doc.execute("caption.newTrack", json!({})).unwrap()["track"].as_u64().unwrap();
+    let p = json!({"track":track});
+    let want = doc.under("caption.deleteTrack", &p).unwrap().unwrap();
+    doc.execute("caption.setTrack", json!({"track":track,"locked":true})).unwrap();
+    assert_eq!(normalized(doc.under("caption.deleteTrack", &p).unwrap().unwrap()), normalized(want.clone()), "an empty track");
+    doc.execute("caption.setTrack", json!({"track":track,"locked":false})).unwrap();
+    doc.execute("caption.add", json!({"track":track,"time":0,"text":"Hello"})).unwrap();
+    assert_eq!(normalized(doc.under("caption.deleteTrack", &p).unwrap().unwrap()), normalized(want.clone()));
+    doc.execute("caption.setTrack", json!({"track":track,"locked":true})).unwrap();
+    let mut held = want;
+    held.premises.push(leaf(json!(sequence), [format!("sequence.captionTracks[id={track}].locked")]));
+    assert_eq!(normalized(doc.under("caption.deleteTrack", &p).unwrap().unwrap()), normalized(held));
+    assert!(doc.execute("caption.deleteTrack", p).is_err());
+}

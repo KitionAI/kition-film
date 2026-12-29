@@ -14,7 +14,8 @@
   Mixer level notices when someone locks its track.
 - A locked track keeps its clips whole: titles, gain, speed, trims, frame hold, names, labels,
   groups and Clip Mixer passes wait until it is unlocked. Replace Fonts, and a new frame size
-  that scales Motion, name the locked tracks they would change. A locked caption track keeps its style.
+  that scales Motion, name the locked tracks they would change. A locked caption track keeps its style
+  and its captions.
 - Make Offline tells an agent that the files stay on disk: they belong to the application.
 - Flatten stops, and names the effect, when a camera has an effect that runs through its whole clip
   and only a part of the camera shows.

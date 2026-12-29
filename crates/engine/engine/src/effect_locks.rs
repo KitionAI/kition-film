@@ -29,10 +29,11 @@ impl Session {
             _ => {}
         }
         let Some(q) = self.active_sequence() else { return Vec::new() };
-        if command == "caption.setStyle" {
-            // the style of a caption track is how each of its captions looks
+        if matches!(command, "caption.setStyle" | "caption.deleteTrack") {
+            // the style of a caption track is how each of its captions looks; a track that goes takes them along
             let track = crate::captions::track_param(self, params).and_then(|track| q.caption_track(track));
-            return track.filter(|track| track.locked).map(|track| track.id).into_iter().collect();
+            let kept = |track: &&kition_film_project::CaptionTrack| track.locked && (command == "caption.setStyle" || !track.captions.is_empty());
+            return track.filter(kept).map(|track| track.id).into_iter().collect();
         }
         if command == "sequence.settings" {
             // only `scaleMotion` changes clips
@@ -63,7 +64,7 @@ impl Session {
     /// The refusal of `command` for the locked tracks `locks`. A command that goes over whole sequences or a
     /// caption track names them, as it was given none of their clips.
     pub(crate) fn locked_error(&self, command: &str, locks: &[TrackId]) -> EngineError {
-        if !matches!(command, "sequence.settings" | "file.replaceFonts" | "caption.setStyle") {
+        if !matches!(command, "sequence.settings" | "file.replaceFonts" | "caption.setStyle" | "caption.deleteTrack") {
             return kition_film_edit::EditError::Locked.into();
         }
         let name = |id: &TrackId| {

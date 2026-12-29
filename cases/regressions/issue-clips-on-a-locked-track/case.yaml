@@ -11,7 +11,8 @@ intent: >-
   keyboard command that works on what is selected refuses a clip named in its call, and a trim that is
   being played goes on. A
   frame size that scales Motion, and Replace Fonts, go over whole sequences: they name the locked tracks
-  they would change, and change nothing. A locked caption track keeps its style the same way.
+  they would change, and change nothing. A locked caption track keeps its style the same way,
+  and is not deleted while captions are on it.
 layer: gate
 source:
   kind: synthetic
@@ -55,6 +56,13 @@ steps:
   - cargo-test:
       package: kition-film-engine
       filter: "a_locked_caption_track_keeps_its_style"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_locked_caption_track_keeps_its_captions"
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "deleting_a_caption_track_compares_the_lock_that_keeps_its_captions"
   - cargo-test:
       package: kition-film-kit
       test: declarations_independent

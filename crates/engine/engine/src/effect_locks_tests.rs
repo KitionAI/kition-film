@@ -647,3 +647,34 @@ fn a_locked_caption_track_keeps_its_style() {
     s.execute("caption.setStyle", json!({"track": styled, "fontSize": 60})).unwrap();
     assert_eq!(sizes(&s), [60.0, 50.0]);
 }
+
+/// A locked caption track is not deleted while captions are on it, and the refusal names it. An empty one has
+/// nothing to keep, and another track goes.
+#[test]
+fn a_locked_caption_track_keeps_its_captions() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"name": "Cut"})).unwrap();
+    for _ in 0..3 {
+        let track = s.execute("caption.newTrack", json!({})).unwrap()["track"].clone();
+        s.execute("caption.add", json!({"track": track, "time": 0, "text": "Hello"})).unwrap();
+    }
+    let ids: Vec<_> = s.active_sequence().unwrap().caption_tracks.iter().map(|track| track.id.0).collect();
+    s.execute("caption.setTrack", json!({"track": "C1", "locked": true})).unwrap();
+    // by its place, by its id, and as the first one without a name
+    for params in [json!({"track": "C1"}), json!({"track": ids[0]}), json!({})] {
+        let (kept, undo) = (kdm_model::file::encode(&s.project), s.history.undo.len());
+        let why = s.execute("caption.deleteTrack", params).unwrap_err().to_string();
+        assert!(why.contains("locked tracks: C1; unlock"), "{why}");
+        assert!(kdm_model::file::encode(&s.project) == kept);
+        assert_eq!(s.history.undo.len(), undo);
+    }
+    let left = |s: &Session| s.active_sequence().unwrap().caption_tracks.iter().map(|track| track.id.0).collect::<Vec<_>>();
+    s.execute("caption.deleteTrack", json!({"track": "C2"})).unwrap();
+    assert_eq!(left(&s), [ids[0], ids[2]]);
+    let empty = s.execute("caption.newTrack", json!({})).unwrap()["track"].clone();
+    s.execute("caption.setTrack", json!({"track": empty, "locked": true})).unwrap();
+    s.execute("caption.deleteTrack", json!({"track": empty})).unwrap();
+    s.execute("caption.setTrack", json!({"track": "C1", "locked": false})).unwrap();
+    s.execute("caption.deleteTrack", json!({"track": "C1"})).unwrap();
+    assert_eq!(left(&s), [ids[2]]);
+}
