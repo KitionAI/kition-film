@@ -12,7 +12,7 @@
 //! - `ci`: fmt check, clippy -D warnings, tests, layers, assets, wasm. On GitHub Actions the first
 //!   three are left to the kit CI, which runs them as steps of their own.
 //! - `eval [options]`: the real-model layer, the eval cases (docs/quality.md), run
-//!   by kition-sdk's `tools/eval-cases.mjs` (KITION_SDK_DIR, or ../kition-sdk beside this
+//!   by kition-base's `tools/eval-cases.mjs` (KITION_BASE_DIR, or ../kition-base beside this
 //!   repository). Only a maintainer starts it; it asks at the terminal before calling any model.
 //!   `--dry-run` calls none.
 
@@ -247,14 +247,14 @@ fn fixtures(only: &[String]) -> Result<(), String> {
     println!("ffmpeg:   {}", ff.display());
     println!("fixtures: {}", kition_film_testkit::fixtures::fixtures_root().display());
     let root = kition_film_testkit::workspace_root();
-    let sdk = std::env::var_os("KITION_BASE_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| root.join("..").join("kition-base"));
+    let base = std::env::var_os("KITION_BASE_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| root.join("..").join("kition-base"));
     let (mut made, mut cached, mut skipped) = (0, 0, 0);
     let mut failed = Vec::new();
     for (krate, target) in FIXTURE_GENERATORS.iter().filter(|(c, _)| only.is_empty() || only.iter().any(|o| short(o) == *c)) {
         let pkg = format!("kition-media-{krate}");
         println!("\n== {pkg} ({target})");
         let mut cmd = cargo();
-        cmd.current_dir(&sdk).env("KITION_MEDIA_FFMPEG", &ff).env("KITION_MEDIA_FIXTURES_DIR", kition_film_testkit::fixtures::fixtures_root());
+        cmd.current_dir(&base).env("KITION_MEDIA_FFMPEG", &ff).env("KITION_MEDIA_FIXTURES_DIR", kition_film_testkit::fixtures::fixtures_root());
         cmd.args(["test", "--release", "-p", &pkg, "--test", target, "--", "--ignored", "--exact", "generate_fixtures", "--nocapture"]);
         cmd.stderr(std::process::Stdio::inherit());
         let out = cmd.output().map_err(|e| e.to_string())?;
@@ -294,12 +294,12 @@ fn ci() -> Result<(), String> {
     wasm()
 }
 
-/// The eval cases, run by kition-sdk's `tools/eval-cases.mjs` on this repository.
+/// The eval cases, run by kition-base's `tools/eval-cases.mjs` on this repository.
 fn eval(args: &[String]) -> Result<(), String> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
-    let sdk = std::env::var_os("KITION_SDK_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| root.join("..").join("kition-sdk"));
+    let base = std::env::var_os("KITION_BASE_DIR").map(std::path::PathBuf::from).unwrap_or_else(|| root.join("..").join("kition-base"));
     let status = Command::new("node")
-        .arg(sdk.join("tools").join("eval-cases.mjs"))
+        .arg(base.join("tools").join("eval-cases.mjs"))
         .arg("--repo")
         .arg(&root)
         .args(args)
