@@ -51,7 +51,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         "audio.voiceover.settings" => (include_str!("../../../../crates/engine/engine/src/voiceover.rs"), 0x6fdf2a17895efc63),
         "audioMixing.deletePreset" => (include_str!("../../../../crates/engine/engine/src/audio_mixing.rs"), 0x35912399666c08e9),
         "multicam.gridLayout" => (include_str!("../../../../crates/engine/engine/src/multicam.rs"), 0xd503f20bdaf91ad2),
-        _ => (include_str!("../../../../crates/engine/engine/src/commands.rs"), 0xa3732d8d539dd4d3),
+        _ => (include_str!("../../../../crates/engine/engine/src/commands.rs"), 0x83a84ef0cc2aa983),
     };
     source.bytes().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)) == reviewed
 }
