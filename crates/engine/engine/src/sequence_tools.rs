@@ -503,10 +503,11 @@ fn make_subsequence(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// The nest toggle off ("Insert and overwrite sequences as nests or individual clips"): edit the
 /// clips of sequence `item` that lie in `range` of it into the active sequence at `at`, instead of
-/// one nested clip. The clips come with their transitions and links; the source's
-/// tracks that hold clips go to consecutive tracks from `vdest` / `adest` up (source V1 and V3
-/// land on the destination track and the one above it), and tracks that are missing are added.
-/// A kind without a destination track is left out.
+/// one nested clip. The clips come with their transitions and links. The source's first track with
+/// clips goes on `vdest` / `adest`, and each further one on the next track that has room for all its
+/// clips, or on a new one ([`crate::commands::lane_tracks`]): an overwrite replaces what is on the
+/// destination track alone, and an insert, which opens a gap for them, uses consecutive tracks.
+/// A kind without a destination track is left out. `own`: the clips the same command placed before.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn place_sequence_clips(
     s: &mut Session,
@@ -518,13 +519,14 @@ pub(crate) fn place_sequence_clips(
     insert: bool,
     label: &str,
     audio_split: Option<(TimeRange, Tick)>,
+    own: &[ClipId],
 ) -> Result<Vec<ClipId>> {
     let seq_id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
     let src = s.project.sequence(item).ok_or_else(|| bad(label, "not a sequence"))?.clone();
     let dst = s.active_sequence().ok_or(EngineError::NoSequence)?;
-    // (kind, how many tracks above the destination track, the clip trimmed to the range)
+    // (kind, which of the source's tracks with clips it is on, the clip trimmed to the range)
     let mut items: Vec<(TrackKind, usize, TrackItem)> = Vec::new();
-    // source track index → tracks above the destination track, per kind
+    // source track index → which of the source's tracks with clips it is, per kind
     // (TrackKind has no Hash: the maps are keyed by "is audio")
     let audio = |k: TrackKind| k == TrackKind::Audio;
     let channel = |kind: TrackKind| if audio(kind) { audio_split.unwrap_or((range, at)) } else { (range, at) };
@@ -583,11 +585,22 @@ pub(crate) fn place_sequence_clips(
                 }
             }
         }
-        // tracks for every lane, added on top when the sequence has too few
+        // the place of every lane, found for all of them before the first clip goes in
+        let mut places = Vec::new();
+        for kind in [TrackKind::Video, TrackKind::Audio] {
+            let mut times: Vec<Vec<TimeRange>> = Vec::new();
+            for (_, lane, clip) in placed.iter().filter(|x| x.0 == kind) {
+                times.resize(times.len().max(lane.saturating_add(1)), Vec::new());
+                times[*lane].push(clip.range());
+            }
+            let first = base.get(&audio(kind)).copied().unwrap_or(0);
+            let tracks = p.sequence(seq_id).ok_or(EngineError::NoSequence)?.tracks(kind);
+            let found = crate::commands::lane_tracks(tracks, first, &times, own, |_| insert);
+            places.extend(found.into_iter().enumerate().map(|(lane, index)| (kind, lane, index)));
+        }
+        // tracks for them, added on top when the sequence has too few
         let mut dest: std::collections::HashMap<(bool, usize), TrackId> = std::collections::HashMap::new();
-        for (is_audio, lane) in placed.iter().map(|x| (audio(x.0), x.1)).collect::<std::collections::BTreeSet<_>>() {
-            let kind = if is_audio { TrackKind::Audio } else { TrackKind::Video };
-            let index = base.get(&is_audio).copied().unwrap_or(0).saturating_add(lane);
+        for (kind, lane, index) in places {
             while p.sequence(seq_id).ok_or(EngineError::NoSequence)?.tracks(kind).len() <= index {
                 let id = TrackId(p.alloc_id());
                 let tracks = p.sequence_mut(seq_id).ok_or(EngineError::NoSequence)?.tracks_mut(kind);
@@ -595,7 +608,7 @@ pub(crate) fn place_sequence_clips(
                 tracks.push(kition_film_project::Track::new(id, kind, format!("{word} {n}")));
             }
             let id = p.sequence(seq_id).and_then(|q| q.tracks(kind).get(index)).map(|t| t.id).ok_or(EngineError::NoSequence)?;
-            dest.insert((is_audio, lane), id);
+            dest.insert((audio(kind), lane), id);
         }
         let placements: Vec<(TrackId, TrackItem)> =
             placed.into_iter().filter_map(|(k, lane, it)| Some((*dest.get(&(audio(k), lane))?, it))).collect();

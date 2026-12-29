@@ -432,7 +432,7 @@ impl Session {
         let plan = crate::project_tools::automation_plan(self, params)?;
         let insert = params.get("method").and_then(Value::as_str).unwrap_or("insert") == "insert";
         let marked = params.get("placement").and_then(Value::as_str) == Some("unnumberedMarkers");
-        // The tracks an insert opens before a source's further sounds look for room on them.
+        // The tracks an insert opens before a source's further tracks look for room on them.
         let opens = |track: &kition_film_project::Track| insert && (marked || !track.locked && track.sync_lock);
         let mut intervals = Vec::new();
         for ((id, range), at) in plan.plan.iter().zip(&plan.starts) {
@@ -444,18 +444,15 @@ impl Session {
                     [(&source.video_tracks, plan.vdest, &sequence.video_tracks), (&source.audio_tracks, plan.adest, &sequence.audio_tracks)]
                 {
                     let Some(base) = destination.and_then(|id| targets.iter().position(|track| track.id == id)) else { continue };
-                    let mut lane = 0usize;
-                    for track in tracks {
-                        let clips: Vec<_> = track.items.iter().filter_map(|clip| kition_film_edit::through::clip_item_to(clip, *range)).collect();
-                        if clips.is_empty() {
-                            continue;
+                    let times = |track: &kition_film_project::Track| -> Vec<TimeRange> {
+                        let clips = track.items.iter().filter_map(|clip| kition_film_edit::through::clip_item_to(clip, *range));
+                        clips.map(|clip| TimeRange::new(*at + (clip.start - range.start), clip.duration)).collect()
+                    };
+                    let lanes: Vec<_> = tracks.iter().map(times).filter(|lane| !lane.is_empty()).collect();
+                    for (lane, index) in lanes.iter().zip(crate::commands::lane_tracks(targets, base, &lanes, &[], opens)) {
+                        if let Some(target) = targets.get(index) {
+                            intervals.extend(lane.iter().map(|time| (target.id, time.start, time.duration)));
                         }
-                        if let Some(target) = targets.get(base.saturating_add(lane)) {
-                            for clip in clips {
-                                intervals.push((target.id, *at + (clip.start - range.start), clip.duration));
-                            }
-                        }
-                        lane = lane.saturating_add(1);
                     }
                 }
             } else {
@@ -468,8 +465,8 @@ impl Session {
                     let channels = media.and_then(|media| media.interpret.audio_channels.as_ref()).map(|map| map.clips.as_slice()).unwrap_or(&[]);
                     let streams = media.map_or(1, |media| media.info.audio_streams.len());
                     let sounds = crate::commands::audio_placement_specs(channels, streams).len();
-                    let time = TimeRange::new(*at, range.duration);
-                    for lane in crate::commands::sound_tracks(sequence, base, sounds, &time, &[], opens) {
+                    let lanes = vec![vec![TimeRange::new(*at, range.duration)]; sounds];
+                    for lane in crate::commands::lane_tracks(&sequence.audio_tracks, base, &lanes, &[], opens) {
                         if let Some(track) = sequence.audio_tracks.get(lane) {
                             intervals.push((track.id, *at, range.duration));
                         }

@@ -1,7 +1,7 @@
 //! Source inputs and actual destination lanes for placement commands.
 use kition_film_engine::{
     Session, commands,
-    project::{ItemId, ItemKind, Sequence, TrackKind},
+    project::{ItemId, ItemKind, Sequence, Track, TrackKind},
 };
 use kition_kit::{Premise, TimeSpan, Under, Within};
 use serde_json::{Value, json};
@@ -126,7 +126,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         commands::item_p(params, "item").into_iter().collect()
     };
     let explicit_length = command == "timeline.place" && params.get("duration").and_then(Value::as_i64).is_some();
-    // A sequence that goes as its clips keeps its tracks side by side.
+    // A sequence that goes as its clips has pictures on several tracks too.
     let copies = session.state.sequences_as_clips && ids.iter().any(|id| session.project.sequence(*id).is_some_and(|q| q.multicam.is_none()));
     for id in ids {
         source(session, id, explicit_length, source_command, &mut answer);
@@ -142,23 +142,29 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             answer.premises.push(leaf(json!(track.0), &[]).positions([field]));
         }
     }
-    // The track the first sound goes on. A source's further sounds go below it (commands.rs,
-    // `sound_tracks`): on the next tracks when each clip is inserted, else on tracks with room.
+    // The track the first sound goes on, and the first picture of a sequence that goes as its clips. The
+    // source's further tracks go after it (commands.rs, `lane_tracks`): on the next ones when each clip
+    // is inserted, else on tracks with room.
     let marked = params.get("placement").and_then(Value::as_str) == Some("unnumberedMarkers");
     let opens = insert && (!automated || marked);
-    let named = |key: &str| {
-        let id = super::rests_sequences::track_id(session, params.get(key))?;
-        q.audio_tracks.iter().position(|track| track.id == id)
+    let targeting = session.targeting();
+    let first = |tracks: &[Track], keys: &[&str], patched| {
+        let at = |id| tracks.iter().position(|track| Some(track.id) == id);
+        keys.iter().find_map(|key| at(super::rests_sequences::track_id(session, params.get(key)))).or_else(|| at(patched))
     };
-    let patched = session.targeting().audio_dest;
-    let first_sound = named("audioTrack").or_else(|| named("track")).or_else(|| q.audio_tracks.iter().position(|track| Some(track.id) == patched));
-    let below = first_sound.filter(|_| !opens && !copies && params.get("audioTrack").and_then(Value::as_str) != Some("auto"));
+    let mut further = Vec::new();
+    for (key, tracks, first) in [
+        ("track", &q.video_tracks, first(&q.video_tracks, &["track"], targeting.video_dest).filter(|_| copies)),
+        ("audioTrack", &q.audio_tracks, first(&q.audio_tracks, &["audioTrack", "track"], targeting.audio_dest)),
+    ] {
+        further.extend(first.filter(|_| !opens && params.get(key).and_then(Value::as_str) != Some("auto")).map(|first| (tracks, first + 1)));
+    }
     // Execution on a scratch session is bounded by the command's own validation.
-    // Unlock only for layout discovery, so a newly locked recipient is retained. A lock below the
-    // first sound's track sends a further sound to another one: it stays.
+    // Unlock only for layout discovery, so a newly locked recipient is retained. A lock past the
+    // first track sends a further one of the source to another: it stays.
     let mut preview = session.scratch();
     if let Some(q) = std::sync::Arc::make_mut(&mut preview.project).sequence_mut(seq) {
-        let looked: BTreeSet<_> = below.iter().flat_map(|first| q.audio_tracks.iter().skip(first + 1)).map(|track| track.id).collect();
+        let looked: BTreeSet<_> = further.iter().flat_map(|(tracks, next)| tracks.iter().skip(*next)).map(|track| track.id).collect();
         for track in q.all_tracks_mut() {
             let auto = if track.kind == TrackKind::Video { "track" } else { "audioTrack" };
             if params.get(auto).and_then(Value::as_str) != Some("auto") && !looked.contains(&track.id) {
@@ -203,14 +209,14 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     let after = preview.active_sequence();
     // A new audio track is a copy (commands.rs, `ensure_audio_tracks`) of the one the first sound goes
     // on, or of the last one when that is new too: what it keeps of it.
-    let adds_audio =
-        placed.iter().any(|(id, _)| q.track(*id).is_none() && after.and_then(|q| q.track(*id)).is_some_and(|t| t.kind == TrackKind::Audio));
-    // The tracks a source's further sounds looked at: down to the last one of them, or all of those
-    // below the first sound's when one is added.
-    if let Some(first) = below {
-        let lowest = q.audio_tracks.iter().rposition(|track| targets.contains(&track.id)).unwrap_or(first);
-        let end = if adds_audio { q.audio_tracks.len() } else { lowest + 1 };
-        for track in q.audio_tracks.iter().take(end).skip(first + 1) {
+    let adds = |kind| placed.iter().any(|(id, _)| q.track(*id).is_none() && after.and_then(|q| q.track(*id)).is_some_and(|t| t.kind == kind));
+    let adds_audio = adds(TrackKind::Audio);
+    // The tracks a source's further ones looked at: to the last one of them, or all of those past the
+    // first when one is added.
+    for (tracks, next) in further {
+        let added = tracks.first().is_some_and(|track| adds(track.kind));
+        let last = tracks.iter().rposition(|track| targets.contains(&track.id)).map_or(next, |last| last + 1);
+        for track in tracks.iter().take(if added { tracks.len() } else { last }).skip(next) {
             answer.premises.push(leaf(json!(track.id.0), &["props.locked", "~editEdges"]));
         }
     }

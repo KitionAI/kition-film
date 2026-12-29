@@ -289,3 +289,87 @@ fn the_clips_of_a_sequence_of_another_rate_go_where_all_of_each_has_room() {
     let v2 = clips(&s, TrackKind::Video, 1);
     assert_eq!((v2.len(), v2[0].start, v2[0].duration, json!(v2[0].item.0)), (1, Tick::ZERO, length, matte));
 }
+
+/// A sequence of `video` pictures and as many sounds, all of two seconds from 0, one on each track; the
+/// picture of the last track is two shots with a dissolve between them. It is left active.
+fn layered(s: &mut Session, video: u32) -> ItemId {
+    let made = s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": video, "audio": video})).unwrap();
+    let matte = s.execute("item.newColorMatte", json!({"color": {"rgb": "#0000FF"}, "duration": 2 * SECOND})).unwrap()["item"].clone();
+    let sound = s.execute("item.newBarsAndTone", json!({"duration": 2 * SECOND})).unwrap()["item"].clone();
+    for n in 1..=video {
+        s.execute("timeline.place", json!({"item": sound, "track": format!("A{n}"), "time": 0})).unwrap();
+        s.execute("timeline.place", json!({"item": matte, "track": format!("V{n}"), "time": 0})).unwrap();
+    }
+    let last = format!("V{video}");
+    s.execute("timeline.razor", json!({"track": last, "time": SECOND})).unwrap();
+    let cut = clips(s, TrackKind::Video, video as usize - 1)[1].id.0;
+    s.execute("sequence.applyVideoTransition", json!({"clip": cut, "edge": "in", "duration": SECOND / 2})).unwrap();
+    ItemId(made["sequence"].as_u64().unwrap())
+}
+
+/// The starts (in seconds) of the clips on every track of a kind.
+fn starts(s: &Session, kind: TrackKind) -> Vec<Vec<i64>> {
+    let seconds = |t: &kition_film_project::Track| t.items.iter().map(|clip| clip.start.0 / SECOND).collect();
+    s.active_sequence().unwrap().tracks(kind).iter().map(seconds).collect()
+}
+
+/// A sequence placed as its clips on a chosen track overwrites that track alone. Its further pictures go on
+/// the next tracks above that have room for them, and its further sounds below, in their own order and with
+/// their transitions; the title and the voice-over on the tracks next to the chosen ones stay.
+#[test]
+fn the_further_tracks_of_a_sequence_placed_as_clips_clear_nothing() {
+    let mut s = Session::default();
+    let source = layered(&mut s, 2);
+    new_sequence(&mut s, 24, 3);
+    s.execute("sequence.addTracks", json!({"video": 0, "audio": 1})).unwrap();
+    let shot = s.execute("item.newBarsAndTone", json!({"duration": 10 * SECOND})).unwrap()["item"].clone();
+    s.execute("timeline.place", json!({"item": shot, "track": "V1", "audioTrack": "A1", "time": 0})).unwrap();
+    s.execute("timeline.place", json!({"item": shot, "track": "V2", "audioTrack": "A2", "time": 0})).unwrap();
+    let before = s.active_sequence().unwrap().clone();
+    s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
+    let place = |s: &mut Session, second: i64| {
+        s.execute("timeline.place", json!({"item": source.0, "track": "V1", "audioTrack": "A1", "time": second * SECOND})).unwrap();
+        s.active_sequence().unwrap().check().unwrap();
+    };
+
+    place(&mut s, 4);
+    assert_eq!(starts(&s, TrackKind::Video), [vec![0, 4, 6], vec![0], vec![4, 5]], "past the title on V2");
+    assert_eq!(starts(&s, TrackKind::Audio), [vec![0, 4, 6], vec![0], vec![4]], "past the voice-over on A2, on a new track");
+    let q = s.active_sequence().unwrap();
+    assert_eq!((&q.video_tracks[1], &q.audio_tracks[1]), (&before.video_tracks[1], &before.audio_tracks[1]), "what was there is whole");
+    let (track, dissolve) = (&q.video_tracks[2], &q.video_tracks[2].transitions[0]);
+    assert_eq!((dissolve.from, dissolve.to), (Some(track.items[0].id), Some(track.items[1].id)), "with its dissolve");
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.active_sequence().unwrap(), &before, "one undo step");
+
+    place(&mut s, 10);
+    assert_eq!(starts(&s, TrackKind::Video), [vec![0, 10], vec![0, 10, 11], vec![]], "side by side where there is room");
+    assert_eq!(starts(&s, TrackKind::Audio), [vec![0, 10], vec![0, 10]]);
+    s.execute("edit.undo", json!({})).unwrap();
+
+    s.execute("timeline.setTrack", json!({"track": "V3", "locked": true})).unwrap();
+    place(&mut s, 4);
+    assert_eq!(starts(&s, TrackKind::Video), [vec![0, 4, 6], vec![0], vec![], vec![4, 5]], "on a new track when none above has room");
+    s.execute("edit.undo", json!({})).unwrap();
+
+    // An insert opens its gap on the tracks it goes on, so it needs no other ones.
+    s.execute("timeline.place", json!({"item": source.0, "track": "V1", "audioTrack": "A1", "time": 4 * SECOND, "insert": true})).unwrap();
+    assert_eq!(starts(&s, TrackKind::Video), [vec![0, 4, 6], vec![0, 4, 5, 6], vec![]]);
+    assert_eq!(s.active_sequence().unwrap().video_tracks[1].items.last().unwrap().end().0, 12 * SECOND, "the title goes on after it");
+}
+
+/// Sequences set in a row as their clips overlap for the transitions on every track they share.
+#[test]
+fn sequences_placed_in_a_row_as_clips_keep_to_their_tracks() {
+    for method in ["insert", "overwrite"] {
+        let mut s = Session::default();
+        let sources = [layered(&mut s, 2), layered(&mut s, 2)];
+        new_sequence(&mut s, 24, 2);
+        s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
+        s.execute("playhead.set", json!({"time": 0})).unwrap();
+        let row = json!({"items": [sources[0].0, sources[1].0], "ordering": "selection", "method": method, "overlap": SECOND});
+        s.execute("clip.automateToSequence", row).unwrap();
+        assert_eq!(starts(&s, TrackKind::Video), [vec![0, 1], vec![0, 1, 2]], "{method}");
+        assert_eq!(starts(&s, TrackKind::Audio), [vec![0, 1], vec![0, 1]], "{method}");
+    }
+}

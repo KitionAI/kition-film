@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A sequence placed as its individual clips overwrites the track you choose only: the clips of its further
+  tracks go on the next tracks that have room for them, or on new ones, in the same order and with their
+  transitions.
+
 ## 0.2.2026122913
 
 - Changes since 0.2.2026122801.

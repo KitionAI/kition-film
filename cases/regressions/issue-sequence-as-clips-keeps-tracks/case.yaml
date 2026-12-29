@@ -1,0 +1,31 @@
+format: 1
+id: regressions/issue-sequence-as-clips-keeps-tracks
+feature: film.sequence.manage
+intent: >-
+  A sequence placed as its individual clips overwrites the chosen track alone. Its further pictures go on the
+  next tracks above that are not locked and have room for them, and its further sounds below, or on new
+  tracks, in their order and with their transitions: a title and a voice-over on the tracks next to the
+  chosen ones stay whole. What the placement rests on holds the tracks it looked at, an insert opens its
+  gap on the tracks it goes on, and sequences set in a row overlap on the tracks they share.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/nest_editing_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "nest_editing_tests::the_further_tracks_of_a_sequence_placed_as_clips_clear_nothing"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "nest_editing_tests::sequences_placed_in_a_row_as_clips_keep_to_their_tracks"
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "placement_compare::a_named_track_for_a_sequence_as_clips_rests_on_the_tracks_past_it"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-29"

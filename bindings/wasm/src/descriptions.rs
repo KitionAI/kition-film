@@ -999,7 +999,9 @@ pub fn description(id: &str) -> &'static str {
         }
         "sequence.matchFrame" => "Opens the source of the topmost clip under the playhead in the Source monitor at the matching source frame.",
         "sequence.moveTab" => "Moves the timeline tab of sequence `id` to position `index` (0-based) among the open tabs.",
-        "sequence.nestSequences" => "Sets whether sequences placed into a timeline go in as one nested clip (`on`) or as their individual clips.",
+        "sequence.nestSequences" => {
+            "Sets whether sequences placed into a timeline go in as one nested clip (`on`) or as their individual clips: those of the sequence's first track on the chosen track, those of each further one on the next track with room for them (a new one when none has)."
+        }
         "sequence.normalizeMixTrack" => "Sets the Mix track fader so the whole mix peaks at `peak` dB (default 0 dBFS).",
         "sequence.open" => "Opens sequence `id` in a timeline tab and makes it the active sequence that other commands act on.",
         "sequence.renderAudio" => "Renders audio previews (float WAV) for In–Out or the whole sequence; `wait` blocks until done.",
