@@ -754,7 +754,9 @@ impl TrackItem {
         let rel = t - self.start;
         let scaled = Tick((rel.0 as f64 * self.speed.abs()).round() as i64);
         if self.reverse {
-            self.source_in + Tick((self.duration.0 as f64 * self.speed.abs()).round() as i64) - scaled - Tick(1)
+            let at = self.source_out() - scaled - Tick(1);
+            // rounding puts the last ticks of a slow clip a tick before the media it plays
+            if (Tick::ZERO..self.duration).contains(&rel) { at.max(self.source_in) } else { at }
         } else {
             self.source_in + scaled
         }
@@ -2143,6 +2145,44 @@ mod tests {
         assert_eq!(t.item_at(rate.tick_of(10)).unwrap().id, a.id);
         assert!(t.item_at(rate.tick_of(48)).is_none());
         assert_eq!(a.source_time_at(rate.tick_of(10)), Tick(1000) + rate.tick_of(20));
+    }
+
+    /// Every time worked out for a reversed clip lies in the media it plays, whatever its speed, length and
+    /// hold: the last ticks of a slow one too, where a key at the end goes.
+    #[test]
+    fn a_reversed_clip_stays_in_the_media_it_plays_down_to_its_last_tick() {
+        let (mut p, media, _) = demo_project();
+        let rate = FrameRate::FPS_24;
+        let clip = p.make_track_item(media, TrackKind::Video, Tick(500), TimeRange::new(Tick::ZERO, rate.tick_of(48)), rate).unwrap();
+        for speed in [0.25, 0.5, 1.0, 2.0] {
+            for duration in (1..=12).chain([rate.tick_of(48).0, rate.tick_of(48).0 + 1]) {
+                for source_in in [0, 1000] {
+                    // not held, and held with Hold Filters off and on
+                    for (frame_hold, hold_filters) in [(None, false), (Some(Tick(source_in)), false), (Some(Tick(source_in)), true)] {
+                        let it = TrackItem {
+                            speed,
+                            duration: Tick(duration),
+                            source_in: Tick(source_in),
+                            reverse: true,
+                            frame_hold,
+                            hold_filters,
+                            ..clip.clone()
+                        };
+                        let label = format!("speed {speed}, {duration} ticks from {source_in}, held {frame_hold:?}, filters {hold_filters}");
+                        let end = it.end();
+                        let last = it.key_time(end, None);
+                        assert_eq!(it.key_time(Tick::ZERO, Some(end)), last, "{label}");
+                        // the last tick shows the first of the media, or one of the ticks a fast clip passes over
+                        let passed = if hold_filters { 0 } else { (speed as i64 - 1).max(0) };
+                        assert_eq!(last, Tick(source_in + passed), "{label}");
+                        for back in 1..=duration.min(12) {
+                            let t = it.key_time(end - Tick(back), None);
+                            assert!(it.source_in <= t && t <= it.source_out(), "{label}, {back} before the end: {t:?}");
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]

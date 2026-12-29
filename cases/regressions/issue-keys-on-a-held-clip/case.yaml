@@ -9,6 +9,7 @@ intent: >-
   its last tick, and the panel reads the value there. A time given at the end, or past it, is the very end
   for an effect's parameter and the clip mixer on a clip that plays forward. It is the last tick for a mask and
   a title's layer, and for all of them on a clip that plays backward.
+  That tick is in the media the clip plays, for a slow reversed clip too.
 layer: gate
 source:
   kind: synthetic
@@ -25,6 +26,9 @@ steps:
   - cargo-test:
       package: kition-film-engine
       filter: "a_time_past_the_end_of_a_title_sets_the_key_of_its_last_tick"
+  - cargo-test:
+      package: kition-film-project
+      filter: "a_reversed_clip_stays_in_the_media_it_plays_down_to_its_last_tick"
   - cargo-test:
       package: kition-film-render
       filter: "a_held_sound_keeps_its_keys_running_unless_hold_filters_is_on"
