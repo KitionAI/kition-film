@@ -167,8 +167,11 @@ fn nesting_and_flatten_compare_links_locks_copy_material_sources_and_destination
 #[test]
 fn flattening_a_masked_clip_rests_on_the_size_of_its_cameras() {
     let mut doc = FilmDocument::create("Copies.kfilm", 64, 36).unwrap();
-    let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
-    let source = doc.execute("sequence.new", json!({"name":"Cameras","width":64,"height":36,"video":2,"audio":1})).unwrap()["sequence"].clone();
+    // two whole seconds are a whole number of frames at 24 frames a second
+    let cut = json!({"name":"Cut","fps":24,"width":64,"height":36,"video":1,"audio":1});
+    let seq = doc.execute("sequence.new", cut).unwrap()["sequence"].as_u64().unwrap();
+    let cameras = json!({"name":"Cameras","fps":24,"width":64,"height":36,"video":2,"audio":1});
+    let source = doc.execute("sequence.new", cameras).unwrap()["sequence"].clone();
     let second = 254_016_000_000i64;
     let [shown, later, other] = [("V1", 0), ("V1", 5), ("V2", 0)].map(|(track, at)| {
         let item = doc.execute("item.newColorMatte", json!({"duration":3 * second})).unwrap()["item"].clone();
