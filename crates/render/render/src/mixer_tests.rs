@@ -281,6 +281,39 @@ fn audio_frame_hold_keeps_the_same_sample() {
     }
 }
 
+/// The clip's own keys run through a hold unless Hold Filters is on, in the gains and in the effects.
+#[test]
+fn a_held_sound_keeps_its_keys_running_unless_hold_filters_is_on() {
+    let second = Tick(TICKS_PER_SECOND);
+    let sound = |keyed: &dyn Fn(&mut kition_film_project::TrackItem), hold: Option<bool>| {
+        let mut r = Rig::new(&[|_, _| 0.25]);
+        let it = &mut r.track(0).items[0];
+        keyed(it);
+        it.frame_hold = hold.map(|_| Tick::ZERO);
+        it.hold_filters = hold.unwrap_or(false);
+        (r.mix(1024, 512), r.mix(second.to_units_floor(SR) + 1024, 512))
+    };
+    let volume = |it: &mut kition_film_project::TrackItem| {
+        let level = it.effect_mut("volume").unwrap().param_mut("level").unwrap();
+        level.put_keyframe(Tick::ZERO, ParamValue::Float(0.0));
+        level.put_keyframe(second, ParamValue::Float(-12.0));
+    };
+    let amplify = |it: &mut kition_film_project::TrackItem| {
+        let mut amp = kition_film_project::find_effect("amplify").unwrap().instance();
+        let gain = amp.param_mut("gain").unwrap();
+        gain.put_keyframe(Tick::ZERO, ParamValue::Float(0.0));
+        gain.put_keyframe(second, ParamValue::Float(-12.0));
+        it.effects.push(amp);
+    };
+    for keyed in [&volume as &dyn Fn(&mut _), &amplify] {
+        let plays = sound(keyed, None);
+        assert_ne!(plays.0, plays.1);
+        assert_eq!(sound(keyed, Some(false)), plays, "a steady sound is the same held or not");
+        let (first, later) = sound(keyed, Some(true));
+        assert_eq!(first, later, "Hold Filters keeps the level of the held moment");
+    }
+}
+
 #[test]
 fn retimed_audio_respects_both_cuts_in_reverse() {
     let rig = trimmed_ramp(1.0, true);

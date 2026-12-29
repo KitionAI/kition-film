@@ -45,7 +45,7 @@ pub fn targets(s: &Session, p: &Value) -> Vec<ClipId> {
 }
 
 fn mt_of(it: &TrackItem, t: Tick) -> Tick {
-    it.source_time_at(t.clamp(it.start, (it.end() - Tick(1)).max(it.start)))
+    it.effect_time_at(t.clamp(it.start, (it.end() - Tick(1)).max(it.start)))
 }
 
 /// Change the settings of `clips` with `f` and reconcile their effects, as one undo step (or merged

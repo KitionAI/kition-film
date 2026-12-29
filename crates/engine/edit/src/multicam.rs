@@ -171,7 +171,7 @@ fn flatten_sound(piece: &mut TrackItem, track: &Track, outer: &TrackItem) -> Res
 
 /// Outer keys use sequence time. Map them to the camera's media time while the
 /// piece still starts at its position in the source sequence.
-fn camera_keys(effect: &mut EffectInstance, piece: &TrackItem, kind: TrackKind) -> Result<()> {
+fn camera_keys(effect: &mut EffectInstance, piece: &TrackItem) -> Result<()> {
     let cannot = || EditError::Other(format!("can't keep the animation of {} when flattening this camera", effect.effect));
     let masks = effect.masks.iter_mut().flat_map(|m| m.params_mut());
     for param in effect.params.values_mut().chain(masks) {
@@ -179,7 +179,7 @@ fn camera_keys(effect: &mut EffectInstance, piece: &TrackItem, kind: TrackKind) 
         if keys.is_empty() {
             continue;
         }
-        if piece.frame_hold.is_some() && (kind == TrackKind::Audio || piece.hold_filters) && keys.len() > 1 {
+        if piece.frame_hold.is_some() && piece.hold_filters && keys.len() > 1 {
             return Err(cannot());
         }
         if piece.reverse && keys.len() > 1 {
@@ -253,7 +253,7 @@ pub fn flatten_items(outer: &TrackItem, source_track: &Track, ctx: &mut EditCtx,
                 return Err(EditError::Other(format!("can't flatten {name}: it runs through the whole clip, and this camera shows a part of it")));
             }
             let mut copied = e.clone();
-            camera_keys(&mut copied, &it, source_track.kind)?;
+            camera_keys(&mut copied, &it)?;
             if let Some(def) = e.def().filter(|d| d.intrinsic)
                 && let Some(slot) = it.effect_mut(&e.effect)
             {

@@ -224,7 +224,7 @@ impl FilmDocument {
             _ => "video",
         };
         let playhead = self.session.playhead();
-        let media_time = it.source_time_at(playhead.clamp(it.start, (it.end() - Tick(1)).max(it.start)));
+        let media_time = it.effect_time_at(playhead.clamp(it.start, (it.end() - Tick(1)).max(it.start)));
         // Upstream lists the fixed effects (Motion, Opacity, Time Remapping, Volume…) first.
         let mut order: Vec<usize> = (0..it.effects.len()).collect();
         order.sort_by_key(|index| !it.effects[*index].def().is_some_and(|def| def.intrinsic));
@@ -326,7 +326,7 @@ impl FilmDocument {
         for track in sequence.video_tracks.iter().rev().filter(|track| track.enabled) {
             let Some(it) = track.item_at(playhead).filter(|it| it.enabled) else { continue };
             let Some(size) = canvas_of(it.item) else { continue };
-            let media_time = it.source_time_at(playhead);
+            let media_time = it.effect_time_at(playhead);
             let base: Affine6 = affine!(motion_matrix(sequence, it, size, media_time));
             let indices = layer_indices(&it.effects);
             for (layer, &effect) in indices.iter().enumerate().rev() {
@@ -372,7 +372,7 @@ impl FilmDocument {
         }
         let target = selected
             .filter(|(it, _)| it.range().contains(playhead))
-            .map(|(it, size)| json!({ "clip": it.id.0, "matrix": affine!(motion_matrix(sequence, it, size, it.source_time_at(playhead))) }));
+            .map(|(it, size)| json!({ "clip": it.id.0, "matrix": affine!(motion_matrix(sequence, it, size, it.effect_time_at(playhead))) }));
         let selected = selected.map(|(it, _)| json!({ "clip": it.id.0, "layers": self.session.state.graphic_layers }));
         Ok(json!({ "layers": layers, "target": target, "selected": selected }))
     }
@@ -812,6 +812,24 @@ mod tests {
     fn param<'a>(effects: &'a Value, effect: &str, id: &str) -> &'a Value {
         let effect = effects["effects"].as_array().unwrap().iter().find(|e| e["id"] == effect).unwrap_or_else(|| panic!("no {effect} in {effects}"));
         effect["params"].as_array().unwrap().iter().find(|p| p["id"] == id).unwrap_or_else(|| panic!("no {id} in {effect}"))
+    }
+
+    #[test]
+    fn a_held_clips_effects_show_the_value_under_the_playhead() {
+        for hold_filters in [false, true] {
+            let (mut doc, clip) = with_clip();
+            doc.execute("clip.frameHoldOptions", json!({ "clips": [clip], "holdOn": "in", "holdFilters": hold_filters })).unwrap();
+            for (frame, scale) in [(0, 0.5), (4, 0.75)] {
+                doc.execute("effect.setParam", json!({ "clip": clip, "effect": "motion", "param": "scale", "value": scale, "frame": frame }))
+                    .unwrap();
+            }
+            let shown = |doc: &mut FilmDocument, frame: i64| {
+                doc.execute("playhead.set", json!({ "frame": frame })).unwrap();
+                param(&doc.clip_effects(clip).unwrap(), "motion", "scale")["value"].as_f64().unwrap()
+            };
+            let wanted = if hold_filters { [0.75, 0.75] } else { [0.5, 0.75] };
+            assert_eq!([0, 4].map(|frame| shown(&mut doc, frame)), wanted, "Hold Filters {hold_filters}");
+        }
     }
 
     #[test]

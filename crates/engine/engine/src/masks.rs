@@ -214,9 +214,9 @@ pub(crate) fn frame_to_clip(s: &Session, clip: ClipId, mt: Tick) -> Option<Affin
     clip_to_frame(s, clip, mt).inverse()
 }
 
-/// Media time of a clip at timeline time `t` (clamped into the clip).
+/// Media time a clip's masks and Motion are read and keyed at for timeline time `t` (clamped into the clip).
 pub(crate) fn media_time(s: &Session, clip: ClipId, t: Tick) -> Tick {
-    s.active_sequence().and_then(|q| q.find_item(clip)).map_or(t, |(_, it)| it.source_time_at(t.clamp(it.start, (it.end() - Tick(1)).max(it.start))))
+    s.active_sequence().and_then(|q| q.find_item(clip)).map_or(t, |(_, it)| it.effect_time_at(t.clamp(it.start, (it.end() - Tick(1)).max(it.start))))
 }
 
 /// The linear part of `m` (for offsets and bezier handles).
@@ -245,7 +245,7 @@ fn edit_mask<R>(s: &mut Session, p: &Value, label: &str, f: impl FnOnce(&mut Mas
         if end <= it.start {
             return Err(bad(label, "the clip has no frame (non-positive duration)"));
         }
-        let mt = it.source_time_at(ph.clamp(it.start, end - Tick(1)));
+        let mt = it.effect_time_at(ph.clamp(it.start, end - Tick(1)));
         let ei = effect_index(&it.effects, eff.as_ref(), sel, clip).ok_or_else(|| bad(label, "no such effect on clip"))?;
         let e = &mut it.effects[ei];
         let mi = mask_index(mask_i, sel, clip, ei).ok_or_else(|| bad(label, "need `mask`"))?;
@@ -639,7 +639,7 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
             if end <= it.start {
                 return Err(bad("mask.list", format!("clip {} has no frame (non-positive duration)", it.id.0)));
             }
-            let mt = it.source_time_at(ph.clamp(it.start, end - Tick(1)));
+            let mt = it.effect_time_at(ph.clamp(it.start, end - Tick(1)));
             let to_frame = match kition_film_render::source_size(&s.project, it.item) {
                 Some(size) => kition_film_render::motion_matrix(seq, it, size, mt),
                 None => Affine::IDENTITY,

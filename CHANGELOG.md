@@ -5,6 +5,9 @@
 - A sequence placed as its individual clips overwrites the track you choose only: the clips of its further
   tracks go on the next tracks that have room for them, or on new ones, in the same order and with their
   transitions.
+- Keys you set on a held clip go where the playhead is, for effects, masks, titles and the clip
+  mixer alike, and the effect panel shows the value there. With Hold Filters on they stay at the
+  held frame.
 
 ## 0.2.2026122913
 

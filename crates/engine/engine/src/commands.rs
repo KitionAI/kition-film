@@ -3538,7 +3538,7 @@ fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
 /// its last tick too.
 fn key_time(it: &kition_film_project::TrackItem, t: Tick, asked: bool) -> Tick {
     let last = if asked && !it.reverse { it.end() } else { it.end() - Tick(1) };
-    it.source_time_at(t.clamp(it.start, last.max(it.start)))
+    it.effect_time_at(t.clamp(it.start, last.max(it.start)))
 }
 
 fn in_out_range(s: &Session) -> Result<TimeRange> {

@@ -147,7 +147,7 @@ pub fn clip_mode(s: &Session, track: TrackId) -> AutomationMode {
 /// The clip lane value at `t`: the clip under `t` on the track (its keyframes or static value).
 fn clip_underlying(tr: &Track, lane: &str, t: Tick) -> f64 {
     let (eff, par) = clip_target(lane);
-    tr.item_at(t).and_then(|c| c.effect(eff).map(|e| e.f64_at(par, c.source_time_at(t)))).unwrap_or(0.0)
+    tr.item_at(t).and_then(|c| c.effect(eff).map(|e| e.f64_at(par, c.effect_time_at(t)))).unwrap_or(0.0)
 }
 
 fn lane_underlying(tr: &Track, lane: &str, t: Tick) -> f64 {
@@ -190,7 +190,7 @@ fn write_clip_points(tr: &mut Track, lane: &str, pts: &[(Tick, f64)], sr: i64) -
         if c1 > c0 {
             local.push((c1, at(c1)));
         }
-        let mt: Vec<(Tick, f64)> = local.iter().map(|&(t, v)| (c.source_time_at(t), v)).collect();
+        let mt: Vec<(Tick, f64)> = local.iter().map(|&(t, v)| (c.effect_time_at(t), v)).collect();
         let (m0, m1) = (mt[0].0.min(mt[mt.len() - 1].0), mt[0].0.max(mt[mt.len() - 1].0));
         let mut mt = mt;
         mt.sort_by_key(|p| p.0);
@@ -432,7 +432,7 @@ pub fn set_clip_value(s: &mut Session, track: TrackId, lane: &str, v: f64, t: Ti
         let tr = q.mix_track_mut(track).ok_or_else(|| EngineError::Other("no such track".into()))?;
         let idx = tr.items.iter().position(|c| c.start <= t && t < c.end()).ok_or_else(|| EngineError::Other("no clip under the playhead".into()))?;
         let c = &mut tr.items[idx];
-        let mt = c.source_time_at(t);
+        let mt = c.effect_time_at(t);
         let p = c.effect_mut(eff).and_then(|e| e.param_mut(par)).ok_or_else(|| EngineError::Other(format!("the clip has no {eff} effect")))?;
         if p.is_animated() {
             p.put_keyframe(mt, ParamValue::Float(v));
@@ -1068,7 +1068,7 @@ fn clip_set(s: &mut Session, p: &Value) -> Result<Value> {
     s.edit_merged("Audio Clip Mixer", &key, |pr, _| {
         let seq = pr.sequence_mut(seq_id).ok_or(EngineError::NoSequence)?;
         let (_, it) = seq.find_item_mut(clip).ok_or_else(|| bad("clipMixer.set", "no such clip"))?;
-        let mt = it.source_time_at(t.clamp(it.start, it.end()));
+        let mt = it.effect_time_at(t.clamp(it.start, it.end()));
         let e = it.effect_mut(&effect).ok_or_else(|| bad("clipMixer.set", format!("the clip has no `{effect}` effect")))?;
         let par = e.param_mut(&param).ok_or_else(|| bad("clipMixer.set", format!("no parameter `{param}`")))?;
         let v = if param == "level" { v.clamp(FADER_MIN_DB, FADER_MAX_DB) } else { v.clamp(-1.0, 1.0) };

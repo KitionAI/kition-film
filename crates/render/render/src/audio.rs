@@ -243,7 +243,7 @@ fn mix_item(
     let mut blk = 0usize;
     while blk < n {
         let t_tl = Tick::from_units((a0 + blk as i64).div_euclid(GAIN_BLOCK) * GAIN_BLOCK, sr as i64);
-        let mt = item.source_time_at(t_tl);
+        let mt = item.effect_time_at(t_tl);
         let level = |auto: f64| live.vol.map(|o| o.at(t_tl, auto)).unwrap_or(auto);
         let v = match vol {
             Some(e) => db_to_gain(level(e.f64_at("level", mt))),

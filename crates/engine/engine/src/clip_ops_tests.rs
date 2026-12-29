@@ -1744,3 +1744,92 @@ fn n45_cross_rate_paste_quantizes_shared_boundaries_without_creating_gaps_or_ove
         assert_eq!(ranges, [(0, 12 * TICKS_PER_SECOND / 25), (12 * TICKS_PER_SECOND / 25, TICKS_PER_SECOND)]);
     }
 }
+
+/// Effects run through a frame hold unless Hold Filters is on, so a key made at the playhead belongs
+/// to the time under it, not to the held frame.
+#[test]
+fn keys_on_a_held_clip_follow_the_playhead_unless_hold_filters_is_on() {
+    use kition_film_project::Param;
+    type Prepare = fn(&mut Session, u64);
+    type Write = fn(&mut Session, u64, usize);
+    type Keyed = fn(&TrackItem) -> &Param;
+    fn layer(it: &TrackItem) -> usize {
+        kition_film_project::graphic::layer_indices(&it.effects)[0]
+    }
+    let routes: [(&str, Prepare, Write, Keyed); 5] = [
+        (
+            "a parameter set at a time",
+            |_, _| {},
+            |s, c, n| {
+                let t = s.playhead().0;
+                s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "scale", "value": 0.5 + n as f64, "time": t})).unwrap();
+            },
+            |it| it.effect("motion").unwrap().param("scale").unwrap(),
+        ),
+        (
+            "a nudge",
+            |s, c| {
+                s.execute("effect.setParam", json!({"clip": c, "effect": "motion", "param": "position", "value": [32, 18]})).unwrap();
+                s.execute("effect.toggleAnimation", json!({"clip": c, "effect": "motion", "param": "position"})).unwrap();
+            },
+            |s, _, _| drop(s.execute("graphics.nudgeRight", json!({})).unwrap()),
+            |it| it.effect("motion").unwrap().param("position").unwrap(),
+        ),
+        (
+            "a mask's path",
+            |s, c| {
+                s.execute("mask.add", json!({"clip": c, "effect": "opacity", "shape": "polygon", "center": [32, 18], "size": [20, 20]})).unwrap();
+                s.execute("effect.toggleAnimation", json!({"clip": c, "effect": "opacity", "mask": 0, "param": "path"})).unwrap();
+            },
+            |s, _, _| drop(s.execute("mask.translate", json!({"delta": [1, 0]})).unwrap()),
+            |it| &it.effect("opacity").unwrap().masks[0].path,
+        ),
+        (
+            "the clip mixer",
+            |_, _| {},
+            |s, c, n| {
+                let v = 0.25 * (n + 1) as f64;
+                s.execute("clipMixer.set", json!({"clip": c, "effect": "opacity", "param": "opacity", "value": v, "keyframe": true})).unwrap();
+            },
+            |it| it.effect("opacity").unwrap().param("opacity").unwrap(),
+        ),
+        (
+            "a title's layer",
+            |s, c| {
+                let at = layer(&clip(s, c));
+                s.execute("effect.toggleAnimation", json!({"clip": c, "effect": at, "param": "rotation"})).unwrap();
+            },
+            |s, c, n| drop(s.execute("graphics.set", json!({"clip": c, "props": {"rotation": 10 * (n + 1)}})).unwrap()),
+            |it| it.effects[layer(it)].param("rotation").unwrap(),
+        ),
+    ];
+    for (name, prepare, write, keyed) in routes {
+        for hold_filters in [false, true] {
+            let mut s = Session::default();
+            s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 0})).unwrap();
+            let c = if name == "a title's layer" {
+                s.execute("graphics.newText", json!({"time": 0})).unwrap()["clip"].as_u64().unwrap()
+            } else {
+                let matte = s.execute("item.newColorMatte", json!({"color": {"rgb": "#FF0000"}, "duration": 2 * TICKS_PER_SECOND})).unwrap();
+                s.execute("timeline.place", json!({"item": matte["item"], "time": 0})).unwrap();
+                v1(&s)[0].id.0
+            };
+            let rate = s.sequence_rate();
+            select(&mut s, &[c]);
+            s.set_playhead(rate.tick_of(5));
+            s.execute("clip.frameHoldOptions", json!({"holdOn": "playhead", "holdFilters": hold_filters})).unwrap();
+            let held = clip(&s, c);
+            let times = [3, 9, 15].map(|frame| rate.tick_of(frame));
+            s.set_playhead(times[0]);
+            prepare(&mut s, c);
+            for (n, t) in times.into_iter().enumerate() {
+                s.set_playhead(t);
+                write(&mut s, c, n);
+            }
+            let after = clip(&s, c);
+            let keys: Vec<Tick> = keyed(&after).keyframes.iter().map(|key| key.time).collect();
+            let wanted = if hold_filters { vec![held.frame_hold.unwrap()] } else { times.map(|t| held.moving_source_time_at(t)).to_vec() };
+            assert_eq!(keys, wanted, "{name}, Hold Filters {hold_filters}");
+        }
+    }
+}

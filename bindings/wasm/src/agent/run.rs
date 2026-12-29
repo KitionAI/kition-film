@@ -1385,7 +1385,7 @@ fn same_layers(it: &TrackItem, old: &[&EffectInstance], written: &[(&'static str
 
 /// The words a text layer of `it` shows where the clip starts.
 fn layer_words(it: &TrackItem, layer: &EffectInstance) -> Option<String> {
-    match layer.params.get("text")?.value_at(it.source_time_at(it.start)) {
+    match layer.params.get("text")?.value_at(it.effect_time_at(it.start)) {
         ParamValue::Text(words) => Some(words),
         _ => None,
     }

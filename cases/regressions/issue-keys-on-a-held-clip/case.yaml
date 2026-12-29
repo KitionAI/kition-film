@@ -1,0 +1,29 @@
+format: 1
+id: regressions/issue-keys-on-a-held-clip
+feature: film.clip.properties
+intent: >-
+  The picture of a held clip stands still while its effects run on, unless Hold Filters is on. A key set
+  on it, a nudge, a mask, a title's layer and the clip mixer act at the time under the playhead, and the
+  effect panel shows the value there. The volume and the effects of a held sound run on the same way.
+  With Hold Filters on they all act at the held frame.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/clip_ops_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "keys_on_a_held_clip_follow_the_playhead_unless_hold_filters_is_on"
+  - cargo-test:
+      package: kition-film-render
+      filter: "a_held_sound_keeps_its_keys_running_unless_hold_filters_is_on"
+  - cargo-test:
+      package: kition-film-kit
+      filter: "a_held_clips_effects_show_the_value_under_the_playhead"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-29"
