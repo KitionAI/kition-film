@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-freeform-position
+feature: film.project.panel
+intent: >-
+  `project.freeform.move` takes a card's position as two numbers and refuses any other, moving no
+  card. A coordinate left out, or of another kind, put the card at 0.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/project_panel_tests.rs (positions with a coordinate missing, of another kind, or too many)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_freeform_position_is_two_numbers"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-28"
