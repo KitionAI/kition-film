@@ -1,0 +1,28 @@
+format: 1
+id: regressions/issue-insert-holds-what-it-cuts
+feature: film.agent.act
+intent: >-
+  An insert opens its gap on every sync-locked track, so it also cuts in two the clip that plays at that
+  time on a track it was not put on. When somebody changed that clip after the agent read the project,
+  the agent's insert is refused and names the clip. A change of a clip the gap does not cut lets it through.
+  Inserts at several markers rest on every clip one of them cuts, where the inserts before it moved it.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/headless/tests/agent_premises.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film
+      test: agent_premises
+      filter: "an_insert_rests_on_the_clips_its_gap_cuts_on_other_tracks"
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "an_insert_at_each_marker_rests_on_the_clips_it_really_cuts"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-29"

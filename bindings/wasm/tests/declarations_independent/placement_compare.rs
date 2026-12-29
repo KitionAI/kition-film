@@ -539,3 +539,36 @@ fn an_insert_rests_on_the_transitions_its_gap_deletes_on_other_tracks() {
     }
     assert_eq!(held, [0, 1, 2], "transitions deleted");
 }
+
+/// An insert at each of two markers, 0 and 3 s, opens a second on V2 each time. The first gap moves the clip
+/// at 1.5 s across the second marker, which cuts it in two, and the one across that marker past it: the
+/// automation rests on all of the clip it cuts, and only on where the others are.
+#[test]
+fn an_insert_at_each_marker_rests_on_the_clips_it_really_cuts() {
+    const SECOND: i64 = kition_media_time::TICKS_PER_SECOND;
+    let mut doc = FilmDocument::create("Placement.kfilm", 64, 36).unwrap();
+    doc.execute("sequence.new", json!({"width":64,"height":36,"fps":24,"video":2,"audio":1})).unwrap();
+    let mut bars = || doc.execute("item.newBarsAndTone", json!({"duration":SECOND})).unwrap()["item"].clone();
+    let items = [bars(), bars()];
+    let mut place = |time: i64, duration: i64| {
+        let p = json!({"item":items[0],"track":"V2","audio":false,"time":time,"duration":duration});
+        doc.execute("timeline.place", p).unwrap()["clips"][0].clone()
+    };
+    let (before, cut, across) = (place(SECOND / 2, SECOND / 2), place(SECOND * 3 / 2, SECOND), place(SECOND * 21 / 8, SECOND * 3 / 4));
+    for time in [0, 3 * SECOND] {
+        doc.execute("marker.add", json!({"time":time})).unwrap();
+    }
+    let p = json!({"items":items,"ordering":"selection","placement":"unnumberedMarkers","method":"insert","overlap":0,"videoTransition":false,"audioTransition":false});
+    let under = normalized(doc.under("clip.automateToSequence", &p).unwrap().unwrap());
+    for (clip, whole) in [(&before, false), (&cut, true), (&across, false)] {
+        let need = under.premises.iter().find(|need| need.id == *clip).unwrap();
+        assert_eq!(
+            (need.fields.is_none(), need.fields.as_deref().is_some_and(|fields| fields.contains(&"start".to_owned()))),
+            (whole, !whole),
+            "{need:?}"
+        );
+    }
+    let answer = doc.execute("clip.automateToSequence", p).unwrap();
+    let told: Vec<_> = answer["cut"].as_array().unwrap().iter().map(|told| &told["clip"]).collect();
+    assert_eq!(told, [&cut], "{answer}");
+}

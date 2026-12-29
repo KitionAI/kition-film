@@ -262,3 +262,28 @@ async fn an_insert_rests_on_the_transitions_its_gap_deletes_on_other_tracks() {
     assert_eq!(on_v1(&after), [early, late], "both dissolves are before the insert: {after}");
     f.shutdown().await;
 }
+
+/// `timeline.place` with `insert` on V2 cuts the clip of V1 in two that plays at that time, and all it
+/// holds goes to both halves: refused after another renamed that clip, applied after another renamed one
+/// the insert does not cut.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_insert_rests_on_the_clips_its_gap_cuts_on_other_tracks() {
+    let f = Fixture::new(4);
+    let (details, basis) = read(&f).await;
+    let sequence = sequence_id(&details);
+    let clips: Vec<u64> = track(&details, "V1")["clips"].as_array().unwrap().iter().map(|c| number(&c["id"])).collect();
+    let item = track(&details, "V1")["clips"][0]["item"].clone();
+    let params = json!({ "item": item, "track": track(&details, "V2")["id"], "start": 2.25, "duration": 0.5, "insert": true });
+    let step = json!([{ "command": "timeline.place", "params": params }]);
+
+    rename_clip(&f, sequence, clips[2], "Theirs");
+    refused_naming(&f, &basis, step.clone(), format!("clip:{}", clips[2])).await;
+
+    let (_, basis) = read(&f).await;
+    rename_clip(&f, sequence, clips[0], "Theirs too");
+    f.ok("run", json!({ "basis": basis, "steps": step })).await;
+    assert_eq!((clip_name_on_disk(&f, clips[2]).as_str(), clip_name_on_disk(&f, clips[0]).as_str()), ("Theirs", "Theirs too"));
+    let (after, _) = read(&f).await;
+    assert_eq!(track(&after, "V1")["clips"].as_array().unwrap().len(), 5, "the clip at 2.25 s is two: {after}");
+    f.shutdown().await;
+}

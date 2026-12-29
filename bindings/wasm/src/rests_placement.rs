@@ -249,6 +249,16 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
             for clip in track.items.iter().filter(|clip| clip.start.0 >= at) {
                 answer.premises.push(leaf(json!(clip.id.0), &["start"]));
             }
+            // A gap cuts in two the clip across its place, on every track it opens on. With an insert at each
+            // marker that is also one the gaps before moved there. The run above made every cut, and a clip that
+            // was cut keeps its id and is shorter. On a track the clips go on, the window below holds the first.
+            let now = after.and_then(|q| q.track(track.id));
+            for clip in &track.items {
+                let cut = now.and_then(|track| track.item(clip.id)).is_some_and(|now| now.duration < clip.duration);
+                if cut && !(target && clip.start.0 < at && at < clip.end().0) {
+                    answer.premises.push(Premise::on(json!(clip.id.0)).positions(["start", "clipId"]));
+                }
+            }
         }
         let intervals = if insert {
             first.filter(|_| target).map(|at| vec![(at, at.saturating_add(1))]).unwrap_or_default()

@@ -20,6 +20,8 @@
   and only a part of the camera shows.
 - Flattening a masked multi-camera clip notices when someone changes the size of a camera's picture
   meanwhile.
+- An agent's insert is refused as out of date when somebody changed a clip on another track that the
+  insert would cut in two.
 
 ## 0.2.2026122913
 
