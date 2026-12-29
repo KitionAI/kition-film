@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-flatten-a-timed-camera
+feature: film.multicam.edit
+intent: >-
+  Flatten keeps the picture of a camera whose own effect runs through the camera's whole clip, such as a
+  strobe: the camera that shows whole is flattened with it, and where only a part of the camera shows,
+  at its start, its end or in between, Flatten stops and names the effect. An effect that is off or
+  looks the same on every part of its clip is copied.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-edit
+      filter: "flatten_refuses_a_part_of_a_camera_whose_effect_runs_through_its_clip"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-29"

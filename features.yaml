@@ -438,7 +438,7 @@ features:
     paths: [crates/engine/engine/src/multicam.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
-    cases: [regressions/issue-9, film.multicam.edit/save-reopen, regressions/issue-flatten-reversed-camera, regressions/issue-multicam-opacity-mask, regressions/issue-flatten-camera-sound, regressions/issue-flatten-over-sound, regressions/issue-flatten-outer-effects]
+    cases: [regressions/issue-9, film.multicam.edit/save-reopen, regressions/issue-flatten-reversed-camera, regressions/issue-multicam-opacity-mask, regressions/issue-flatten-camera-sound, regressions/issue-flatten-over-sound, regressions/issue-flatten-outer-effects, regressions/issue-flatten-a-timed-camera]
     since: "2026-11-17"
   - id: film.captions.edit
     title: "Caption tracks, captions, styles, import and export"

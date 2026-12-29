@@ -951,6 +951,32 @@ fn flatten_outer_effects_refuse_a_mask_over_a_moved_camera_and_an_effect_that_ru
     assert_eq!(flatten(&mut fx, &outer).unwrap().len(), 2);
 }
 
+// regressions/issue-flatten-a-timed-camera
+#[test]
+fn flatten_refuses_a_part_of_a_camera_whose_effect_runs_through_its_clip() {
+    use kition_film_project::find_effect;
+
+    let mut fx = Fx::new();
+    let mut camera = fx.item(12, 48, 0);
+    camera.effects = vec![find_effect("strobe").unwrap().instance()];
+    fx.seq.video_tracks[0].items.push(camera);
+    let flatten = |fx: &mut Fx, start: i64, frames: i64| {
+        let outer = fx.item(0, frames, start);
+        let track = fx.seq.video_tracks[0].clone();
+        multicam::flatten_items(&outer, &track, &mut Fx::ctx(&mut fx.next), &mut HashMap::new())
+    };
+    let whole = flatten(&mut fx, 0, 72).unwrap();
+    assert_eq!((whole.len(), whole[0].range()), (1, TimeRange::new(f(12), f(48))));
+    for (start, frames) in [(20, 40), (0, 40), (20, 20)] {
+        let refused = flatten(&mut fx, start, frames).unwrap_err().to_string();
+        assert!(refused.contains("Strobe"), "{start}+{frames}: {refused}");
+    }
+    fx.seq.video_tracks[0].items[0].effects[0].enabled = false;
+    assert_eq!(flatten(&mut fx, 20, 40).unwrap().len(), 1, "an effect that is off changes no picture");
+    fx.seq.video_tracks[0].items[0].effects = vec![find_effect("gaussianBlur").unwrap().instance()];
+    assert_eq!(flatten(&mut fx, 20, 40).unwrap().len(), 1, "it looks the same on every part of the clip");
+}
+
 // A clip at frames 10..30 with a four-frame fade in and a six-frame fade out.
 fn faded_clip(fx: &mut Fx, track: TrackId, effect: &str) -> ClipId {
     let clip = fx.put(track, 10, 20, 10);

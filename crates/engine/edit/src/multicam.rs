@@ -233,7 +233,16 @@ pub fn flatten_items(outer: &TrackItem, source_track: &Track, ctx: &mut EditCtx,
     }
     let range = TimeRange::from_bounds(outer.source_in, outer.source_out());
     let mut out = Vec::new();
-    for mut it in source_track.items.iter().filter_map(|camera| crate::through::clip_item_to(camera, range)) {
+    for camera in &source_track.items {
+        let Some(mut it) = crate::through::clip_item_to(camera, range) else { continue };
+        if let Some(own) = camera.effects.iter().find(|own| own.runs_with_its_clip())
+            && it.range() != camera.range()
+        {
+            let name = own.def().map_or(own.effect.as_str(), |def| def.name);
+            return Err(EditError::Other(format!(
+                "can't flatten {name} on a camera: it runs through the camera's whole clip, and a part of it shows"
+            )));
+        }
         if source_track.kind == TrackKind::Audio {
             flatten_sound(&mut it, source_track, outer)?;
         }
