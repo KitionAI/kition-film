@@ -1,7 +1,7 @@
 //! The agent's commands: each a small function over the editor's commands (or the project, where
 //! no command takes the value whole), its description and its parameters.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use kition_film_engine::commands::with_links;
 use kition_film_engine::insert_cuts::{Cut, cut_by_insert};
@@ -455,6 +455,12 @@ fn cut_json(before: &Sequence, after: &Sequence, room: Room, asked: &[TrackId]) 
     json!(cuts.iter().map(named).collect::<Vec<_>>())
 }
 
+/// The clips of `sequence` with their tracks, by id: for an answer that looks up as many as there are.
+fn clips_by_id(sequence: &Sequence) -> HashMap<ClipId, (&Track, &TrackItem)> {
+    let clips = sequence.all_tracks().flat_map(|track| track.items.iter().map(move |clip| (clip.id, (track, clip))));
+    clips.inspect(|_| super::looked_at()).collect()
+}
+
 /// Adds to the answer `out` of a move or an insert (which opened `room`) in the sequence `before`, which
 /// is now `after`, `unsynced`: the linked clips that played together and no longer do, because one of
 /// them moved and the other, on a track that is locked or not synced, did not. Two clips of one item that
@@ -466,13 +472,17 @@ fn told_unsynced(out: &mut Value, before: &Sequence, after: &Sequence, room: Opt
             linked.entry(link).or_default().push(clip);
         }
     }
+    if linked.values().all(|clips| clips.len() < 2) {
+        return;
+    }
+    let (there, here) = (clips_by_id(before), clips_by_id(after));
     // The clip that shows what `clip` showed at `time`, and how far that moved.
     let now = |clip: &TrackItem, time: Tick| {
-        let (track, same) = after.find_item(clip.id)?;
+        let (track, same) = here.get(&clip.id)?;
         if time - clip.start < same.duration {
             return Some((same.id, same.start - clip.start));
         }
-        let rests = after.track(track)?.items.iter().filter(|rest| rest.item == clip.item && before.find_item(rest.id).is_none());
+        let rests = track.items.iter().filter(|rest| rest.item == clip.item && !there.contains_key(&rest.id));
         let moved = |rest: &TrackItem| [Tick::ZERO, room.map_or(Tick::ZERO, |room| room.1)].into_iter().find(|by| rest.range().contains(time + *by));
         rests.filter_map(|rest| Some((rest.id, moved(rest)?))).next()
     };

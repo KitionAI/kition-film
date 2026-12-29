@@ -13,7 +13,9 @@
 //! that has no tool id of its own (markers, captions) are named `sequence:<n>`.
 
 use kition_film_engine::Session;
+use kition_film_engine::project::ItemId;
 use serde_json::{Value, json};
+use std::cell::{Cell, OnceCell};
 use std::collections::HashMap;
 
 /// The prefixes of the model's tool ids, by the kind word an agent writes.
@@ -27,12 +29,35 @@ fn timeline_kinds(s: &Session) -> impl Iterator<Item = (u64, &'static str)> + '_
     })
 }
 
-/// The kind of every object whose tool id carries a prefix, by its number: `item` (media, a generator, a
-/// subclip), `sequence`, `track`, `clip` or `transition`. The timelines are walked once for a whole answer,
-/// which may name as many objects as they hold.
-fn kinds(s: &Session) -> HashMap<u64, &'static str> {
-    let items = s.project.items.values().map(|item| (item.id.0, if item.as_sequence().is_some() { "sequence" } else { "item" }));
-    timeline_kinds(s).chain(items).collect()
+/// The objects of the timelines that one answer looks for one by one. Past them it makes a table of all.
+const FEW: usize = 8;
+
+/// The kinds of the objects one answer names, by their numbers.
+struct Kinds<'a> {
+    s: &'a Session,
+    /// The objects of the timelines looked for so far.
+    asked: Cell<usize>,
+    /// Every object of the timelines, once more than [`FEW`] were looked for.
+    all: OnceCell<HashMap<u64, &'static str>>,
+}
+
+impl<'a> Kinds<'a> {
+    fn new(s: &'a Session) -> Self {
+        Kinds { s, asked: Cell::new(0), all: OnceCell::new() }
+    }
+
+    /// The kind of the object numbered `n` whose tool id carries a prefix: `item` (media, a generator, a
+    /// subclip), `sequence`, `track`, `clip` or `transition`; `None` for any other number.
+    fn of(&self, n: u64) -> Option<&'static str> {
+        if let Some(item) = self.s.project.item(ItemId(n)) {
+            return Some(if item.as_sequence().is_some() { "sequence" } else { "item" });
+        }
+        self.asked.set(self.asked.get().saturating_add(1));
+        if self.asked.get() <= FEW {
+            return timeline_kinds(self.s).inspect(|_| super::looked_at()).find_map(|(id, kind)| (n == id).then_some(kind));
+        }
+        self.all.get_or_init(|| timeline_kinds(self.s).inspect(|_| super::looked_at()).collect()).get(&n).copied()
+    }
 }
 
 pub(crate) fn number(value: &Value) -> Option<u64> {
@@ -45,9 +70,9 @@ pub(crate) fn number(value: &Value) -> Option<u64> {
 
 /// Turn a clip id like `9` or `"9"` into `"clip:9"`, by the `kinds` of the project's objects. Keep other keys
 /// as they are.
-fn typed(kinds: &HashMap<u64, &'static str>, hints: &[(String, u64)], value: &mut Value) {
+fn typed(kinds: &Kinds, hints: &[(String, u64)], value: &mut Value) {
     let Some(n) = number(value) else { return };
-    let kind = kinds.get(&n).copied().or_else(|| {
+    let kind = kinds.of(n).or_else(|| {
         hints.iter().find(|(kind, number)| *number == n && PREFIXED.contains(&kind.as_str())).map(|(kind, _)| match kind.as_str() {
             "sequence" => "sequence",
             "track" => "track",
@@ -75,7 +100,7 @@ pub(crate) fn untyped(value: &Value) -> Value {
 
 /// What a call depends on, each object by the tool id the guard reads.
 pub(crate) fn typed_under(s: &Session, hints: &[(String, u64)], mut under: kition_kit::Under) -> kition_kit::Under {
-    let kinds = kinds(s);
+    let kinds = Kinds::new(s);
     let typed_id = |value: &mut Value| typed(&kinds, hints, value);
     for premise in &mut under.premises {
         typed_id(&mut premise.id);
@@ -98,7 +123,7 @@ pub(crate) fn typed_under(s: &Session, hints: &[(String, u64)], mut under: kitio
 
 /// What a place named at `basis` held, each object by its tool id.
 pub(crate) fn typed_covered(s: &Session, mut at: kition_kit::CoveredAt) -> kition_kit::CoveredAt {
-    let kinds = kinds(s);
+    let kinds = Kinds::new(s);
     let typed_id = |value: &mut Value| typed(&kinds, &[], value);
     at.under.iter_mut().for_each(typed_id);
     for entry in &mut at.covered {
@@ -109,10 +134,10 @@ pub(crate) fn typed_covered(s: &Session, mut at: kition_kit::CoveredAt) -> kitio
 
 /// Derived values keyed by each object's tool id, the id change sets name it by.
 pub(crate) fn typed_derived(s: &Session, mut values: Vec<kition_kit::DerivedValues>) -> Vec<kition_kit::DerivedValues> {
-    let kinds = kinds(s);
+    let kinds = Kinds::new(s);
     for object in &mut values {
         if let Some(id) = number(&object.id)
-            && let Some(kind) = kinds.get(&id)
+            && let Some(kind) = kinds.of(id)
         {
             object.id = json!(format!("{kind}:{id}"));
         }
@@ -125,7 +150,7 @@ mod tests {
     use super::*;
 
     fn typed_id(s: &Session, hints: &[(String, u64)], value: &mut Value) {
-        typed(&kinds(s), hints, value);
+        typed(&Kinds::new(s), hints, value);
     }
 
     #[test]
@@ -172,6 +197,38 @@ mod tests {
         let mut key = json!("project");
         typed_id(s, &[], &mut key);
         assert_eq!(key, json!("project"));
+    }
+
+    /// An answer that names a few objects looks for each of them and makes no table; one that names many makes
+    /// one table, once. A project item is found without the timelines.
+    #[test]
+    fn many_objects_are_looked_up_in_one_table_and_few_without_it() {
+        const CLIPS: usize = 100;
+        let mut doc = <crate::FilmDocument as kition_kit::KitDocument>::create("t.kfilm", 320, 180).unwrap_or_else(|error| panic!("{error}"));
+        let mut run = |command: &str, params: Value| {
+            kition_kit::KitDocument::execute(&mut doc, command, params).unwrap_or_else(|error| panic!("{command}: {error}"))
+        };
+        let second = kition_film_engine::time::TICKS_PER_SECOND;
+        let item = run("item.newColorMatte", json!({ "color": {"rgb": "#FF0000"}, "duration": second }))["item"].clone();
+        let place = |n: usize| run("timeline.place", json!({ "item": item, "track": "V1", "time": n as i64 * second }))["clips"][0].clone();
+        let clips: Vec<u64> = (0..CLIPS).map(place).filter_map(|clip| clip.as_u64()).collect();
+        assert_eq!(clips.len(), CLIPS);
+        let s = &doc.session;
+        let all = timeline_kinds(s).count();
+        let asked = |numbers: &[u64]| {
+            let kinds = Kinds::new(s);
+            let (found, looked) = crate::agent::looked_at_by(|| numbers.iter().map(|n| kinds.of(*n)).collect::<Vec<_>>());
+            (found, looked, kinds.all.get().is_some())
+        };
+        assert_eq!(asked(&[item.as_u64().unwrap_or_default()]), (vec![Some("item")], 0, false));
+        let (found, looked, table) = asked(clips.get(..1).unwrap_or_default());
+        assert_eq!((found, table), (vec![Some("clip")], false));
+        assert!(looked < all, "it stops at the clip: {looked} of {all}");
+        let (found, looked, table) = asked(clips.get(..FEW).unwrap_or_default());
+        assert_eq!((found, table), (vec![Some("clip"); FEW], false));
+        assert!(looked < FEW * all, "{looked}");
+        let (few, (found, looked, table)) = (looked, asked(&clips));
+        assert_eq!((found, looked, table), (vec![Some("clip"); CLIPS], few + all, true), "the first ones, and one table");
     }
 
     /// A shared comment write is held once: what Kition states for every kit (the thread's or the

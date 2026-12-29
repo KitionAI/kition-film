@@ -45,6 +45,9 @@ steps:
       filter: "premises_stated_alike_are_there_once_whatever_their_number"
   - cargo-test:
       package: kition-film-kit
+      filter: "many_objects_are_looked_up_in_one_table_and_few_without_it"
+  - cargo-test:
+      package: kition-film-kit
       filter: "an_insert_before_very_many_clips_says_what_it_rests_on_at_once"
 expected:
   - actual: out:cargo-test

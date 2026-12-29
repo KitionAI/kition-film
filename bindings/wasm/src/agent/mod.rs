@@ -21,6 +21,26 @@ use kition_film_engine::project::{ClipId, ItemId, MarkerId, TrackId, TrackKind, 
 use kition_film_engine::{EngineError, Origin, Session};
 use serde_json::{Value, json};
 
+#[cfg(test)]
+thread_local! {
+    static LOOKED_AT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Called for each object that is passed by to find others by their numbers. The tests count them: what an
+/// answer looks at grows with the timeline, not with its square.
+#[inline]
+pub(crate) fn looked_at() {
+    #[cfg(test)]
+    LOOKED_AT.with(|count| count.set(count.get() + 1));
+}
+
+/// How many objects `run` looked at.
+#[cfg(test)]
+pub(crate) fn looked_at_by<T>(run: impl FnOnce() -> T) -> (T, usize) {
+    LOOKED_AT.with(|count| count.set(0));
+    (run(), LOOKED_AT.with(std::cell::Cell::get))
+}
+
 /// A command of the agent's set.
 pub(crate) struct Spec {
     pub id: &'static str,
