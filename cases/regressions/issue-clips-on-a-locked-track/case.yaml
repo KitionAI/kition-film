@@ -8,8 +8,8 @@ intent: >-
   written. Titles of one source graphic are kept by the lock of any of them. A pass of the Clip Mixer
   leaves out the tracks that are locked, and its commands name a track as `track` alone. A clip on another
   track is changed as before, and unlocked the same commands work. The lock is asked of the clips the command changes, whatever else the call names. A
-  keyboard command that works on what is selected refuses a clip named in its call, and a trim that is
-  being played goes on. A
+  keyboard command that works on what is selected refuses a clip named in its call. A call that is refused,
+  for its parameters, for want of a selection or for a lock, leaves a trim that is being played as it is. A
   frame size that scales Motion, and Replace Fonts, go over whole sequences: they name the locked tracks
   they would change, and change nothing. A locked caption track keeps its style the same way,
   and is not deleted while captions are on it.
@@ -47,6 +47,9 @@ steps:
   - cargo-test:
       package: kition-film-engine
       filter: "a_refused_call_leaves_a_played_trim_running"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "undo_takes_back_a_played_trim_when_there_is_no_other_step"
   - cargo-test:
       package: kition-film-engine
       filter: "a_frame_size_that_scales_motion_waits_for_locked_tracks"

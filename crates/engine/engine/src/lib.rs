@@ -1003,19 +1003,19 @@ impl Session {
         // trim's history step is replicated with this command instead of being missed.
         // A scratch copy (a preview) never replicates.
         let history_before = (self.exec_depth == 0 && !self.scratch).then(|| self.history.mark());
-        // Before the trim is settled, so that a refused call leaves it running.
-        if let Err(unread) = commands::refuse_unread(id, &params) {
-            return Err(self.disabled(spec, &params).unwrap_or(unread));
-        }
-        if self.exec_depth == 0 && spec.journal && self.trim_play.active() {
+        // A trim being played becomes a step of its own for the command that follows. It is asked with the trim
+        // settled (which makes an undo available) whether that command can run: a refused call leaves the trim,
+        // the steps and the project as they were.
+        let playing = (self.exec_depth == 0 && spec.journal && self.trim_play.active())
+            .then(|| (self.history.clone(), self.trim_play.clone(), self.state.trim_shift));
+        if playing.is_some() {
             self.settle_trim_playback(id)?;
         }
-        if let Some(e) = self.disabled(spec, &params) {
-            // the trim settled above is a step of its own
-            if let Some(history_before) = history_before {
-                self.sync_kdm_after_command(history_before);
+        if let Some(refused) = self.refusal(spec, &params) {
+            if let Some(playing) = playing {
+                (self.history, self.trim_play, self.state.trim_shift) = playing;
             }
-            return Err(e);
+            return Err(refused);
         }
         let editing_context = (self.epoch, self.state.active_sequence);
         // Reopening the active tab can move the target from a selected title to the one under
@@ -1027,13 +1027,8 @@ impl Session {
         // Last-resort guard: a panic in a command (a bug that escaped the never-crash rules)
         // becomes an error for the caller (the editor or an agent) instead of taking the session
         // and its unsaved project down.
-        let locks = self.clip_locks(id, &params);
-        let r = if locks.is_empty() {
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (spec.run)(self, &params)))
-                .unwrap_or_else(|_| Err(EngineError::Other(format!("internal error in `{id}`; the command did not complete"))))
-        } else {
-            Err(self.locked_error(id, &locks))
-        };
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (spec.run)(self, &params)))
+            .unwrap_or_else(|_| Err(EngineError::Other(format!("internal error in `{id}`; the command did not complete"))));
         self.exec_depth -= 1;
         if editing_context != (self.epoch, self.state.active_sequence) {
             self.left_editing_context();
@@ -1121,6 +1116,23 @@ impl Session {
         self.state.selection = clips;
         self.state.project_selection = items;
         by_params
+    }
+
+    /// Why the command cannot run, asked before anything of it does: it is not available, it is given what it
+    /// does not read, or what it would change is on a locked track.
+    fn refusal(&mut self, spec: &CommandSpec, params: &Value) -> Option<EngineError> {
+        if let Some(disabled) = self.disabled(spec, params) {
+            return Some(disabled);
+        }
+        if let Err(unread) = commands::refuse_unread(spec.id, params) {
+            return Some(unread);
+        }
+        let locks = self.clip_locks(spec.id, params);
+        let locked = (!locks.is_empty()).then(|| self.locked_error(spec.id, &locks))?;
+        if self.exec_depth == 0 {
+            self.log.push(panels::Level::Error, spec.id, locked.to_string());
+        }
+        Some(locked)
     }
 
     /// The refusal of a call that [`Self::enabled_for`] turns down, which the log keeps.

@@ -109,27 +109,72 @@ fn dynamic_roll_forward_is_one_undo_step() {
     assert_eq!(v1(&s).into_iter().find(|c| c.0 == left).unwrap().2, cut, "undo restores the cut in one step");
 }
 
-/// A call refused for what it names, or because nothing is selected, does not end the trim a person plays.
+/// A call that is refused, for what it names, because nothing is selected or because of a lock, does not end
+/// the trim a person plays. One that runs comes after the trim, which is a step of its own.
 #[test]
 fn a_refused_call_leaves_a_played_trim_running() {
     let mut s = demo();
+    s.execute("caption.newTrack", json!({})).unwrap();
+    s.execute("caption.add", json!({"track": "C1", "time": 0, "text": "kept"})).unwrap();
+    s.execute("caption.setTrack", json!({"track": "C1", "locked": true})).unwrap();
+    let item = s.execute("item.newBarsAndTone", json!({"duration": 254_016_000_000_i64})).unwrap()["item"].clone();
+    let placed = s.execute("timeline.place", json!({"item": item, "track": "A3", "time": 0})).unwrap();
+    let sound = ClipId(placed["clips"][0].as_u64().unwrap());
+    s.execute("timeline.setTrack", json!({"track": "A3", "locked": true})).unwrap();
+    s.execute("timeline.setTrack", json!({"track": "V2", "name": "Titles"})).unwrap();
+    s.execute("edit.undo", json!({})).unwrap();
+    let redo = s.history.redo.len();
+    assert!(redo > 0, "a step to redo");
     let (left, _) = select_first_cut(&mut s, "roll");
     s.execute("trim.shuttle", json!({"direction": "forward", "clock": 0})).unwrap();
     s.execute("trim.tick", json!({"clock": 500})).unwrap();
     let offset = s.trim_play.dynamic.as_ref().unwrap().offset;
     assert_eq!(offset, s.sequence_rate().tick_of(frames(&s, 0.5)), "the trim has moved the cut");
-    let (project, undo, playhead) = (s.project.clone(), s.history.undo.len(), s.playhead());
-    for clips in [vec![], vec![ClipId(left)]] {
+    let (project, undo, playhead, shift) = (s.project.clone(), s.history.undo.len(), s.playhead(), s.state.trim_shift);
+    let selected = |s: &mut Session, clips: Vec<ClipId>, command: &str, params: Value| {
         s.state.selection = clips;
+        s.execute(command, params.clone()).expect_err(command);
+        assert!(Arc::ptr_eq(&s.project, &project), "{command} {params} changed the project");
+        let now = (s.history.undo.len(), s.history.redo.len(), s.playhead(), s.state.trim_shift);
+        assert_eq!(now, (undo, redo, playhead, shift), "{command} {params}");
+        assert_eq!(s.trim_play.dynamic.as_ref().map(|trim| trim.offset), Some(offset), "{command} {params} ended the trim");
+    };
+    // the calls as they are made: nothing is selected
+    for command in ["clip.group", "edit.cut", "clip.speedDuration", "clip.enable"] {
+        selected(&mut s, vec![], command, json!({}));
+    }
+    // what is selected or named is on a locked track, or the whole track is locked
+    selected(&mut s, vec![sound], "clip.group", json!({}));
+    selected(&mut s, vec![], "clip.speedDuration", json!({"clips": [sound.0], "speed": 2.0}));
+    selected(&mut s, vec![], "caption.deleteTrack", json!({"track": "C1"}));
+    // the trim takes the place of what was undone before it, so there is nothing to redo
+    selected(&mut s, vec![], "edit.redo", json!({}));
+    // a clip named to a command that works on the selection
+    for clips in [vec![], vec![ClipId(left)]] {
         for command in ["clip.group", "edit.cut"] {
-            s.execute(command, json!({"clip": left})).expect_err(command);
-            assert!(Arc::ptr_eq(&s.project, &project), "{command} changed the project");
-            assert_eq!((s.history.undo.len(), s.playhead()), (undo, playhead), "{command}");
-            assert_eq!(s.trim_play.dynamic.as_ref().map(|trim| trim.offset), Some(offset), "{command} ended the trim");
+            selected(&mut s, clips.clone(), command, json!({"clip": left}));
         }
     }
-    let stopped = s.execute("trim.shuttleStop", json!({"clock": 500})).unwrap();
-    assert_eq!((&stopped["committed"], s.history.undo.len()), (&json!(true), undo + 1));
+    let locked = s.log.entries.iter().any(|entry| entry.source == "caption.deleteTrack");
+    assert!(locked, "the log keeps the refusal");
+    s.state.selection = vec![ClipId(left)];
+    s.execute("clip.group", json!({})).unwrap();
+    assert_eq!(s.history.undo.len(), undo + 2, "the trim, then the group");
+    assert!(s.trim_play.dynamic.is_none());
+}
+
+/// Undo with no step before the trim takes the trim back: it is a step once the call has settled it.
+#[test]
+fn undo_takes_back_a_played_trim_when_there_is_no_other_step() {
+    let mut s = Session::default();
+    s.execute("file.openDemoProject", json!({})).unwrap();
+    assert!(!s.history.can_undo());
+    let (left, cut) = select_first_cut(&mut s, "roll");
+    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 0})).unwrap();
+    s.execute("trim.tick", json!({"clock": 500})).unwrap();
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(v1(&s).into_iter().find(|clip| clip.0 == left).unwrap().2, cut);
+    assert!(s.trim_play.dynamic.is_none());
 }
 
 #[test]
