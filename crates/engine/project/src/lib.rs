@@ -20,6 +20,7 @@ pub mod keyframe;
 pub mod mask;
 pub mod mixer;
 pub mod multicam;
+pub mod passed;
 pub mod stored;
 pub mod transcript;
 pub mod vtransition;
@@ -914,10 +915,10 @@ impl Track {
         [x.from, x.to].map(|id| id.and_then(|id| self.item(id)).filter(|i| i.enabled))
     }
     pub fn item(&self, id: ClipId) -> Option<&TrackItem> {
-        self.items.iter().find(|i| i.id == id)
+        self.items.iter().inspect(|_| passed::one()).find(|i| i.id == id)
     }
     pub fn item_mut(&mut self, id: ClipId) -> Option<&mut TrackItem> {
-        self.items.iter_mut().find(|i| i.id == id)
+        self.items.iter_mut().inspect(|_| passed::one()).find(|i| i.id == id)
     }
     pub fn sort(&mut self) {
         self.items.sort_by_key(|i| i.start);

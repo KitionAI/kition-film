@@ -295,12 +295,14 @@ mod tests {
     }
 
     /// The whole of a call: what an agent's insert before a long timeline of pictures with their linked sounds
-    /// rests on, every clip it moves once by its tool id, is found in a few passes over the clips.
+    /// rests on, every clip it moves once by its tool id, comes in a few seconds, and in a few passes over the
+    /// clips whoever searches them: the kit, the editor or the project.
     #[test]
     fn an_insert_before_very_many_clips_says_what_it_rests_on_at_once() {
-        const PAIRS: usize = 10_000;
+        const CLIPS: usize = 20_000;
+        const PAIRS: usize = CLIPS / 2;
         const SECOND: i64 = kition_film_engine::time::TICKS_PER_SECOND;
-        use kition_film_engine::project::ClipId;
+        use kition_film_engine::project::{ClipId, passed};
         use kition_kit::KitDocument;
         let mut doc = FilmDocument::create("Long.kfilm", 320, 180).unwrap();
         doc.execute("sequence.new", json!({"width": 320, "height": 180, "fps": 24, "video": 1, "audio": 1})).unwrap();
@@ -326,18 +328,19 @@ mod tests {
                 item
             }));
         }
-        let mut clips: Vec<_> = q.all_tracks().flat_map(|track| &track.items).map(|item| json!(format!("clip:{}", item.id.0))).collect();
-        assert_eq!(clips.len(), 2 * PAIRS);
+        let clips: Vec<_> = q.all_tracks().flat_map(|track| &track.items).map(|item| json!(format!("clip:{}", item.id.0))).collect();
+        assert_eq!(clips.len(), CLIPS);
         let params = json!({"item": format!("item:{bars}"), "track": format!("track:{track}"), "start": 0, "duration": SECOND, "insert": true});
-        let (under, looked) = crate::agent::looked_at_by(|| doc.as_agent(|doc| doc.under("timeline.place", &params)));
+        let began = std::time::Instant::now();
+        let (under, looked) = passed::by(|| doc.as_agent(|doc| doc.under("timeline.place", &params)));
         let under = under.unwrap().unwrap();
+        assert!(began.elapsed() < std::time::Duration::from_secs(20), "{:?} for {CLIPS} clips", began.elapsed());
         let moved = |need: &&Premise| need.fields.as_ref().is_some_and(|fields| fields.iter().any(|field| field == "start"));
-        let mut held: Vec<_> = under.premises.iter().filter(moved).map(|need| need.id.clone()).collect();
-        clips.sort_by_key(Value::to_string);
-        held.sort_by_key(Value::to_string);
-        assert!(held == clips, "{} of {} clips are held, each once", held.len(), clips.len());
-        // the clips before and after the insert, one table of the kinds, and the few looked for before it is made
-        assert!((2 * clips.len()..40 * clips.len()).contains(&looked), "{looked} looked at for {} clips", clips.len());
+        let held: Vec<_> = under.premises.iter().filter(moved).map(|need| need.id.clone()).collect();
+        assert!(held == clips, "{} of {CLIPS} clips are held, each once, in their order", held.len());
+        // The tables of the clips before and after the insert and of the kinds, and the few searches by id beside
+        // them. One search for each clip would pass by thousands of times as many.
+        assert!((2 * CLIPS..100 * CLIPS).contains(&looked), "{looked} passed by for {CLIPS} clips");
         let stated: std::collections::HashSet<_> = under.premises.iter().map(|need| serde_json::to_string(need).unwrap()).collect();
         assert_eq!(stated.len(), under.premises.len(), "nothing is stated twice");
     }

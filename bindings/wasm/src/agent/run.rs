@@ -7,6 +7,7 @@ use kition_film_engine::commands::with_links;
 use kition_film_engine::insert_cuts::{Cut, cut_by_insert};
 use kition_film_engine::project::{
     ClipId, EffectInstance, EffectKind, ItemId, ItemKind, Label, MarkerKind, ParamValue, Sequence, Track, TrackId, TrackItem, TrackKind, graphic,
+    passed,
 };
 use kition_film_engine::time::{FrameRate, TICKS_PER_SECOND, Tick, TimeRange};
 use kition_film_engine::{EngineError, Session};
@@ -458,7 +459,7 @@ fn cut_json(before: &Sequence, after: &Sequence, room: Room, asked: &[TrackId]) 
 /// The clips of `sequence` with their tracks, by id: for an answer that looks up as many as there are.
 fn clips_by_id(sequence: &Sequence) -> HashMap<ClipId, (&Track, &TrackItem)> {
     let clips = sequence.all_tracks().flat_map(|track| track.items.iter().map(move |clip| (clip.id, (track, clip))));
-    clips.inspect(|_| super::looked_at()).collect()
+    clips.inspect(|_| passed::one()).collect()
 }
 
 /// Adds to the answer `out` of a move or an insert (which opened `room`) in the sequence `before`, which
@@ -482,7 +483,7 @@ fn told_unsynced(out: &mut Value, before: &Sequence, after: &Sequence, room: Opt
         if time - clip.start < same.duration {
             return Some((same.id, same.start - clip.start));
         }
-        let rests = track.items.iter().filter(|rest| rest.item == clip.item && !there.contains_key(&rest.id));
+        let rests = track.items.iter().inspect(|_| passed::one()).filter(|rest| rest.item == clip.item && !there.contains_key(&rest.id));
         let moved = |rest: &TrackItem| [Tick::ZERO, room.map_or(Tick::ZERO, |room| room.1)].into_iter().find(|by| rest.range().contains(time + *by));
         rests.filter_map(|rest| Some((rest.id, moved(rest)?))).next()
     };

@@ -16,6 +16,8 @@ default = []
 whisper = ["kition-film-speech/whisper"]
 # Speech-model downloads over HTTPS.
 speech-download = ["kition-film-speech/download"]
+# For tests: counts what a search by id passes by.
+count-passed = ["kition-film-project/count-passed"]
 
 [dependencies]
 kition-kdm = { workspace = true }

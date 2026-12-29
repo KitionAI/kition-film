@@ -29,6 +29,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+kition-film-engine = { workspace = true, features = ["count-passed"] }
 # The tests draw with the kit's fonts, read from where the repository has them.
 kition-film-text = { workspace = true, features = ["from-repository"] }
 # The project writers (examples/checks.rs, inputs.rs, sample.rs) count the ids a .kfilm names

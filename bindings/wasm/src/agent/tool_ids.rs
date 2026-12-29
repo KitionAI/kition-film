@@ -13,7 +13,7 @@
 //! that has no tool id of its own (markers, captions) are named `sequence:<n>`.
 
 use kition_film_engine::Session;
-use kition_film_engine::project::ItemId;
+use kition_film_engine::project::{ItemId, passed};
 use serde_json::{Value, json};
 use std::cell::{Cell, OnceCell};
 use std::collections::HashMap;
@@ -54,9 +54,9 @@ impl<'a> Kinds<'a> {
         }
         self.asked.set(self.asked.get().saturating_add(1));
         if self.asked.get() <= FEW {
-            return timeline_kinds(self.s).inspect(|_| super::looked_at()).find_map(|(id, kind)| (n == id).then_some(kind));
+            return timeline_kinds(self.s).inspect(|_| passed::one()).find_map(|(id, kind)| (n == id).then_some(kind));
         }
-        self.all.get_or_init(|| timeline_kinds(self.s).inspect(|_| super::looked_at()).collect()).get(&n).copied()
+        self.all.get_or_init(|| timeline_kinds(self.s).inspect(|_| passed::one()).collect()).get(&n).copied()
     }
 }
 
@@ -217,7 +217,7 @@ mod tests {
         let all = timeline_kinds(s).count();
         let asked = |numbers: &[u64]| {
             let kinds = Kinds::new(s);
-            let (found, looked) = crate::agent::looked_at_by(|| numbers.iter().map(|n| kinds.of(*n)).collect::<Vec<_>>());
+            let (found, looked) = passed::by(|| numbers.iter().map(|n| kinds.of(*n)).collect::<Vec<_>>());
             (found, looked, kinds.all.get().is_some())
         };
         assert_eq!(asked(&[item.as_u64().unwrap_or_default()]), (vec![Some("item")], 0, false));

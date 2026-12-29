@@ -10,6 +10,10 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Counts what a search by id passes by (`passed`), for the tests that ask how often a timeline is searched.
+count-passed = []
+
 [dependencies]
 kition-media-time = { workspace = true }
 kition-film-geom = { workspace = true }
