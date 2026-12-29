@@ -67,7 +67,7 @@ pub mod voiceover;
 use std::sync::Arc;
 
 use kition_film_edit::EditCtx;
-use kition_film_project::{ClipId, ItemId, Project, Sequence, TrackId, TrackKind};
+use kition_film_project::{ClipId, ItemId, Project, Sequence, Track, TrackId, TrackKind};
 use kition_media_time::{FrameRate, Tick};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -320,6 +320,21 @@ pub struct Targeting {
     /// Destination track for the source's video (source patch), None = unpatched.
     pub video_dest: Option<TrackId>,
     pub audio_dest: Option<TrackId>,
+}
+
+impl Targeting {
+    /// Without the tracks `q` does not have (undone, or deleted by somebody else). A patched source goes to the
+    /// first track of its kind then, as when the track is deleted here; one that is not patched stays so.
+    fn on(mut self, q: &Sequence) -> Self {
+        let there = |tracks: &[Track], id: TrackId| tracks.iter().any(|t| t.id == id);
+        self.targeted.retain(|id| there(&q.video_tracks, *id) || there(&q.audio_tracks, *id));
+        for (dest, tracks) in [(&mut self.video_dest, &q.video_tracks), (&mut self.audio_dest, &q.audio_tracks)] {
+            if dest.is_some_and(|id| !there(tracks, id)) {
+                *dest = tracks.first().map(|t| t.id);
+            }
+        }
+        self
+    }
 }
 
 /// Editing state that commands depend on (not project data, but headless-relevant).
@@ -1368,6 +1383,11 @@ impl Session {
             self.state.active_sequence = self.state.open_sequences.last().copied();
         }
         self.state.timeline_views.retain(|s, _| p.sequence(*s).is_some());
+        for (id, targeting) in &mut self.state.targeting {
+            if let Some(q) = p.sequence(*id) {
+                *targeting = std::mem::take(targeting).on(q);
+            }
+        }
         if let Some(s) = self.state.source_item
             && p.item(s).is_none()
         {
@@ -1448,11 +1468,11 @@ impl Session {
 
     pub fn targeting(&self) -> Targeting {
         let Some(sid) = self.state.active_sequence else { return Targeting::default() };
+        let seq = self.active_sequence();
         if let Some(t) = self.state.targeting.get(&sid) {
-            return t.clone();
+            return seq.map_or_else(|| t.clone(), |q| t.clone().on(q));
         }
         // Default: V1/A1 patched and all tracks targeted.
-        let seq = self.active_sequence();
         Targeting {
             targeted: seq.map(|s| s.all_tracks().map(|t| t.id).collect()).unwrap_or_default(),
             video_dest: seq.and_then(|s| s.video_tracks.first().map(|t| t.id)),

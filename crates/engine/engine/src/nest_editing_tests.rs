@@ -590,6 +590,76 @@ fn a_row_with_a_source_for_no_track_is_refused_before_its_first_edit() {
     }
 }
 
+/// The track chosen for the source goes with the step that added it: the source goes to the first track of the
+/// kind, and a sequence that goes in as its clips keeps its pictures beside its sounds.
+#[test]
+fn the_track_of_a_source_goes_with_the_step_that_added_it() {
+    for method in ["insert", "overwrite"] {
+        for (add, kind) in [(json!({"video": 1, "audio": 0}), TrackKind::Video), (json!({"video": 0, "audio": 1}), TrackKind::Audio)] {
+            let mut s = Session::default();
+            let source = new_sequence(&mut s, 24, 1);
+            let bars = s.execute("item.newBarsAndTone", json!({"duration": SECOND})).unwrap()["item"].clone();
+            s.execute("timeline.place", json!({"item": bars, "track": "V1", "audioTrack": "A1", "time": 0})).unwrap();
+            let target = new_sequence(&mut s, 24, 1);
+            s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
+            let before = s.targeting();
+            s.execute("sequence.addTracks", add).unwrap();
+            let new = s.active_sequence().unwrap().tracks(kind).last().unwrap().id;
+            s.execute("timeline.setTargeting", json!({"track": new.0, "targeted": true, "sourcePatch": true})).unwrap();
+            let chosen = s.targeting();
+            assert!([chosen.video_dest, chosen.audio_dest].contains(&Some(new)) && chosen.targeted.contains(&new));
+            s.execute("edit.undo", json!({})).unwrap();
+            for now in [s.targeting(), s.state.targeting[&target].clone()] {
+                assert_eq!((now.video_dest, now.audio_dest), (before.video_dest, before.audio_dest), "{method}");
+                assert!(!now.targeted.contains(&new));
+            }
+            let row = json!({"items": [source.0], "ordering": "selection", "method": method});
+            let placed = s.execute("clip.automateToSequence", row).unwrap();
+            assert_eq!(placed["clips"].as_array().unwrap().len(), 2, "{method}");
+            let on = [TrackKind::Video, TrackKind::Audio].map(|kind| clips(&s, kind, 0).len());
+            assert_eq!(on, [1, 1], "{method}: the picture and its sound");
+
+            // a track deleted by itself is no destination either
+            s.execute("sequence.addTracks", json!({"video": 1, "audio": 0})).unwrap();
+            let new = s.active_sequence().unwrap().video_tracks.last().unwrap().id;
+            s.execute("timeline.setTargeting", json!({"track": new.0, "sourcePatch": true})).unwrap();
+            s.execute("sequence.deleteTrack", json!({"track": new.0})).unwrap();
+            assert_eq!(s.targeting().video_dest, before.video_dest);
+        }
+    }
+}
+
+/// A row, and a single source, whose track is not in the sequence or is one of the other kind are refused with
+/// nothing placed, also when what goes on the other track could be.
+#[test]
+fn a_source_is_refused_whole_when_one_of_its_tracks_is_not_there() {
+    let mut s = Session::default();
+    let source = new_sequence(&mut s, 24, 1);
+    let bars = s.execute("item.newBarsAndTone", json!({"duration": SECOND})).unwrap()["item"].clone();
+    s.execute("timeline.place", json!({"item": bars, "track": "V1", "audioTrack": "A1", "time": 0})).unwrap();
+    new_sequence(&mut s, 24, 1);
+    s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
+    let q = s.active_sequence().unwrap();
+    let (v1, a1) = (q.video_tracks[0].id, q.audio_tracks[0].id);
+    let gone = kition_film_project::TrackId(999_999);
+    let range = TimeRange::new(Tick::ZERO, Tick(SECOND));
+    let (project, undo) = (s.project.clone(), s.history.undo.len());
+    let bars = ItemId(bars.as_u64().unwrap());
+    for (vdest, adest, named) in [(gone, a1, "video"), (v1, gone, "audio"), (a1, a1, "video"), (v1, v1, "audio")] {
+        let (vdest, adest) = (Some(vdest), Some(adest));
+        let plan = crate::project_tools::AutomationPlan { plan: vec![(source, range)], starts: vec![Tick::ZERO], vdest, adest, overlap: Tick::ZERO };
+        let refused = crate::project_tools::automation_tracks(&s, &plan, |_| true).unwrap_err().to_string();
+        assert!(refused.contains(&format!("is not a {named} track of this sequence")), "{refused}");
+        for item in [source, bars] {
+            for insert in [true, false] {
+                let refused = crate::commands::place_item(&mut s, item, range, Tick::ZERO, vdest, adest, insert, "Place Clip", None);
+                assert!(refused.unwrap_err().to_string().contains(&format!("is not a {named} track of this sequence")));
+                assert!(std::sync::Arc::ptr_eq(&s.project, &project) && s.history.undo.len() == undo, "nothing is placed");
+            }
+        }
+    }
+}
+
 /// A sequence whose further clips would need a track past the most a sequence has is refused, and nothing
 /// is placed.
 #[test]

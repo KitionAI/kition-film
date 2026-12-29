@@ -980,6 +980,17 @@ fn as_clips<'a>(s: &Session, pi: &'a kition_film_project::ProjectItem) -> Option
     pi.as_sequence().filter(|q| s.state.sequences_as_clips && q.multicam.is_none())
 }
 
+/// Refuses an edit onto a track `q` does not have, or has as one of the other kind: what is for it would be
+/// left out while the rest goes in.
+pub(crate) fn destinations_there(q: &Sequence, vdest: Option<TrackId>, adest: Option<TrackId>, label: &str) -> Result<()> {
+    for (dest, kind, word) in [(vdest, TrackKind::Video, "video"), (adest, TrackKind::Audio, "audio")] {
+        if let Some(id) = dest.filter(|id| !q.tracks(kind).iter().any(|t| t.id == *id)) {
+            return Err(bad(label, format!("track {} is not a {word} track of this sequence (check source patching)", id.0)));
+        }
+    }
+    Ok(())
+}
+
 /// Refuses a source of a row that has neither pictures for `vdest` nor sounds for `adest`, as placing it
 /// alone does.
 pub(crate) fn has_destination(s: &Session, item: ItemId, range: TimeRange, vdest: Option<TrackId>, adest: Option<TrackId>) -> Result<()> {
@@ -1114,6 +1125,8 @@ pub(crate) fn place_item_on(
     new: NewTracks<'_>,
 ) -> Result<Vec<ClipId>> {
     let pi = s.project.item(item).ok_or_else(|| bad(label, "no such item"))?.clone();
+    let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
+    destinations_there(q, vdest.filter(|_| !new.video), adest.filter(|_| !new.audio), label)?;
     if as_clips(s, &pi).is_some() && !new.nest {
         return crate::sequence_tools::place_sequence_clips(s, item, range, at, vdest, adest, insert, label, audio_split, new.tracks);
     }

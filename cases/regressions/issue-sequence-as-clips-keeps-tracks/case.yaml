@@ -8,7 +8,8 @@ intent: >-
   chosen ones stay whole. What the placement rests on holds the tracks it looked at and their order. An
   insert opens its gap on the tracks it goes on, and rests on their order too. A sequence that would need
   more tracks than one can have is refused before anything is placed, and so is a row
-  with a source that has nothing for the tracks it could go on. Sequences set in a row go on tracks
+  with a source that has nothing for the tracks it could go on, or one whose chosen track is not in the
+  sequence. When the step that added the chosen track is undone, the first track of its kind is chosen. Sequences set in a row go on tracks
   with room for all of them, overlap there, and are joined by transitions where one ends at the start of the
   next, unless one brings a fade of its own.
 layer: gate
@@ -42,6 +43,12 @@ steps:
   - cargo-test:
       package: kition-film-engine
       filter: "nest_editing_tests::a_row_with_a_source_for_no_track_is_refused_before_its_first_edit"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "nest_editing_tests::the_track_of_a_source_goes_with_the_step_that_added_it"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "nest_editing_tests::a_source_is_refused_whole_when_one_of_its_tracks_is_not_there"
   - cargo-test:
       package: kition-film-engine
       filter: "nest_editing_tests::a_sequence_placed_as_clips_keeps_to_the_most_tracks_a_sequence_has"

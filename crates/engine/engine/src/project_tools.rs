@@ -1156,10 +1156,11 @@ pub(crate) fn automation_plan(s: &Session, p: &Value) -> Result<AutomationPlan> 
 /// The tracks (as indexes) every source of the row goes on, found before anything is written: each clip
 /// overlaps the one before it on every track they share, so they are looked for together
 /// ([`crate::commands::row_lanes`]). `opens`: a track the insert opens a gap on, which has room there.
-/// Refused when a source has nothing for the tracks it could go on, the row needs more tracks than a
-/// sequence has, or one of its tracks is locked.
+/// Refused when a track chosen for the row is not there, a source has nothing for the tracks it could go
+/// on, the row needs more tracks than a sequence has, or one of its tracks is locked.
 pub(crate) fn automation_tracks(s: &Session, plan: &AutomationPlan, opens: impl Fn(&kition_film_project::Track) -> bool) -> Result<[Vec<usize>; 2]> {
     let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
+    crate::commands::destinations_there(q, plan.vdest, plan.adest, "clip.automateToSequence")?;
     for (id, range) in &plan.plan {
         crate::commands::has_destination(s, *id, *range, plan.vdest, plan.adest)?;
     }
