@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-history-difference-in-any-script
+feature: film.edit.history
+intent: >-
+  When two histories of a film differ, the test of undo and redo says where, with the first letters of
+  both values. A long value is cut between two letters in any script.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/tests/kdm_bridge.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: "a_long_difference_in_any_script_is_cut_between_letters"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-29"

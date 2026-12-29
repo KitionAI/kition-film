@@ -81,11 +81,33 @@ fn commands_are_listed_with_the_keys_the_person_chose() {
     assert_eq!(document.commands().into_iter().map(|command| (command.id, command.shortcut)).collect::<Vec<_>>(), default);
 }
 
+/// A folder this test makes, deleted with everything in it at the end.
+struct Folder(std::path::PathBuf);
+
+impl Folder {
+    /// One that is there already, left by another process, is neither used nor deleted.
+    fn new() -> Self {
+        let named = |n: u32| std::env::temp_dir().join(format!("kition-film-commands-{}-{n}", std::process::id()));
+        let made = (0..).map(named).find_map(|dir| match std::fs::create_dir(&dir) {
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => None,
+            made => Some(made.map(|()| Folder(dir))),
+        });
+        made.unwrap().unwrap()
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 /// The files of the media are the host's: Make Offline deletes none of them, asked to or not, and its
 /// description says so.
 #[test]
 fn make_offline_leaves_the_files_and_says_so() {
-    let file = std::env::temp_dir().join(format!("kition-film-make-offline-{}.mov", std::process::id()));
+    let folder = Folder::new();
+    let file = folder.0.join("shot.mov");
     std::fs::write(&file, b"footage").unwrap();
     let mut document = project();
     document.execute("item.newOfflineFile", json!({"name": "Shot"})).unwrap();
@@ -97,11 +119,9 @@ fn make_offline_leaves_the_files_and_says_so() {
     let shot = kdm_model::file::decode(&bytes).unwrap().project.items.values().find(|item| item.name == "Shot").unwrap().id;
     let mut document = FilmDocument::open("offline.kfilm", &bytes).unwrap();
     let answer = document.execute("media.makeOffline", json!({"items": [shot.0], "deleteFiles": true}));
-    let kept = std::fs::read(&file);
-    let _ = std::fs::remove_file(&file);
     let answer = answer.unwrap();
     assert_eq!((&answer["offline"], &answer["deleted"]), (&json!([shot.0]), &json!([])));
-    assert_eq!(kept.unwrap(), b"footage");
+    assert_eq!(std::fs::read(&file).unwrap(), b"footage");
     let command = document.commands().into_iter().find(|command| command.id == "media.makeOffline").unwrap();
     assert!(command.description.contains("`deleteFiles` deletes none here"), "{}", command.description);
 }
