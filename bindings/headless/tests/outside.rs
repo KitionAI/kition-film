@@ -257,9 +257,10 @@ async fn s3f_a_write_at_a_time_after_a_ripple_insert_before_it_is_refused() {
 }
 
 /// The same writes at 2.5 s after a colleague's change after that time on V1 (a ripple delete of
-/// the clip at 5 s) or on another track (a clip put on V2 at 2 s): applied, but for the marker
-/// after the clip put on V2, which is under 2.5 s now: the marker's premise is what is under its
-/// time on every track, and that changed (refused as `relocated`, naming the new clip).
+/// the clip at 5 s) or on another track (a clip put on V2 at 2 s): applied, but for the marker and
+/// the insert after the clip put on V2, which is under 2.5 s now: the marker's premise is what is
+/// under its time on every track, and an insert cuts in two what is there on every sync-locked one;
+/// that changed (refused as `relocated`, naming the new clip).
 #[tokio::test(flavor = "multi_thread")]
 async fn s3g_a_write_at_a_time_after_a_change_after_it_or_on_another_track_applies() {
     for kind in ["insert", "overwrite", "marker"] {
@@ -269,7 +270,7 @@ async fn s3g_a_write_at_a_time_after_a_change_after_it_or_on_another_track_appli
             let clips = v1(&sequence);
             let item = sequence["video"][0]["items"][0]["item"].clone();
             let (track, seq) = v1_and_sequence(&f).await;
-            match elsewhere {
+            let theirs = match elsewhere {
                 "later" => f.colleague(&[("edit.rippleDelete", json!({ "clips": [clips[5]] }))]),
                 _ => f.colleague(&[("timeline.place", json!({ "item": item, "track": "V2", "time": 508032000000_i64 }))]),
             };
@@ -282,6 +283,13 @@ async fn s3g_a_write_at_a_time_after_a_change_after_it_or_on_another_track_appli
                 assert_eq!(refused["error"]["code"], "conflict", "{refused}");
                 assert!(refused["conflicts"].as_array().unwrap().iter().any(|conflict| conflict["reason"] == "changed"), "{refused}");
                 assert_eq!(std::fs::read(f.file()).unwrap(), saved);
+            } else if kind == "insert" && elsewhere == "V2" {
+                // The gap would cut the clip put on V2 in two.
+                let refused = ran.expect_err("refused");
+                assert_eq!(refused["error"]["code"], "conflict", "{refused}");
+                assert_eq!(refused["conflicts"].as_array().map(Vec::len), Some(1), "{refused}");
+                assert_conflict(&refused, &clip_id(theirs[0]["clips"][0].as_u64().unwrap()), "relocated");
+                assert_eq!(std::fs::read(f.file()).unwrap(), saved, "nothing written");
             } else if kind == "marker" && elsewhere == "V2" {
                 // The marker's premise is what is under 2.5 s on every track: the clip put on V2
                 // there is under it now.

@@ -6,7 +6,6 @@ use super::sync_compare::normalized;
 use kition_film_engine::project::{ItemId, ItemKind, Project, Sequence};
 use kition_film_kit::FilmDocument;
 use kition_kit::{KitDocument, Premise, TimeSpan, Under, Within};
-use kition_media_time::Tick;
 use serde_json::{Value, json};
 
 pub const PATHS: &[(&str, &str)] = &[
@@ -103,6 +102,27 @@ fn window(track: &kition_film_engine::project::Track, start: i64, end: i64, want
         want.premises.push(Premise::on(json!(clip.id.0)).positions(["start", "clipId"]));
     }
 }
+/// The clips of a track that gaps cut in two, each `(place, length)` in the order they open. A gap moves what
+/// is after its place, so the next one cuts what the gaps before it left: `(clip it was, start, end)`.
+fn cut_in_two(track: &kition_film_engine::project::Track, gaps: &[(i64, i64)]) -> std::collections::BTreeSet<u64> {
+    let mut pieces: Vec<_> = track.items.iter().map(|clip| (clip.id.0, clip.start.0, clip.end().0)).collect();
+    let mut cut = std::collections::BTreeSet::new();
+    for &(at, length) in gaps {
+        let mut opened = Vec::new();
+        for (clip, start, end) in pieces {
+            if end <= at {
+                opened.push((clip, start, end));
+            } else if start >= at {
+                opened.push((clip, start + length, end + length));
+            } else {
+                cut.insert(clip);
+                opened.extend([(clip, start, at), (clip, at + length, end + length)]);
+            }
+        }
+        pieces = opened;
+    }
+    cut
+}
 fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u64, marked: bool) -> Under {
     let q = project.sequence(ItemId(seq)).unwrap();
     let automated = command == "clip.automateToSequence";
@@ -170,7 +190,10 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
     // Zero overlap and explicit order make the independent automation layout
     // unambiguous. Source durations still need the sequence's frame snapping.
     let starts = if automated && p["placement"] == "unnumberedMarkers" {
-        vec![0, q.settings.frame_rate.snap(Tick(2 * kition_media_time::TICKS_PER_SECOND)).0]
+        let mut at = q.markers.iter().map(|marker| q.settings.frame_rate.snap(marker.start).0).collect::<Vec<_>>();
+        at.sort_unstable();
+        at.truncate(ids.len());
+        at
     } else if automated {
         vec![0, durations[0]]
     } else {
@@ -243,6 +266,12 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
         }
     }
     let targets = v.into_iter().chain(a).map(|t| t.id).collect::<Vec<_>>();
+    // An insert at each marker opens a gap for each source; every other insert opens one for all of them.
+    let gaps = if automated && p["placement"] == "unnumberedMarkers" {
+        starts.iter().copied().zip(durations.iter().copied()).collect::<Vec<_>>()
+    } else {
+        vec![(starts[0], durations.iter().sum())]
+    };
     for track in q.all_tracks() {
         let target = targets.contains(&track.id);
         // edit/src/lib.rs (insert): an insert's gap changes a lane only where it has material
@@ -261,6 +290,11 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
                 }
                 for clip in track.items.iter().filter(|c| c.start.0 >= starts[0]) {
                     want.premises.push(leaf(json!(clip.id.0), &["start", "~assignedStart"]));
+                }
+                // edit/src/lib.rs (insert_track_gap, split_track_at): a clip a gap opens in is cut in two, all
+                // it holds copied to the other half.
+                for clip in cut_in_two(track, &gaps) {
+                    want.premises.push(Premise::on(json!(clip)).positions(["start", "clipId"]));
                 }
                 // edit/src/lib.rs (insert_track_gap): on every track it opens on, the gap deletes the
                 // transitions it separates or falls into, and moves the later ones.
@@ -547,7 +581,7 @@ fn an_insert_rests_on_the_transitions_its_gap_deletes_on_other_tracks() {
 fn an_insert_at_each_marker_rests_on_the_clips_it_really_cuts() {
     const SECOND: i64 = kition_media_time::TICKS_PER_SECOND;
     let mut doc = FilmDocument::create("Placement.kfilm", 64, 36).unwrap();
-    doc.execute("sequence.new", json!({"width":64,"height":36,"fps":24,"video":2,"audio":1})).unwrap();
+    let seq = doc.execute("sequence.new", json!({"width":64,"height":36,"fps":24,"video":2,"audio":1})).unwrap()["sequence"].as_u64().unwrap();
     let mut bars = || doc.execute("item.newBarsAndTone", json!({"duration":SECOND})).unwrap()["item"].clone();
     let items = [bars(), bars()];
     let mut place = |time: i64, duration: i64| {
@@ -560,6 +594,8 @@ fn an_insert_at_each_marker_rests_on_the_clips_it_really_cuts() {
     }
     let p = json!({"items":items,"ordering":"selection","placement":"unnumberedMarkers","method":"insert","overlap":0,"videoTransition":false,"audioTransition":false});
     let under = normalized(doc.under("clip.automateToSequence", &p).unwrap().unwrap());
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    assert_eq!(under, normalized(expected(&project, seq, "clip.automateToSequence", &p, 0, false)));
     for (clip, whole) in [(&before, false), (&cut, true), (&across, false)] {
         let need = under.premises.iter().find(|need| need.id == *clip).unwrap();
         assert_eq!(
