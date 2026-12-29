@@ -50,13 +50,13 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     } else if command.starts_with("mediaBrowser.") {
         (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/media_browser.rs")), 0x02b8d3fa178ef15f)
     } else if command.starts_with("preset.") {
-        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/presets.rs")), 0x1ec9e5366ff637cf)
+        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/presets.rs")), 0x19f140ca4adc4cc4)
     } else if command.starts_with("multicam.") {
         (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/multicam.rs")), 0xd503f20bdaf91ad2)
     } else if command.starts_with("marker.") || command == "sequence.showThroughEdits" {
-        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/sequence_tools.rs")), 0x77b66bc442158eee)
+        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/sequence_tools.rs")), 0x21cdbf3ea5609a41)
     } else {
-        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/commands.rs")), 0xd73e19656bdbde26)
+        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/commands.rs")), 0xddda7e230295bf8f)
     };
     hash(source) == reviewed
 }

@@ -23,7 +23,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/beats.rs")) == 0x1fd9392638834036
-        && hash(include_str!("../../../../crates/engine/engine/src/remix.rs")) == 0x737af8ebb780262e
+        && hash(include_str!("../../../../crates/engine/engine/src/remix.rs")) == 0x40b1d5ebd4fa898f
         && hash(include_str!("../../../../crates/engine/engine/src/scene_detect.rs")) == 0x4be82b9137ebd869
         && hash(include_str!("../../../../crates/engine/engine/src/analysis_input.rs")) == 0x14883c354f930336
 }

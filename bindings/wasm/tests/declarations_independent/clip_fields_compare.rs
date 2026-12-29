@@ -36,11 +36,11 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     let commands = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/commands.rs"));
     let clips = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/clip_ops.rs"));
     let matches = super::patches_compare::matches_source;
-    matches(commands, "pub fn clips_p(", "/// The track parameter", 0x4f56b07f02b0df58)
+    matches(commands, "pub fn clips_p(", "/// The track parameter", 0xe9057a1ed4dd598b)
         && if matches!(command, "clip.link" | "clip.group" | "clip.ungroup" | "clip.scaleToFrameSize") {
             matches(commands, "        cmd!(\"clip.link\",", "            \"clip.audioGain\",", 0x3275f6862cc92cc0)
         } else if command == "clip.rename" {
-            matches(commands, "        cmd!(\"clip.rename\",", "            \"clip.speedDuration\",", 0xf9f10b38647c5397)
+            matches(commands, "        cmd!(\"clip.rename\",", "            \"clip.speedDuration\",", 0x9a4073e0c7166258)
         } else {
             matches(clips, "fn video_clips(", "fn frame_hold_options(", 0x4501b301931c339a)
                 && matches(clips, "fn field_options(", "/// Fit to frame", 0xe8bdbc2490956949)

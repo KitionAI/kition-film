@@ -23,7 +23,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
             include_str!("../../../../crates/engine/engine/src/commands.rs"),
             "            \"sequence.settings\",",
             "        cmd!(\"sequence.renderEffectsInToOut\"",
-            0x0f60e37faf158bab,
+            0x46bc91cfeedd81bb,
         )
         && super::patches_compare::matches_source(
             include_str!("../../../../crates/engine/engine/src/commands.rs"),

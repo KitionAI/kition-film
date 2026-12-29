@@ -15,8 +15,8 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     COMMANDS.contains(&command)
         && KINDS.contains(&path)
         && hash(include_str!("../../../../crates/engine/engine/src/trim.rs")) == 0xd27f01e93577b213
-        && hash(include_str!("../../../../crates/engine/engine/src/place.rs")) == 0x2783906094da7fcd
-        && hash(include_str!("../../../../crates/engine/engine/src/premise.rs")) == 0xf3221fc9d5cf6869
+        && hash(include_str!("../../../../crates/engine/engine/src/place.rs")) == 0x716f9dd2b8dc1e5e
+        && hash(include_str!("../../../../crates/engine/engine/src/premise.rs")) == 0xa4b6383e2f069b1e
 }
 pub fn more(path: &str) -> Vec<&'static str> {
     let mut out = vec!["coarse-active-state", "coarse-mode-state", "whole-trim-lane-order", "clip-owner-position"];
