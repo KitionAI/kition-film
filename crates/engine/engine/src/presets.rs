@@ -470,7 +470,7 @@ fn save(s: &mut Session, p: &Value) -> Result<Value> {
                 .ok_or_else(|| bad("preset.save", format!("`keyframes` got `{k}`; write scale, anchorIn, anchorOut or none")))?,
         ),
     };
-    let mt = it.effect_time_at(s.playhead().clamp(it.start, it.end() - Tick(1)));
+    let mt = it.key_time(s.playhead(), None);
     let size = clip_size(s, it);
     let preset = capture(it, &idx, &name, str_p(p, "description").unwrap_or(""), mode, mt, size);
     let out = preset_json(&preset);

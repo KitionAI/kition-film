@@ -3120,12 +3120,11 @@ fn build() -> Vec<CommandSpec> {
                 // a `time` (or `frame`, `seconds`, `timecode`) asks for a keyframe there: a parameter
                 // that is not animated yet starts animating (the stopwatch turns on) with that key
                 let keyed = time_p(s, p, "");
-                let tl = keyed.unwrap_or(ph);
                 let pq = p.clone();
                 // a mask path is given in frame pixels and kept in the clip's own pixels
                 let path_to_clip = if p.get("mask").is_some() && pname == "path" {
                     Some(
-                        crate::masks::frame_to_clip(s, c, crate::masks::media_time(s, c, tl))
+                        crate::masks::frame_to_clip(s, c, crate::masks::media_time(s, c, keyed.unwrap_or(ph)))
                             .ok_or_else(|| bad("effect.setParam", "the clip's Motion scales it to nothing"))?,
                     )
                 } else {
@@ -3144,7 +3143,7 @@ fn build() -> Vec<CommandSpec> {
                 }
                 s.edit_sequence_as("Change Effect Parameter", merge.as_deref(), |q, _, _| {
                     let (_, it) = q.find_item_mut(c).ok_or(kition_film_edit::EditError::NoItem(c))?;
-                    let mt = key_time(it, tl, keyed.is_some());
+                    let mt = it.key_time(ph, keyed);
                     let ei = effect_position(&it.effects, &eff).ok_or_else(|| bad("effect.setParam", format!("no effect {eff} on the clip")))?;
                     let e = &mut it.effects[ei];
                     if e.effect == "opacity" || e.effect == "motion" {
@@ -3190,10 +3189,10 @@ fn build() -> Vec<CommandSpec> {
                 let eff = p.get("effect").cloned().unwrap_or(json!("motion"));
                 // turning animation on keys the value at `time` (the playhead by default)
                 let asked = time_p(s, p, "");
-                let ph = asked.unwrap_or(s.playhead());
+                let ph = s.playhead();
                 s.edit_sequence("Toggle Animation", |q, _, _| {
                     let (_, it) = q.find_item_mut(c).ok_or(kition_film_edit::EditError::NoItem(c))?;
-                    let mt = key_time(it, ph, asked.is_some());
+                    let mt = it.key_time(ph, asked);
                     let ei =
                         effect_position(&it.effects, &eff).ok_or_else(|| bad("effect.toggleAnimation", format!("no effect {eff} on the clip")))?;
                     let e = &mut it.effects[ei];
@@ -3468,8 +3467,7 @@ fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
     let c = clip_p(p, "clip").ok_or_else(|| bad("keyframe", "need `clip`"))?;
     let pid = str_p(p, "param").ok_or_else(|| bad("keyframe", "need `param`"))?.to_string();
     let eff = p.get("effect").cloned().unwrap_or(json!("motion"));
-    let asked = time_p(s, p, "");
-    let ph = asked.unwrap_or(s.playhead());
+    let (ph, asked) = (s.playhead(), time_p(s, p, ""));
     let mtime = p.get("mediaTime").and_then(Value::as_i64).map(Tick);
     let to = p.get("to").and_then(Value::as_i64).map(Tick);
     // an interpolation by its command name (`easeIn`) or its label (`Ease In`), any case
@@ -3501,7 +3499,7 @@ fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
     }
     s.edit_sequence_as(label, merge.as_deref(), |q, _, _| {
         let (_, it) = q.find_item_mut(c).ok_or(kition_film_edit::EditError::NoItem(c))?;
-        let mt_now = key_time(it, ph, asked.is_some());
+        let mt_now = it.key_time(ph, asked);
         let ei = effect_position(&it.effects, &eff).ok_or_else(|| bad("keyframe", format!("no effect {eff} on the clip")))?;
         let e = &mut it.effects[ei];
         let pid = if p.get("mask").is_some() { pid.clone() } else { param_id_of(e, &pid) };
@@ -3562,15 +3560,6 @@ fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
         Ok(())
     })?;
     Ok(Value::Null)
-}
-
-/// The media time of a keyframe at sequence time `t` on clip `it`: a time asked for may be the
-/// clip's very end (as the last keyframe of a fade out), while the playhead at the end is past the
-/// clip and keys its last tick. A reversed clip's end has no media time of its own, so it keys
-/// its last tick too.
-fn key_time(it: &kition_film_project::TrackItem, t: Tick, asked: bool) -> Tick {
-    let last = if asked && !it.reverse { it.end() } else { it.end() - Tick(1) };
-    it.effect_time_at(t.clamp(it.start, last.max(it.start)))
 }
 
 fn in_out_range(s: &Session) -> Result<TimeRange> {

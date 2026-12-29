@@ -224,7 +224,7 @@ impl FilmDocument {
             _ => "video",
         };
         let playhead = self.session.playhead();
-        let media_time = it.effect_time_at(playhead.clamp(it.start, (it.end() - Tick(1)).max(it.start)));
+        let media_time = it.key_time(playhead, None);
         // Upstream lists the fixed effects (Motion, Opacity, Time Remapping, Volume…) first.
         let mut order: Vec<usize> = (0..it.effects.len()).collect();
         order.sort_by_key(|index| !it.effects[*index].def().is_some_and(|def| def.intrinsic));
@@ -829,6 +829,32 @@ mod tests {
             };
             let wanted = if hold_filters { [0.75, 0.75] } else { [0.5, 0.75] };
             assert_eq!([0, 4].map(|frame| shown(&mut doc, frame)), wanted, "Hold Filters {hold_filters}");
+        }
+    }
+
+    /// With the playhead at the end of a clip the panel shows the value of the last tick, which is where a value
+    /// set there goes, and not that of a key at the very end.
+    #[test]
+    fn a_clips_effects_show_the_value_set_at_its_end() {
+        for reverse in [false, true] {
+            let (mut doc, clip) = with_clip();
+            doc.execute("clip.speedDuration", json!({ "clips": [clip], "speed": 1.0, "reverse": reverse })).unwrap();
+            doc.execute("clip.frameHoldOptions", json!({ "clips": [clip], "holdOn": "in", "holdFilters": false })).unwrap();
+            let end = doc.clip_effects(clip).unwrap()["duration"].as_i64().unwrap();
+            for (value, time) in [(0.5, 0), (0.9, end)].into_iter().take(if reverse { 1 } else { 2 }) {
+                doc.execute("effect.setParam", json!({ "clip": clip, "effect": "motion", "param": "scale", "value": value, "time": time })).unwrap();
+            }
+            doc.execute("playhead.set", json!({ "time": end })).unwrap();
+            doc.execute("effect.setParam", json!({ "clip": clip, "effect": "motion", "param": "scale", "value": 0.75 })).unwrap();
+            let effects = doc.clip_effects(clip).unwrap();
+            let scale = param(&effects, "motion", "scale");
+            assert_eq!(scale["keyframes"].as_array().unwrap().len(), if reverse { 2 } else { 3 }, "reversed {reverse}: {scale}");
+            assert_eq!(scale["value"].as_f64(), Some(0.75), "reversed {reverse}");
+            // the last tick shows the first of the media when reversed
+            let last = effects["sourceIn"].as_i64().unwrap() + if reverse { 0 } else { end - 1 };
+            assert_eq!(effects["mediaTime"], last, "reversed {reverse}");
+            let key = scale["keyframes"].as_array().unwrap().iter().find(|key| key["value"] == 0.75).unwrap();
+            assert_eq!(key["time"], last, "reversed {reverse}");
         }
     }
 

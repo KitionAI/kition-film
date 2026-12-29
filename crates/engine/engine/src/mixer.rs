@@ -1066,7 +1066,7 @@ fn clip_set(s: &mut Session, p: &Value) -> Result<Value> {
     let param = str_p(p, "param").unwrap_or("level").to_string();
     let v = f64_p(p, "value").ok_or_else(|| bad("clipMixer.set", "need `value`"))?;
     let kf = bool_p(p, "keyframe").unwrap_or(false);
-    let t = time_p(s, p, "").unwrap_or(s.playhead());
+    let (ph, asked) = (s.playhead(), time_p(s, p, ""));
     let seq_id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
     let key = format!("clipMixer:{}:{effect}:{param}", clip.0);
     if bool_p(p, "begin").unwrap_or(false) {
@@ -1075,7 +1075,7 @@ fn clip_set(s: &mut Session, p: &Value) -> Result<Value> {
     s.edit_merged("Audio Clip Mixer", &key, |pr, _| {
         let seq = pr.sequence_mut(seq_id).ok_or(EngineError::NoSequence)?;
         let (_, it) = seq.find_item_mut(clip).ok_or_else(|| bad("clipMixer.set", "no such clip"))?;
-        let mt = it.effect_time_at(t.clamp(it.start, it.end()));
+        let mt = it.key_time(ph, asked);
         let e = it.effect_mut(&effect).ok_or_else(|| bad("clipMixer.set", format!("the clip has no `{effect}` effect")))?;
         let par = e.param_mut(&param).ok_or_else(|| bad("clipMixer.set", format!("no parameter `{param}`")))?;
         let v = if param == "level" { v.clamp(FADER_MIN_DB, FADER_MAX_DB) } else { v.clamp(-1.0, 1.0) };

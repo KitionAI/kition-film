@@ -1833,3 +1833,124 @@ fn keys_on_a_held_clip_follow_the_playhead_unless_hold_filters_is_on() {
         }
     }
 }
+
+/// With the playhead at a clip's end its last tick is keyed, whichever command writes the key, and that is where
+/// the panels read the value. A parameter and the clip mixer of a clip that plays forward take the end itself when it
+/// is asked for, wherever the playhead is; a mask and a title's layer take the last tick, as all of them do on a
+/// reversed clip, whose end has no media time of its own.
+#[test]
+fn the_playhead_at_the_end_of_a_clip_keys_its_last_tick_from_every_command() {
+    use kition_film_project::Param;
+    type Write = fn(&mut Session, u64, Option<i64>);
+    type Keyed = fn(&TrackItem) -> &Param;
+    fn with(mut params: serde_json::Value, time: Option<i64>) -> serde_json::Value {
+        if let Some(time) = time {
+            params["time"] = json!(time);
+        }
+        params
+    }
+    fn layer(it: &TrackItem) -> usize {
+        kition_film_project::graphic::layer_indices(&it.effects)[0]
+    }
+    let routes: [(&str, serde_json::Value, Write, Keyed); 4] = [
+        (
+            "a parameter",
+            json!({"effect": "motion", "param": "scale"}),
+            |s, c, t| drop(s.execute("effect.setParam", with(json!({"clip": c, "effect": "motion", "param": "scale", "value": 0.5}), t)).unwrap()),
+            |it| it.effect("motion").unwrap().param("scale").unwrap(),
+        ),
+        (
+            "the clip mixer",
+            json!({"effect": "opacity", "param": "opacity"}),
+            |s, c, t| {
+                drop(s.execute("clipMixer.set", with(json!({"clip": c, "effect": "opacity", "param": "opacity", "value": 0.5}), t)).unwrap());
+            },
+            |it| it.effect("opacity").unwrap().param("opacity").unwrap(),
+        ),
+        (
+            "a mask's path",
+            json!({"effect": "opacity", "mask": 0, "param": "path"}),
+            |s, _, t| drop(s.execute("mask.translate", with(json!({"delta": [1, 0]}), t)).unwrap()),
+            |it| &it.effect("opacity").unwrap().masks[0].path,
+        ),
+        (
+            "a title's layer",
+            json!({"param": "rotation"}),
+            |s, c, t| drop(s.execute("graphics.set", with(json!({"clip": c, "props": {"rotation": 30}}), t)).unwrap()),
+            |it| it.effects[layer(it)].param("rotation").unwrap(),
+        ),
+    ];
+    for (name, animate, write, keyed) in routes {
+        for (reverse, asked) in [(false, false), (false, true), (true, false), (true, true)] {
+            let mut s = Session::default();
+            s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 0})).unwrap();
+            let c = if name == "a title's layer" {
+                s.execute("graphics.newText", json!({"time": 0})).unwrap()["clip"].as_u64().unwrap()
+            } else {
+                let matte = s.execute("item.newColorMatte", json!({"color": {"rgb": "#FF0000"}, "duration": 2 * TICKS_PER_SECOND})).unwrap();
+                s.execute("timeline.place", json!({"item": matte["item"], "time": 0})).unwrap();
+                v1(&s)[0].id.0
+            };
+            select(&mut s, &[c]);
+            if name == "a mask's path" {
+                s.execute("mask.add", json!({"clip": c, "effect": "opacity", "shape": "polygon", "center": [32, 18], "size": [20, 20]})).unwrap();
+            }
+            s.edit("Reverse", |p, st| {
+                let clip = p.sequence_mut(st.active_sequence.unwrap()).unwrap().find_item_mut(kition_film_project::ClipId(c)).unwrap().1;
+                clip.reverse = reverse;
+                Ok(())
+            })
+            .unwrap();
+            s.execute("clip.frameHoldOptions", json!({"holdOn": "in", "holdFilters": false})).unwrap();
+            let mut animate = animate.clone();
+            animate["clip"] = json!(c);
+            if name == "a title's layer" {
+                animate["effect"] = json!(layer(&clip(&s, c)));
+            }
+            s.set_playhead(Tick::ZERO);
+            s.execute("effect.toggleAnimation", animate).unwrap();
+
+            let before = clip(&s, c);
+            let end = before.end();
+            // a time that is asked for counts, and not where the playhead is
+            s.set_playhead(if asked { before.start } else { end });
+            write(&mut s, c, asked.then_some(end.0));
+            let after = clip(&s, c);
+            let first = before.source_in;
+            let very_end = asked && matches!(name, "a parameter" | "the clip mixer");
+            let wanted = if reverse { first } else { first + before.duration - Tick(i64::from(!very_end)) };
+            let label = format!("{name}, reversed {reverse}, asked for {asked}");
+            let mut keys: Vec<Tick> = keyed(&after).keyframes.iter().map(|key| key.time).collect();
+            keys.sort();
+            let mut both = vec![before.key_time(Tick::ZERO, None), wanted];
+            both.sort();
+            assert_eq!(keys, both, "{label}");
+            // The value there, read as the effect panel reads it with the playhead at the end.
+            let written = keyed(&after).keyframes.iter().find(|key| key.time == wanted).unwrap().value.clone();
+            if !very_end || reverse {
+                assert_eq!(keyed(&after).value_at(after.key_time(end, None)), written, "{label}");
+            }
+        }
+    }
+}
+
+/// A title that has a key on its last tick: a value set at a time past its end, or at the end, is that key's, so
+/// the title turns towards it all the way.
+#[test]
+fn a_time_past_the_end_of_a_title_sets_the_key_of_its_last_tick() {
+    for time in [2 * TICKS_PER_SECOND, 3 * TICKS_PER_SECOND] {
+        let mut s = Session::default();
+        s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 0})).unwrap();
+        let c = s.execute("graphics.newText", json!({"time": 0, "duration": 2 * TICKS_PER_SECOND})).unwrap()["clip"].as_u64().unwrap();
+        let layer = kition_film_project::graphic::layer_indices(&clip(&s, c).effects)[0];
+        let rotate = |by: f64, time: i64| json!({"clip": c, "props": {"rotation": by}, "time": time});
+        s.set_playhead(Tick::ZERO);
+        s.execute("effect.toggleAnimation", json!({"clip": c, "effect": layer, "param": "rotation"})).unwrap();
+        s.execute("graphics.set", rotate(0.0, 2 * TICKS_PER_SECOND - 1)).unwrap();
+        s.execute("graphics.set", rotate(90.0, time)).unwrap();
+        let after = clip(&s, c);
+        let keys: Vec<_> = after.effects[layer].param("rotation").unwrap().keyframes.iter().map(|k| (k.time, k.value.as_f64())).collect();
+        let first = after.source_in;
+        assert_eq!(keys, [(first, Some(0.0)), (first + Tick(2 * TICKS_PER_SECOND - 1), Some(90.0))], "{time}");
+    }
+}

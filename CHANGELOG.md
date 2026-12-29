@@ -9,7 +9,7 @@
   transitions join the sequences of the row to one another.
 - Keys you set on a held clip go where the playhead is, for effects, masks, titles and the clip
   mixer alike, and the effect panel shows the value there. With Hold Filters on they stay at the
-  held frame.
+  held frame. With the playhead at a clip's end each of them keys its last tick.
 - A locked track keeps its clips whole: titles, gain, speed, trims, frame hold, names, labels,
   groups and Clip Mixer passes wait until it is unlocked.
 - Make Offline tells an agent that the files stay on disk: they belong to the application.

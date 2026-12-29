@@ -178,7 +178,7 @@ fn target_effect(session: &Session, sequence: &Sequence, target: &Value) -> Resu
         let index = target.get("index").and_then(Value::as_u64).ok_or("need the effect's index")? as usize;
         let (_, item) = sequence.find_item(ClipId(clip)).ok_or_else(|| format!("no clip {clip}"))?;
         let effect = item.effects.get(index).ok_or_else(|| format!("clip {clip} has no effect {index}"))?.clone();
-        let time = item.effect_time_at(playhead.clamp(item.start, (item.end() - Tick(1)).max(item.start)));
+        let time = item.key_time(playhead, None);
         return Ok((effect, time));
     }
     if let Some(strip) = target.get("strip") {

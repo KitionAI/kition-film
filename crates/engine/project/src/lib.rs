@@ -742,6 +742,13 @@ impl TrackItem {
             None => self.source_time_at(t),
         }
     }
+    /// Media time of a key, and of the values shown for one: at `asked`, a time that may be the clip's very end
+    /// (as the last keyframe of a fade out), or else at `playhead`, which at the end is past the clip and stands
+    /// for its last tick. A reversed clip's end has no media time of its own, so it stands for the last tick too.
+    pub fn key_time(&self, playhead: Tick, asked: Option<Tick>) -> Tick {
+        let last = if asked.is_some() && !self.reverse { self.end() } else { self.end() - Tick(1) };
+        self.effect_time_at(asked.unwrap_or(playhead).clamp(self.start, last.max(self.start)))
+    }
     /// Media time at timeline time `t` ignoring any frame hold.
     pub fn moving_source_time_at(&self, t: Tick) -> Tick {
         let rel = t - self.start;

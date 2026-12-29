@@ -5,7 +5,10 @@ intent: >-
   The picture of a held clip stands still while its effects run on, unless Hold Filters is on. A key set
   on it, a nudge, a mask, a title's layer and the clip mixer act at the time under the playhead, and the
   effect panel shows the value there. The volume and the effects of a held sound run on the same way.
-  With Hold Filters on they all act at the held frame.
+  With Hold Filters on they all act at the held frame. With the playhead at a clip's end they all act at
+  its last tick, and the panel reads the value there. A time given at the end, or past it, is the very end
+  for an effect's parameter and the clip mixer on a clip that plays forward. It is the last tick for a mask and
+  a title's layer, and for all of them on a clip that plays backward.
 layer: gate
 source:
   kind: synthetic
@@ -17,11 +20,20 @@ steps:
       package: kition-film-engine
       filter: "keys_on_a_held_clip_follow_the_playhead_unless_hold_filters_is_on"
   - cargo-test:
+      package: kition-film-engine
+      filter: "the_playhead_at_the_end_of_a_clip_keys_its_last_tick_from_every_command"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_time_past_the_end_of_a_title_sets_the_key_of_its_last_tick"
+  - cargo-test:
       package: kition-film-render
       filter: "a_held_sound_keeps_its_keys_running_unless_hold_filters_is_on"
   - cargo-test:
       package: kition-film-kit
       filter: "a_held_clips_effects_show_the_value_under_the_playhead"
+  - cargo-test:
+      package: kition-film-kit
+      filter: "a_clips_effects_show_the_value_set_at_its_end"
 expected:
   - actual: out:cargo-test
     compare: exit

@@ -255,7 +255,7 @@ fn clip_item(s: &Session, clip: ClipId) -> Result<TrackItem> {
 }
 
 fn mt_at_playhead(s: &Session, it: &TrackItem) -> Tick {
-    it.effect_time_at(s.playhead().clamp(it.start, it.end() - Tick(1)))
+    it.key_time(s.playhead(), None)
 }
 
 /// Set preset controls `values` ({control id or name: value}) on `clip`, each as its own
@@ -789,7 +789,7 @@ fn set_char_style(s: &mut Session, p: &Value) -> Result<Value> {
     let (start, end) = (u64_p(p, "start").map(|v| v as usize), u64_p(p, "end").map(|v| v as usize));
     let runs = s.edit_sequence("Character Style", move |q, _, _| {
         let (_, it) = q.find_item_mut(clip).ok_or(kition_film_edit::EditError::NoItem(clip))?;
-        let mt = it.effect_time_at(tl.clamp(it.start, it.end() - Tick(1)));
+        let mt = it.key_time(tl, None);
         let e = &mut it.effects[ei];
         if e.effect != graphic::TEXT_LAYER {
             return Err(bad("graphics.setCharStyle", "the layer is not a text layer"));
