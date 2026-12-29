@@ -437,6 +437,61 @@ fn a_row_of_sequences_is_not_joined_to_the_title_before_it() {
     assert_eq!(layout(&s, TrackKind::Audio, 1), (vec![(0, 24), (24, 72)], vec![]));
 }
 
+/// Fills the sequence to the most tracks of `kind` it can have, all but the first locked.
+fn fill(s: &mut Session, kind: TrackKind) {
+    s.edit("Tracks", |p, st| {
+        let first = p.next_id;
+        p.next_id += 1000;
+        let tracks = p.sequence_mut(st.active_sequence.unwrap()).unwrap().tracks_mut(kind);
+        for n in tracks.len()..crate::sequence_tools::MAX_TRACKS {
+            let mut track = kition_film_project::Track::new(kition_film_project::TrackId(first + n as u64), kind, format!("Track {n}"));
+            track.locked = true;
+            tracks.push(track);
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Everything a row needs is known before its first edit: a row whose second sequence needs one track too
+/// many, or a locked one, is refused for that. The project has no room for another edit, so one that was
+/// tried would be refused for its ids instead.
+#[test]
+fn a_row_is_refused_before_its_first_edit() {
+    let row = |sources: &[ItemId; 2], method: &str, placement: &str| json!({"items": [sources[0].0, sources[1].0], "ordering": "selection", "method": method, "placement": placement});
+    let refused = |s: &mut Session, row: serde_json::Value| {
+        std::sync::Arc::make_mut(&mut s.project).next_id = kition_film_project::MAX_TOOL_ID + 1;
+        let tried = s.execute("marker.add", json!({"time": 0})).unwrap_err().to_string();
+        assert!(tried.contains("id space exhausted"), "{tried}");
+        let project = s.project.clone();
+        let refused = s.execute("clip.automateToSequence", row).unwrap_err().to_string();
+        assert!(std::sync::Arc::ptr_eq(&s.project, &project), "nothing is placed");
+        refused
+    };
+    for (kind, word) in [(TrackKind::Video, "video"), (TrackKind::Audio, "audio")] {
+        for method in ["insert", "overwrite"] {
+            let mut s = Session::default();
+            let sources = [layered(&mut s, 1), layered(&mut s, 2)];
+            new_sequence(&mut s, 24, 1);
+            fill(&mut s, kind);
+            s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
+            let refused = refused(&mut s, row(&sources, method, "sequentially"));
+            assert!(refused.contains(&format!("at most 999 {word} tracks")), "{method}: {refused}");
+        }
+    }
+    // An insert at each marker goes on consecutive tracks, and V2 is locked.
+    let mut s = Session::default();
+    let sources = [layered(&mut s, 1), layered(&mut s, 2)];
+    new_sequence(&mut s, 24, 2);
+    for second in [0, 4] {
+        s.execute("marker.add", json!({"time": second * SECOND})).unwrap();
+    }
+    s.execute("timeline.setTrack", json!({"track": "V2", "locked": true})).unwrap();
+    s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
+    let refused = refused(&mut s, row(&sources, "insert", "unnumberedMarkers"));
+    assert!(refused.contains("track is locked"), "{refused}");
+}
+
 /// A sequence whose further clips would need a track past the most a sequence has is refused, and nothing
 /// is placed.
 #[test]
@@ -445,18 +500,7 @@ fn a_sequence_placed_as_clips_keeps_to_the_most_tracks_a_sequence_has() {
         let mut s = Session::default();
         let source = layered(&mut s, 2);
         new_sequence(&mut s, 24, 1);
-        s.edit("Tracks", |p, st| {
-            let first = p.next_id;
-            p.next_id += 1000;
-            let tracks = p.sequence_mut(st.active_sequence.unwrap()).unwrap().tracks_mut(kind);
-            for n in tracks.len()..crate::sequence_tools::MAX_TRACKS {
-                let mut track = kition_film_project::Track::new(kition_film_project::TrackId(first + n as u64), kind, format!("{word} {n}"));
-                track.locked = true;
-                tracks.push(track);
-            }
-            Ok(())
-        })
-        .unwrap();
+        fill(&mut s, kind);
         s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
         let (project, undo) = (s.project.clone(), s.history.undo.len());
         let refused = s.execute("timeline.place", json!({"item": source.0, "track": "V1", "audioTrack": "A1", "time": 0})).unwrap_err().to_string();

@@ -1153,43 +1153,58 @@ pub(crate) fn automation_plan(s: &Session, p: &Value) -> Result<AutomationPlan> 
     Ok(AutomationPlan { plan, starts, vdest, adest, overlap })
 }
 
+/// The tracks (as indexes) every source of the row goes on, found before anything is written: each clip
+/// overlaps the one before it on every track they share, so they are looked for together
+/// ([`crate::commands::row_lanes`]). `opens`: a track the insert opens a gap on, which has room there.
+/// Refused when the row needs more tracks than a sequence has, or one of its tracks is locked.
+pub(crate) fn automation_tracks(s: &Session, plan: &AutomationPlan, opens: impl Fn(&kition_film_project::Track) -> bool) -> Result<[Vec<usize>; 2]> {
+    let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
+    let lanes = crate::commands::row_lanes(s, plan.plan.iter().zip(&plan.starts).map(|((id, range), at)| (*id, *range, *at)));
+    let mut out = [Vec::new(), Vec::new()];
+    for ((out, lanes), (kind, dest)) in out.iter_mut().zip(&lanes).zip([(TrackKind::Video, plan.vdest), (TrackKind::Audio, plan.adest)]) {
+        let tracks = q.tracks(kind);
+        let Some(first) = dest.and_then(|id| tracks.iter().position(|t| t.id == id)) else { continue };
+        *out = crate::commands::lane_tracks(tracks, first, lanes, &opens);
+        crate::commands::within_track_limit(kind, out.last().map_or(0, |last| last.saturating_add(1)), "clip.automateToSequence")?;
+        if out.iter().filter_map(|index| tracks.get(*index)).any(|track| track.locked) {
+            return Err(kition_film_edit::EditError::Locked.into());
+        }
+    }
+    Ok(out)
+}
+
 fn automate_to_sequence(s: &mut Session, p: &Value) -> Result<Value> {
-    let AutomationPlan { plan, starts, vdest, adest, overlap } = automation_plan(s, p)?;
+    let found = automation_plan(s, p)?;
     let method = str_p(p, "method").unwrap_or("insert");
     let placement = str_p(p, "placement").unwrap_or("sequentially");
     let rate = s.sequence_rate();
+    // An insert at each marker opens the tracks its clips go on; one insert for the row opens the tracks
+    // that follow sync and the destinations.
+    let marked = method == "insert" && placement == "unnumberedMarkers";
+    let gap = method == "insert" && !marked;
+    let dests: Vec<_> = [found.vdest, found.adest].into_iter().flatten().collect();
+    let opens = |t: &kition_film_project::Track| gap && !t.locked && (t.sync_lock || dests.contains(&t.id));
+    let tracks = automation_tracks(s, &found, |t| marked || opens(t))?;
+    let AutomationPlan { plan, starts, vdest, adest, overlap } = found;
     let history = crate::clip_ops::begin_history_group(s);
     // What an insert cuts in two: where the row begins, or at each marker.
-    let row = (method == "insert" && placement == "sequentially").then(|| s.project.clone());
+    let row = gap.then(|| s.project.clone());
     let mut cut = Vec::new();
     // insert: open room first (sync-locked / destination tracks ripple), then overwrite into it
-    if method == "insert" && placement == "sequentially" {
+    if gap {
         let first = starts.first().copied().ok_or_else(|| bad("clip.automateToSequence", "no placements"))?;
         let end = starts.iter().zip(&plan).map(|(a, (_, r))| *a + r.duration).max().unwrap_or(first);
         let len = end - first;
-        let dests: Vec<_> = [vdest, adest].into_iter().flatten().collect();
         s.edit_sequence("Automate to Sequence", |q, ctx, _| {
             let mut links = std::collections::HashMap::new();
             for t in q.video_tracks.iter_mut().chain(q.audio_tracks.iter_mut()) {
-                if !t.locked && (t.sync_lock || dests.contains(&t.id)) {
+                if opens(t) {
                     kition_film_edit::insert_track_gap(t, first, len, ctx, &mut links);
                 }
             }
             Ok(())
         })?;
     }
-    // The tracks of the whole row, found before the first clip goes in: each clip overlaps the one
-    // before it on every track they share. An insert at each marker opens the tracks it goes on.
-    let marked = method == "insert" && placement == "unnumberedMarkers";
-    let lanes = crate::commands::row_lanes(s, plan.iter().zip(&starts).map(|((id, range), at)| (*id, *range, *at)));
-    let tracks = {
-        let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
-        let on = |dest: Option<_>, tracks: &[kition_film_project::Track], lanes: &[Vec<TimeRange>]| {
-            let first = dest.and_then(|id| tracks.iter().position(|t| t.id == id));
-            first.map(|first| crate::commands::lane_tracks(tracks, first, lanes, |_| marked)).unwrap_or_default()
-        };
-        [on(vdest, &q.video_tracks, &lanes[0]), on(adest, &q.audio_tracks, &lanes[1])]
-    };
     let mut placed = Vec::new();
     let mut result: Result<()> = Ok(());
     for (k, ((id, r), at)) in plan.iter().zip(&starts).enumerate() {

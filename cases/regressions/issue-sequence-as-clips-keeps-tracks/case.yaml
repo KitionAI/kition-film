@@ -27,6 +27,9 @@ steps:
       filter: "nest_editing_tests::a_row_of_sequences_is_not_joined_to_the_title_before_it"
   - cargo-test:
       package: kition-film-engine
+      filter: "nest_editing_tests::a_row_is_refused_before_its_first_edit"
+  - cargo-test:
+      package: kition-film-engine
       filter: "nest_editing_tests::a_sequence_placed_as_clips_keeps_to_the_most_tracks_a_sequence_has"
   - cargo-test:
       package: kition-film-kit
