@@ -1577,11 +1577,19 @@ fn differences(a: &Value, b: &Value) -> Vec<String> {
     }
     fn short(v: &Value) -> String {
         let s = v.to_string();
-        if s.len() > 300 { format!("{}…", &s[..300]) } else { s }
+        s.char_indices().nth(300).map(|(end, _)| format!("{}…", &s[..end])).unwrap_or(s)
     }
     let mut out = Vec::new();
     walk(a, b, String::new(), &mut out);
     out
+}
+
+#[test]
+fn a_long_difference_in_any_script_is_cut_between_letters() {
+    let [a, b] = ["\u{5b57}", "\u{6587}"].map(|letter| json!({"name": letter.repeat(400)}));
+    let cut = |letter: &str| format!("\"{}…", letter.repeat(299));
+    assert_eq!(differences(&a, &b), [format!(".name: {} vs {}", cut("\u{5b57}"), cut("\u{6587}"))]);
+    assert_eq!(differences(&json!("a"), &json!("b")), [": \"a\" vs \"b\""]);
 }
 
 /// One random command of a wide mix: trims, ripple deletes, clips moved across tracks, New Bin

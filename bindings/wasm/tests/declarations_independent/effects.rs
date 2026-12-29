@@ -679,7 +679,7 @@ pub const ROWS: &[Row] = &[
         "mask path value/all keys topology; every other key, and the path value when there is a key, has its edge split, whatever its number of vertices; current evaluated path then requested corner; transform/source/time mapping; inverse eligibility",
         "selection,part,time,selectedMask",
         "path at time; topology and the handles beside the new vertex in the other keys and the path value",
-        "engine/src/masks.rs (move_vertex)",
+        "engine/src/masks.rs (add_vertex)",
     ),
     r(
         "mask.removeVertex",
@@ -688,7 +688,7 @@ pub const ROWS: &[Row] = &[
         "mask evaluated path at time length >3 eligibility; path value and every key topology; transform/source/time mapping/inverse eligibility even unused",
         "selection,part,time,selectedMask",
         "remove vertex from path value and every key with as many vertices as the current path, from the others only a vertex that splits an edge without bending it; the neighbours' handles where the vertex only split an edge",
-        "engine/src/masks.rs (add_vertex)",
+        "engine/src/masks.rs (remove_vertex)",
     ),
     r(
         "mask.track",
