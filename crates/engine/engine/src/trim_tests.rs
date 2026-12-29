@@ -115,7 +115,7 @@ fn dynamic_roll_forward_is_one_undo_step() {
 fn a_refused_call_leaves_a_played_trim_running() {
     let mut s = demo();
     s.execute("caption.newTrack", json!({})).unwrap();
-    s.execute("caption.add", json!({"track": "C1", "time": 0, "text": "kept"})).unwrap();
+    let caption = s.execute("caption.add", json!({"track": "C1", "time": 0, "text": "kept"})).unwrap()["caption"].clone();
     s.execute("caption.setTrack", json!({"track": "C1", "locked": true})).unwrap();
     let item = s.execute("item.newBarsAndTone", json!({"duration": 254_016_000_000_i64})).unwrap()["item"].clone();
     let placed = s.execute("timeline.place", json!({"item": item, "track": "A3", "time": 0})).unwrap();
@@ -147,6 +147,9 @@ fn a_refused_call_leaves_a_played_trim_running() {
     selected(&mut s, vec![sound], "clip.group", json!({}));
     selected(&mut s, vec![], "clip.speedDuration", json!({"clips": [sound.0], "speed": 2.0}));
     selected(&mut s, vec![], "caption.deleteTrack", json!({"track": "C1"}));
+    // what the command finds out itself while it runs: the caption is on a locked track, or there is none
+    selected(&mut s, vec![], "caption.setText", json!({"caption": caption, "text": "changed"}));
+    selected(&mut s, vec![], "caption.setText", json!({"caption": 999_999, "text": "changed"}));
     // the trim takes the place of what was undone before it, so there is nothing to redo
     selected(&mut s, vec![], "edit.redo", json!({}));
     // a clip named to a command that works on the selection
@@ -161,6 +164,24 @@ fn a_refused_call_leaves_a_played_trim_running() {
     s.execute("clip.group", json!({})).unwrap();
     assert_eq!(s.history.undo.len(), undo + 2, "the trim, then the group");
     assert!(s.trim_play.dynamic.is_none());
+}
+
+/// The trim that a refused call leaves is still one step when the person ends it.
+#[test]
+fn a_played_trim_is_one_step_after_a_refused_call() {
+    let mut s = demo();
+    let (left, _) = select_first_cut(&mut s, "roll");
+    s.execute("trim.shuttle", json!({"direction": "forward", "clock": 0})).unwrap();
+    s.execute("trim.tick", json!({"clock": 500})).unwrap();
+    let undo = s.history.undo.len();
+    for clips in [vec![], vec![ClipId(left)]] {
+        s.state.selection = clips;
+        for command in ["clip.group", "edit.cut"] {
+            s.execute(command, json!({"clip": left})).expect_err(command);
+        }
+    }
+    let stopped = s.execute("trim.shuttleStop", json!({"clock": 500})).unwrap();
+    assert_eq!((&stopped["committed"], s.history.undo.len()), (&json!(true), undo + 1));
 }
 
 /// Undo with no step before the trim takes the trim back: it is a step once the call has settled it.

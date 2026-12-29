@@ -1018,14 +1018,15 @@ impl Session {
         // trim's history step is replicated with this command instead of being missed.
         // A scratch copy (a preview) never replicates.
         let history_before = (self.exec_depth == 0 && !self.scratch).then(|| self.history.mark());
-        // A trim being played becomes a step of its own for the command that follows. It is asked with the trim
-        // settled (which makes an undo available) whether that command can run: a refused call leaves the trim,
-        // the steps and the project as they were.
+        // A trim being played becomes a step of its own for the command that follows, which finds it settled
+        // (that makes an undo available). A call that is refused, or that fails with the project as it was,
+        // leaves the trim, the steps and the project as they were.
         let playing = (self.exec_depth == 0 && spec.journal && self.trim_play.active())
             .then(|| (self.history.clone(), self.trim_play.clone(), self.state.trim_shift));
         if playing.is_some() {
             self.settle_trim_playback(id)?;
         }
+        let settled = playing.is_some().then(|| self.project.clone());
         if let Some(refused) = self.refusal(spec, &params) {
             if let Some(playing) = playing {
                 (self.history, self.trim_play, self.state.trim_shift) = playing;
@@ -1045,6 +1046,12 @@ impl Session {
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (spec.run)(self, &params)))
             .unwrap_or_else(|_| Err(EngineError::Other(format!("internal error in `{id}`; the command did not complete"))));
         self.exec_depth -= 1;
+        if r.is_err()
+            && let (Some(playing), Some(settled)) = (playing, settled)
+            && Arc::ptr_eq(&self.project, &settled)
+        {
+            (self.history, self.trim_play, self.state.trim_shift) = playing;
+        }
         if editing_context != (self.epoch, self.state.active_sequence) {
             self.left_editing_context();
             // A command can switch tabs without a project edit. A temporary call context

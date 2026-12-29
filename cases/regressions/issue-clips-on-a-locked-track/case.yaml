@@ -49,6 +49,9 @@ steps:
       filter: "a_refused_call_leaves_a_played_trim_running"
   - cargo-test:
       package: kition-film-engine
+      filter: "a_played_trim_is_one_step_after_a_refused_call"
+  - cargo-test:
+      package: kition-film-engine
       filter: "undo_takes_back_a_played_trim_when_there_is_no_other_step"
   - cargo-test:
       package: kition-film-engine
