@@ -144,7 +144,7 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     }
     // The track the first sound goes on, and the first picture of a sequence that goes as its clips. The
     // source's further tracks go after it (commands.rs, `lane_tracks`): on the next ones when each clip
-    // is inserted, else on tracks with room.
+    // is inserted (`opens`), else on tracks with room.
     let marked = params.get("placement").and_then(Value::as_str) == Some("unnumberedMarkers");
     let opens = insert && (!automated || marked);
     let targeting = session.targeting();
@@ -157,14 +157,15 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         ("track", &q.video_tracks, first(&q.video_tracks, &["track"], targeting.video_dest).filter(|_| copies)),
         ("audioTrack", &q.audio_tracks, first(&q.audio_tracks, &["audioTrack", "track"], targeting.audio_dest)),
     ] {
-        further.extend(first.filter(|_| !opens && params.get(key).and_then(Value::as_str) != Some("auto")).map(|first| (tracks, first + 1)));
+        further.extend(first.filter(|_| params.get(key).and_then(Value::as_str) != Some("auto")).map(|first| (tracks, first + 1)));
     }
     // Execution on a scratch session is bounded by the command's own validation.
     // Unlock only for layout discovery, so a newly locked recipient is retained. A lock past the
     // first track sends a further one of the source to another: it stays.
     let mut preview = session.scratch();
     if let Some(q) = std::sync::Arc::make_mut(&mut preview.project).sequence_mut(seq) {
-        let looked: BTreeSet<_> = further.iter().flat_map(|(tracks, next)| tracks.iter().skip(*next)).map(|track| track.id).collect();
+        let looked: BTreeSet<_> =
+            further.iter().filter(|_| !opens).flat_map(|(tracks, next)| tracks.iter().skip(*next)).map(|track| track.id).collect();
         for track in q.all_tracks_mut() {
             let auto = if track.kind == TrackKind::Video { "track" } else { "audioTrack" };
             if params.get(auto).and_then(Value::as_str) != Some("auto") && !looked.contains(&track.id) {
@@ -212,15 +213,16 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     let adds = |kind| placed.iter().any(|(id, _)| q.track(*id).is_none() && after.and_then(|q| q.track(*id)).is_some_and(|t| t.kind == kind));
     let adds_audio = adds(TrackKind::Audio);
     // The tracks a source's further ones looked at, in the order they are in: to the last one of them, or
-    // all of those past the first when one is added.
+    // all of those past the first when one is added. An insert goes on the next ones, whatever is there.
     for (tracks, next) in further {
         let added = tracks.first().is_some_and(|track| adds(track.kind));
         let last = tracks.iter().rposition(|track| targets.contains(&track.id)).map_or(next, |last| last + 1);
         let looked = tracks.get(next..if added { tracks.len() } else { last }).unwrap_or_default();
-        if let Some(track) = looked.first() {
+        // Where a track is added, one that comes to be there takes its place.
+        if let Some(track) = tracks.first().filter(|_| added || !looked.is_empty()) {
             answer.premises.push(leaf(json!(seq.0), &[if track.kind == TrackKind::Video { "~videoTrackOrder" } else { "~audioTrackOrder" }]));
         }
-        for track in looked {
+        for track in looked.iter().filter(|_| !opens) {
             answer.premises.push(leaf(json!(track.id.0), &["props.locked", "~editEdges"]));
         }
     }

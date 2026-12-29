@@ -287,3 +287,41 @@ async fn an_insert_rests_on_the_clips_its_gap_cuts_on_other_tracks() {
     assert_eq!(track(&after, "V1")["clips"].as_array().unwrap().len(), 5, "the clip at 2.25 s is two: {after}");
     f.shutdown().await;
 }
+
+/// `timeline.place` of two sounds on A1 puts the second on A2: refused after another deleted A2, as the sequence
+/// would get a new track for it, and applied after another renamed a clip.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_place_of_two_sounds_rests_on_the_track_after_the_one_it_names() {
+    use kition_film_kit::FilmDocument;
+    use kition_kit::KitDocument;
+    let mut doc = FilmDocument::open(FILE, &project(1)).unwrap();
+    let sounds = |doc: &FilmDocument| doc.inspect().unwrap()["sequence"]["audio"].as_array().unwrap().len();
+    while sounds(&doc) > 2 {
+        doc.execute("sequence.deleteTracks", json!({ "audio": "A3" })).unwrap();
+    }
+    assert_eq!(sounds(&doc), 2);
+    let recording = doc.execute("item.newBarsAndTone", json!({ "duration": SECOND })).unwrap()["item"].clone();
+    doc.execute("clip.audioChannels", json!({ "id": recording, "format": "mono", "clips": [[0], [1]] })).unwrap();
+    let bytes = doc.save(None).unwrap();
+    for insert in [false, true] {
+        let f = Fixture::from_bytes(&bytes, Default::default());
+        let (details, basis) = read(&f).await;
+        let sequence = sequence_id(&details);
+        let clip = number(&track(&details, "V1")["clips"][0]["id"]);
+        let params = json!({ "item": item_id(&recording), "track": track(&details, "A1")["id"], "start": 5, "insert": insert });
+        let step = json!([{ "command": "timeline.place", "params": params }]);
+
+        f.colleague(&[("sequence.deleteTracks", json!({ "audio": "A2" }))]);
+        refused_naming(&f, &basis, step.clone(), format!("sequence:{}", sequence.0)).await;
+
+        let (_, basis) = read(&f).await;
+        rename_clip(&f, sequence, clip, "Theirs");
+        f.ok("run", json!({ "basis": basis, "steps": step })).await;
+        assert_eq!(clip_name_on_disk(&f, clip), "Theirs");
+        let (after, _) = read(&f).await;
+        for label in ["A1", "A2"] {
+            assert_eq!(track(&after, label)["clips"].as_array().unwrap().len(), 1, "{label}: {after}");
+        }
+        f.shutdown().await;
+    }
+}

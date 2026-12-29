@@ -533,13 +533,33 @@ fn a_named_track_for_a_sequence_as_clips_rests_on_the_tracks_past_it() {
         let edges: Vec<_> = tracks.iter().map(|track| has(track, "~editEdges") && has(track, "props.locked")).collect();
         let on: Vec<_> = tracks.iter().map(|track| under.within.iter().any(|window| window.parent == *track)).collect();
         // Which of the free tracks is the next one: moving another in front of it changes where the clip goes.
-        assert_eq!(has(&json!(seq), "~videoTrackOrder"), !insert, "the order of the tracks looked at");
+        assert!(has(&json!(seq), "~videoTrackOrder"), "the order of the tracks it goes on to use, insert: {insert}");
         (edges, on)
     };
     assert_eq!(looked(&doc, false), (vec![false, true, true, false], vec![true, false, true, false]), "past the clip on V2");
     assert_eq!(looked(&doc, true).1, [true, true, false, false], "an insert opens the track above");
     doc.execute("timeline.setTrack", json!({"track":"V3","locked":true})).unwrap();
     assert_eq!(looked(&doc, false), (vec![false, true, true, true], vec![true, false, false, true]), "past the locked V3");
+}
+
+/// An insert of two sounds goes on the track named and the one after it, whatever is there: which one that
+/// is depends on the order of the tracks. One sound goes on the track named alone.
+#[test]
+fn an_insert_of_several_sounds_rests_on_the_order_of_the_tracks_it_goes_on() {
+    const SECOND: i64 = kition_media_time::TICKS_PER_SECOND;
+    let mut doc = FilmDocument::create("Placement.kfilm", 64, 36).unwrap();
+    let seq = doc.execute("sequence.new", json!({"width":64,"height":36,"fps":24,"video":1,"audio":4})).unwrap()["sequence"].clone();
+    let source = |doc: &mut FilmDocument| doc.execute("item.newBarsAndTone", json!({"duration":SECOND})).unwrap()["item"].clone();
+    let (voice, pair) = (source(&mut doc), source(&mut doc));
+    doc.execute("clip.audioChannels", json!({"id":pair,"format":"mono","clips":[[0],[1]]})).unwrap();
+    for (item, sounds) in [(&voice, 1), (&pair, 2)] {
+        for insert in [false, true] {
+            let p = json!({"item":item,"track":"V1","audioTrack":"A2","time":0,"insert":insert});
+            let under = doc.under("timeline.place", &p).unwrap().unwrap();
+            let order = |need: &Premise| need.id == seq && need.fields.as_ref().is_some_and(|f| f.iter().any(|f| f == "~audioTrackOrder"));
+            assert_eq!(under.premises.iter().any(order), sounds == 2, "{sounds} sounds, insert: {insert}");
+        }
+    }
 }
 
 /// An insert on V1 and A1 opens its gap on every sync-locked track: V2 loses a dissolve to it, and A2

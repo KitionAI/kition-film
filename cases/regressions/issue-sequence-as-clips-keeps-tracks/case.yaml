@@ -5,10 +5,11 @@ intent: >-
   A sequence placed as its individual clips overwrites the chosen track alone. Its further pictures go on the
   next tracks above that are not locked and have room for them, and its further sounds below, or on new
   tracks, in their order and with their transitions: a title and a voice-over on the tracks next to the
-  chosen ones stay whole. What the placement rests on holds the tracks it looked at and their order, an
-  insert opens its gap on the tracks it goes on, and a sequence that would need more tracks than one can
-  have is refused before anything is placed. Sequences set in a row go on tracks with room for all of them,
-  overlap there, and are joined by transitions where two of them meet, unless one brings a fade of its own.
+  chosen ones stay whole. What the placement rests on holds the tracks it looked at and their order. An
+  insert opens its gap on the tracks it goes on, and rests on their order too. A sequence that would need
+  more tracks than one can have is refused before anything is placed. Sequences set in a row go on tracks
+  with room for all of them, overlap there, and are joined by transitions where one ends at the start of the
+  next, unless one brings a fade of its own.
 layer: gate
 source:
   kind: synthetic
@@ -44,6 +45,14 @@ steps:
       package: kition-film-kit
       test: declarations_independent
       filter: "placement_compare::a_named_track_for_a_sequence_as_clips_rests_on_the_tracks_past_it"
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "placement_compare::an_insert_of_several_sounds_rests_on_the_order_of_the_tracks_it_goes_on"
+  - cargo-test:
+      package: kition-film
+      test: agent_premises
+      filter: "a_place_of_two_sounds_rests_on_the_track_after_the_one_it_names"
 expected:
   - actual: out:cargo-test
     compare: exit
