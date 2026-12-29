@@ -1013,6 +1013,7 @@ impl Session {
             }
             return Err(e);
         }
+        commands::refuse_unread(id, &params)?;
         let editing_context = (self.epoch, self.state.active_sequence);
         // Reopening the active tab can move the target from a selected title to the one under
         // the playhead. Graphics commands can explicitly select layers on a new title.

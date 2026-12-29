@@ -480,6 +480,50 @@ fn a_lock_is_asked_of_the_clips_a_command_changes() {
     }
 }
 
+/// A command that works on what is selected takes no clip: naming one on an open track neither opens the lock of
+/// the selected one nor changes the wrong clip.
+#[test]
+fn a_command_of_the_selection_refuses_a_clip_named_in_its_call() {
+    for locked in [true, false] {
+        // the title is selected, and the call names one on another track
+        let (mut s, clip, track) = title();
+        let made = s.execute("graphics.newText", json!({"text": "Another", "newClip": true})).unwrap();
+        let other = made["clip"].as_u64().unwrap();
+        s.execute("timeline.select", json!({"clips": [clip]})).unwrap();
+        s.execute("graphics.selectLayer", json!({"clip": clip, "layers": [0]})).unwrap();
+        let on = s.active_sequence().unwrap().find_item(ClipId(other)).unwrap().0.0;
+        assert_ne!(on, track, "the titles are on two tracks");
+        s.execute("timeline.setTrack", json!({"track": track, "locked": locked})).unwrap();
+        for command in [
+            "graphics.fontSizeUp",
+            "graphics.leadingDown5",
+            "graphics.alignTextRight",
+            "graphics.nudgeLeft",
+            "timeline.nudgeRight",
+            "timeline.nudgeUp",
+            "timeline.slipLeft",
+            "timeline.slideRight5",
+            "clip.volumeUp",
+            "clip.nudgeVolumeDown3",
+            "clip.group",
+            "clip.ungroup",
+            "clip.scaleToFrameSize",
+            "edit.cut",
+            "edit.copy",
+        ] {
+            for params in [json!({"clip": other}), json!({"clips": [other]})] {
+                let (kept, undo, copied) = (kdm_model::file::encode(&s.project), s.history.undo.len(), s.state.clipboard.len());
+                let why = s.execute(command, params).expect_err(command).to_string();
+                assert!(why.contains("takes no parameters, not `clip"), "{command}: {why}");
+                assert!(kdm_model::file::encode(&s.project) == kept, "{command} changed the film");
+                assert_eq!((s.history.undo.len(), s.state.clipboard.len()), (undo, copied), "{command}");
+            }
+        }
+        // without it, the selected title is changed when its track is open
+        assert_eq!(s.execute("graphics.fontSizeUp", json!({"clip": null})).is_ok(), !locked);
+    }
+}
+
 /// Scaling the Motion of a sequence with its frame size changes the clips of every video track: a locked
 /// one in the way is named, and nothing changes, the size neither.
 #[test]

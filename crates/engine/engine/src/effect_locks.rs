@@ -21,6 +21,8 @@ const LAYER_COMMANDS: [&str; 7] =
 impl Session {
     /// Locked tracks that the command would delete or whose clips it would change.
     pub fn clip_locks(&self, command: &str, params: &Value) -> Vec<TrackId> {
+        // asked of the clips the command changes: what is selected, for one that takes no parameter
+        let params = if crate::commands::takes_the_selection(command) { &Value::Null } else { params };
         match command {
             "sequence.deleteTrack" | "sequence.deleteTracks" => return self.locked_deletions(command, params),
             "file.replaceFonts" => return crate::graphic_presets::locked_font_uses(self, params),

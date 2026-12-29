@@ -277,6 +277,43 @@ pub(crate) fn settle_tick_params(spec: &CommandSpec, params: &Value) -> Result<(
     Ok(())
 }
 
+/// Families of commands that work on what is selected and take no parameter, as the keyboard and the menus run them.
+const OF_THE_SELECTION: [&str; 16] = [
+    "clip.group",
+    "clip.nudgeVolume",
+    "clip.scaleToFrameSize",
+    "clip.ungroup",
+    "clip.volume",
+    "edit.copy",
+    "edit.cut",
+    "edit.duplicate",
+    "graphics.alignText",
+    "graphics.fontSize",
+    "graphics.leading",
+    "graphics.nudge",
+    "marker.markSelection",
+    "timeline.nudge",
+    "timeline.slide",
+    "timeline.slip",
+];
+
+/// Whether `command` works on what is selected, whatever a call names.
+pub(crate) fn takes_the_selection(command: &str) -> bool {
+    OF_THE_SELECTION.iter().any(|family| command.starts_with(family)) && find(command).is_some_and(|spec| spec.params == "{}")
+}
+
+/// Refuses a parameter given to a command that works on what is selected: a clip or a layer named there is not
+/// the one that would change.
+pub(crate) fn refuse_unread(command: &str, params: &Value) -> Result<()> {
+    let given = params.as_object().and_then(|object| object.iter().find(|(_, value)| !value.is_null()));
+    match given {
+        Some((key, _)) if takes_the_selection(command) => {
+            Err(bad(command, format!("takes no parameters, not `{key}`: it works on what is selected, so select that first")))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Parse a time from params with `prefix`: the time itself (`kdm.Tick`, ticks; `time` without a
 /// prefix, `start` and `end` for those prefixes, `<prefix>Time` for others), or the sequence's
 /// `frame` or `timecode` there.
