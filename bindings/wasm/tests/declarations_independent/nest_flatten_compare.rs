@@ -1,6 +1,6 @@
 //! commands.rs (nest to list_effects) and multicam.rs (flatten to Recorder): copied clip material,
 //! camera routing, searched free lanes and overwritten destinations are inputs.
-use super::{attributes_replace_compare::operands, sync_compare::normalized};
+use super::{attributes_replace_compare::operands, source_inputs_compare::dimensions, sync_compare::normalized};
 use kition_film_engine::project::{ClipId, ItemId, Project, TrackKind};
 use kition_film_kit::FilmDocument;
 use kition_kit::{KitDocument, Premise, Under};
@@ -97,6 +97,14 @@ fn expected(project: &Project, seq: u64, command: &str, selected: &[u64], linked
                 want.premises.push(leaf(track.id.0, &["props.enabled", "props.muted", "props.mixer", "volume"]));
             }
             want.premises.extend(track.items.iter().map(|clip| Premise::on(json!(clip.id.0))));
+            // multicam.rs flatten: a mask goes only into a camera whose picture has the size of the
+            // camera sequence, and only a camera that shows in the clip is copied.
+            if owner.kind == TrackKind::Video && outer.effects.iter().any(|effect| !effect.masks.is_empty()) {
+                let (from, to) = (outer.source_in, outer.source_out());
+                for camera in track.items.iter().filter(|camera| camera.start < to && from < camera.end()) {
+                    dimensions(project, seq, camera.item, &mut want);
+                }
+            }
         }
     }
     for track in q.all_tracks().filter(|track| destinations.contains(&track.id)) {
@@ -179,7 +187,10 @@ fn flattening_a_masked_clip_rests_on_the_size_of_its_cameras() {
         if masked {
             doc.execute("mask.add", json!({"clip":clip,"shape":"rectangle"})).unwrap();
         }
-        let under = normalized(doc.under("clip.multicamFlatten", &json!({"clips":[clip]})).unwrap().unwrap());
+        let p = json!({"clips":[clip]});
+        let under = normalized(doc.under("clip.multicamFlatten", &p).unwrap().unwrap());
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+        assert_eq!(under, normalized(expected(&project, seq, "clip.multicamFlatten", &[], false, &p)), "with a mask: {masked}");
         let held = |item: &Value| {
             let of_item = under.premises.iter().filter(|premise| premise.id == *item);
             of_item.filter(|premise| premise.fields.as_ref().is_none_or(|fields| size.iter().any(|field| fields.contains(field)))).count()
