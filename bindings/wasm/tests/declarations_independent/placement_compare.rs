@@ -3,7 +3,7 @@
 //! Placement consumes source profiles and a destination layout, including free
 //! lane searches, stream expansion, overwritten material and insert suffixes.
 use super::sync_compare::normalized;
-use kition_film_engine::project::{ItemId, ItemKind, Project, Sequence};
+use kition_film_engine::project::{ItemId, ItemKind, MarkerKind, Project, Sequence};
 use kition_film_kit::FilmDocument;
 use kition_kit::{KitDocument, Premise, TimeSpan, Under, Within};
 use serde_json::{Value, json};
@@ -190,7 +190,9 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
     // Zero overlap and explicit order make the independent automation layout
     // unambiguous. Source durations still need the sequence's frame snapping.
     let starts = if automated && p["placement"] == "unnumberedMarkers" {
-        let mut at = q.markers.iter().map(|marker| q.settings.frame_rate.snap(marker.start).0).collect::<Vec<_>>();
+        // project_tools.rs (automation_plan): the unnumbered markers are the comment markers without a name.
+        let unnumbered = q.markers.iter().filter(|marker| marker.name.is_empty() && marker.kind == MarkerKind::Comment);
+        let mut at = unnumbered.map(|marker| q.settings.frame_rate.snap(marker.start).0).collect::<Vec<_>>();
         at.sort_unstable();
         at.truncate(ids.len());
         at
@@ -616,6 +618,8 @@ fn an_insert_at_each_marker_rests_on_the_clips_it_really_cuts() {
     for time in [0, 3 * SECOND] {
         doc.execute("marker.add", json!({"time":time})).unwrap();
     }
+    // a marker with a name is not one a clip goes to
+    doc.execute("marker.add", json!({"time":SECOND * 3 / 4,"name":"Laugh"})).unwrap();
     let p = json!({"items":items,"ordering":"selection","placement":"unnumberedMarkers","method":"insert","overlap":0,"videoTransition":false,"audioTransition":false});
     let under = normalized(doc.under("clip.automateToSequence", &p).unwrap().unwrap());
     let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
