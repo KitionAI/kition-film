@@ -255,3 +255,21 @@ fn font_replacement_compares_the_locked_tracks_that_use_the_font() {
     assert_eq!(normalized(doc.under("file.replaceFonts", &other).unwrap().unwrap()), unused);
     assert!(doc.execute("file.replaceFonts", swap).is_err());
 }
+
+// regressions/issue-clips-on-a-locked-track
+/// The style of a caption track is refused by the lock of that track, so the lock is a premise while it is on,
+/// and the lock of another caption track is none.
+#[test]
+fn a_caption_style_compares_the_lock_of_its_track() {
+    let mut doc = FilmDocument::create("Edit.kfilm", 64, 36).unwrap();
+    let sequence = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
+    let [styled, other] = [(); 2].map(|()| doc.execute("caption.newTrack", json!({})).unwrap()["track"].as_u64().unwrap());
+    let p = json!({"track":styled,"fontSize":40});
+    let mut want = doc.under("caption.setStyle", &p).unwrap().unwrap();
+    doc.execute("caption.setTrack", json!({"track":other,"locked":true})).unwrap();
+    assert_eq!(normalized(doc.under("caption.setStyle", &p).unwrap().unwrap()), normalized(want.clone()));
+    doc.execute("caption.setTrack", json!({"track":styled,"locked":true})).unwrap();
+    want.premises.push(leaf(json!(sequence), [format!("sequence.captionTracks[id={styled}].locked")]));
+    assert_eq!(normalized(doc.under("caption.setStyle", &p).unwrap().unwrap()), normalized(want));
+    assert!(doc.execute("caption.setStyle", p).is_err());
+}

@@ -587,3 +587,30 @@ fn replacing_a_font_waits_for_locked_tracks() {
     s.execute("caption.setTrack", json!({"track": "C1", "locked": false})).unwrap();
     assert_eq!(s.execute("file.replaceFonts", swap.clone()).unwrap(), json!({"replaced": 2}));
 }
+
+/// The style of a locked caption track stays, all of it and each part, and the refusal names the track. Another
+/// caption track takes its style, and an unlocked one too.
+#[test]
+fn a_locked_caption_track_keeps_its_style() {
+    let (mut s, _, _) = title();
+    let empty = s.active_sequence().unwrap().caption_tracks.len();
+    for _ in 0..2 {
+        s.execute("caption.newTrack", json!({})).unwrap();
+    }
+    let [styled, other] = [1, 2].map(|more| format!("C{}", empty + more));
+    s.execute("caption.setStyle", json!({"track": styled, "fontSize": 40})).unwrap();
+    s.execute("caption.setTrack", json!({"track": styled, "locked": true})).unwrap();
+    for params in [json!({"track": styled, "fontSize": 60}), json!({"track": styled, "reset": true}), json!({"track": styled})] {
+        let (kept, undo) = (kdm_model::file::encode(&s.project), s.history.undo.len());
+        let why = s.execute("caption.setStyle", params).unwrap_err().to_string();
+        assert!(why.contains(&format!("locked tracks: {styled}; unlock")), "{why}");
+        assert!(kdm_model::file::encode(&s.project) == kept);
+        assert_eq!(s.history.undo.len(), undo);
+    }
+    let sizes = |s: &Session| s.active_sequence().unwrap().caption_tracks[empty..].iter().map(|track| track.style.size).collect::<Vec<_>>();
+    s.execute("caption.setStyle", json!({"track": other, "fontSize": 50})).unwrap();
+    assert_eq!(sizes(&s), [40.0, 50.0]);
+    s.execute("caption.setTrack", json!({"track": styled, "locked": false})).unwrap();
+    s.execute("caption.setStyle", json!({"track": styled, "fontSize": 60})).unwrap();
+    assert_eq!(sizes(&s), [60.0, 50.0]);
+}

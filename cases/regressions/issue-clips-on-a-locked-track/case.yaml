@@ -10,7 +10,7 @@ intent: >-
   same commands work. The lock is asked of the clips the command changes, whatever else the call names. A
   keyboard command that works on what is selected refuses a clip named in its call. A
   frame size that scales Motion, and Replace Fonts, go over whole sequences: they name the locked tracks
-  they would change, and change nothing.
+  they would change, and change nothing. A locked caption track keeps its style the same way.
 layer: gate
 source:
   kind: synthetic
@@ -45,6 +45,13 @@ steps:
   - cargo-test:
       package: kition-film-engine
       filter: "replacing_a_font_waits_for_locked_tracks"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_locked_caption_track_keeps_its_style"
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "a_caption_style_compares_the_lock_of_its_track"
   - cargo-test:
       package: kition-film-edit
       filter: "a_locked_track_is_in_the_way_when_its_motion_changes"
