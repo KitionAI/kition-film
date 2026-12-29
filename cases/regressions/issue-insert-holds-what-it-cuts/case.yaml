@@ -40,6 +40,12 @@ steps:
   - cargo-test:
       package: kition-film-kit
       filter: "the_facts_of_one_object_come_together_whatever_the_number_of_objects"
+  - cargo-test:
+      package: kition-film-kit
+      filter: "premises_stated_alike_are_there_once_whatever_their_number"
+  - cargo-test:
+      package: kition-film-kit
+      filter: "an_insert_before_very_many_clips_says_what_it_rests_on_at_once"
 expected:
   - actual: out:cargo-test
     compare: exit

@@ -13,6 +13,7 @@
 //! position; a marker or a caption, which has no tool id, on its sequence's markers or captions.
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 
 use kition_film_engine::{EngineError, Session};
 use kition_kit::{Premise, Under};
@@ -165,15 +166,19 @@ pub(crate) fn under(doc: &FilmDocument, command: &str, params: &Value) -> Option
     Some(Ok(merged(std::iter::once(under).chain(recorded.read))))
 }
 
-/// One answer holding what each of `unders` holds.
+/// One answer holding what each of `unders` holds. A premise two of them state alike is there once, where it
+/// was first: looked up by its object, since an insert before a long timeline states one for every clip.
 fn merged(unders: impl IntoIterator<Item = Under>) -> Under {
     let mut out = Under::default();
+    let mut of: HashMap<Value, Vec<usize>> = HashMap::new();
     for under in unders {
         out.objects.extend(under.objects);
         out.within.extend(under.within);
         out.orders.extend(under.orders);
         for premise in under.premises {
-            if !out.premises.contains(&premise) {
+            let stated = of.entry(premise.id.clone()).or_default();
+            if !stated.iter().any(|index| out.premises.get(*index) == Some(&premise)) {
+                stated.push(out.premises.len());
                 out.premises.push(premise);
             }
         }
@@ -269,5 +274,58 @@ mod tests {
         let mut ids = Vec::new();
         typed_ids(&json!({"clip": "clip:9", "to": {"track": "track:4"}, "label": "clip:x", "n": 3}), &mut ids);
         assert_eq!(ids, vec![("clip".to_owned(), 9), ("track".to_owned(), 4)]);
+    }
+
+    /// What the engine commands of one call rest on comes together in one pass: a premise they state alike
+    /// is there once, where it was first, and one that differs on the same object stays beside it.
+    #[test]
+    fn premises_stated_alike_are_there_once_whatever_their_number() {
+        const OBJECTS: u64 = 200_000;
+        let on = |id: u64, field: &str| Premise::on(json!(id)).fields([field]).positions(Vec::<String>::new());
+        let under = |premises: Vec<Premise>| Under { premises, ..Default::default() };
+        let first: Vec<_> = (0..OBJECTS).map(|id| on(id, "start")).collect();
+        let mut more = first.clone();
+        more.extend([on(7, "name"), on(7, "name"), Premise::on(json!("project"))]);
+        let began = std::time::Instant::now();
+        let merged = merged([under(first.clone()), under(more)]).premises;
+        assert!(began.elapsed() < std::time::Duration::from_secs(5), "{:?} for {OBJECTS} objects", began.elapsed());
+        let (all, rest) = merged.split_at(first.len());
+        assert!(all == first, "each once, in the order they were first stated");
+        assert_eq!(rest, [on(7, "name"), Premise::on(json!("project"))]);
+    }
+
+    /// The whole of a call: what an agent's insert before a long timeline rests on, every clip it moves once
+    /// by its tool id, comes in a few seconds.
+    #[test]
+    fn an_insert_before_very_many_clips_says_what_it_rests_on_at_once() {
+        const CLIPS: usize = 20_000;
+        const SECOND: i64 = kition_film_engine::time::TICKS_PER_SECOND;
+        use kition_kit::KitDocument;
+        let mut doc = FilmDocument::create("Long.kfilm", 320, 180).unwrap();
+        let matte = doc.execute("item.newColorMatte", json!({"color": {"rgb": "#FF0000"}, "duration": SECOND})).unwrap()["item"].clone();
+        let placed = doc.execute("timeline.place", json!({"item": matte, "track": "V1", "time": SECOND})).unwrap()["clips"][0].clone();
+        let clip = kition_film_engine::project::ClipId(placed.as_u64().unwrap());
+        let sequence = doc.session.state.active_sequence.unwrap();
+        let project = std::sync::Arc::make_mut(&mut doc.session.project);
+        let next = project.next_id;
+        project.next_id += CLIPS as u64;
+        let track = project.sequence_mut(sequence).unwrap().video_tracks.first_mut().unwrap();
+        let model = track.items.iter().find(|item| item.id == clip).unwrap().clone();
+        track.items.extend((1..CLIPS).map(|n| {
+            let mut item = model.clone();
+            item.id = kition_film_engine::project::ClipId(next + n as u64);
+            item.start.0 += n as i64 * model.duration.0;
+            item
+        }));
+        let (clips, track): (Vec<_>, _) = (track.items.iter().map(|item| json!(format!("clip:{}", item.id.0))).collect(), track.id.0);
+        let params = json!({"item": format!("item:{matte}"), "track": format!("track:{track}"), "start": 0, "duration": SECOND, "insert": true});
+        let began = std::time::Instant::now();
+        let under = doc.as_agent(|doc| doc.under("timeline.place", &params)).unwrap().unwrap();
+        assert!(began.elapsed() < std::time::Duration::from_secs(20), "{:?} for {CLIPS} clips", began.elapsed());
+        let moved = |need: &&Premise| need.fields.as_ref().is_some_and(|fields| fields.iter().any(|field| field == "start"));
+        let held: Vec<_> = under.premises.iter().filter(moved).map(|need| need.id.clone()).collect();
+        assert!(held == clips, "{} of {CLIPS} clips are held, each once, in their order", held.len());
+        let stated: std::collections::HashSet<_> = under.premises.iter().map(|need| serde_json::to_string(need).unwrap()).collect();
+        assert_eq!(stated.len(), under.premises.len(), "nothing is stated twice");
     }
 }

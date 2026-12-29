@@ -13,21 +13,11 @@
 //! that has no tool id of its own (markers, captions) are named `sequence:<n>`.
 
 use kition_film_engine::Session;
-use kition_film_engine::project::ItemId;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
 /// The prefixes of the model's tool ids, by the kind word an agent writes.
 const PREFIXED: &[&str] = &["item", "sequence", "track", "clip", "transition"];
-
-/// The kind of the object numbered `n` whose tool id carries a prefix: `item` (media, a generator,
-/// a subclip), `sequence`, `track`, `clip` or `transition`; `None` for any other number.
-fn kind_of(s: &Session, n: u64) -> Option<&'static str> {
-    if let Some(item) = s.project.item(ItemId(n)) {
-        return Some(if item.as_sequence().is_some() { "sequence" } else { "item" });
-    }
-    timeline_kinds(s).find_map(|(id, kind)| (n == id).then_some(kind))
-}
 
 fn timeline_kinds(s: &Session) -> impl Iterator<Item = (u64, &'static str)> + '_ {
     s.project.items.values().filter_map(|item| item.as_sequence()).flat_map(|q| q.all_tracks().chain(&q.submix_tracks)).flat_map(|track| {
@@ -35,6 +25,14 @@ fn timeline_kinds(s: &Session) -> impl Iterator<Item = (u64, &'static str)> + '_
             .chain(track.items.iter().map(|clip| (clip.id.0, "clip")))
             .chain(track.transitions.iter().map(|tr| (tr.id.0, "transition")))
     })
+}
+
+/// The kind of every object whose tool id carries a prefix, by its number: `item` (media, a generator, a
+/// subclip), `sequence`, `track`, `clip` or `transition`. The timelines are walked once for a whole answer,
+/// which may name as many objects as they hold.
+fn kinds(s: &Session) -> HashMap<u64, &'static str> {
+    let items = s.project.items.values().map(|item| (item.id.0, if item.as_sequence().is_some() { "sequence" } else { "item" }));
+    timeline_kinds(s).chain(items).collect()
 }
 
 pub(crate) fn number(value: &Value) -> Option<u64> {
@@ -45,10 +43,11 @@ pub(crate) fn number(value: &Value) -> Option<u64> {
     }
 }
 
-/// Turn a clip id like `9` or `"9"` into `"clip:9"`. Keep other keys as they are.
-pub(crate) fn typed_id(s: &Session, hints: &[(String, u64)], value: &mut Value) {
+/// Turn a clip id like `9` or `"9"` into `"clip:9"`, by the `kinds` of the project's objects. Keep other keys
+/// as they are.
+fn typed(kinds: &HashMap<u64, &'static str>, hints: &[(String, u64)], value: &mut Value) {
     let Some(n) = number(value) else { return };
-    let kind = kind_of(s, n).or_else(|| {
+    let kind = kinds.get(&n).copied().or_else(|| {
         hints.iter().find(|(kind, number)| *number == n && PREFIXED.contains(&kind.as_str())).map(|(kind, _)| match kind.as_str() {
             "sequence" => "sequence",
             "track" => "track",
@@ -76,39 +75,41 @@ pub(crate) fn untyped(value: &Value) -> Value {
 
 /// What a call depends on, each object by the tool id the guard reads.
 pub(crate) fn typed_under(s: &Session, hints: &[(String, u64)], mut under: kition_kit::Under) -> kition_kit::Under {
+    let kinds = kinds(s);
+    let typed_id = |value: &mut Value| typed(&kinds, hints, value);
     for premise in &mut under.premises {
-        typed_id(s, hints, &mut premise.id);
+        typed_id(&mut premise.id);
     }
     for object in &mut under.objects {
-        typed_id(s, hints, object);
+        typed_id(object);
     }
     for window in &mut under.within {
-        typed_id(s, hints, &mut window.parent);
+        typed_id(&mut window.parent);
     }
     for order in &mut under.orders {
-        typed_id(s, hints, &mut order.parent);
-        order.objects.iter_mut().for_each(|object| typed_id(s, hints, object));
+        typed_id(&mut order.parent);
+        order.objects.iter_mut().for_each(|object| typed_id(object));
     }
     for content in &mut under.content {
-        typed_id(s, hints, &mut content.id);
+        typed_id(&mut content.id);
     }
     under
 }
 
 /// What a place named at `basis` held, each object by its tool id.
 pub(crate) fn typed_covered(s: &Session, mut at: kition_kit::CoveredAt) -> kition_kit::CoveredAt {
-    at.under.iter_mut().for_each(|object| typed_id(s, &[], object));
+    let kinds = kinds(s);
+    let typed_id = |value: &mut Value| typed(&kinds, &[], value);
+    at.under.iter_mut().for_each(typed_id);
     for entry in &mut at.covered {
-        typed_id(s, &[], &mut entry.id);
+        typed_id(&mut entry.id);
     }
     at
 }
 
 /// Derived values keyed by each object's tool id, the id change sets name it by.
 pub(crate) fn typed_derived(s: &Session, mut values: Vec<kition_kit::DerivedValues>) -> Vec<kition_kit::DerivedValues> {
-    // A full answer has one row per object. Walk the timelines once for the whole batch.
-    let items = s.project.items.values().map(|item| (item.id.0, if item.as_sequence().is_some() { "sequence" } else { "item" }));
-    let kinds: HashMap<_, _> = items.chain(timeline_kinds(s)).collect();
+    let kinds = kinds(s);
     for object in &mut values {
         if let Some(id) = number(&object.id)
             && let Some(kind) = kinds.get(&id)
@@ -122,6 +123,10 @@ pub(crate) fn typed_derived(s: &Session, mut values: Vec<kition_kit::DerivedValu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn typed_id(s: &Session, hints: &[(String, u64)], value: &mut Value) {
+        typed(&kinds(s), hints, value);
+    }
 
     #[test]
     fn a_typed_id_is_read_as_its_number_and_other_values_stay() {
