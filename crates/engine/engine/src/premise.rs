@@ -9,7 +9,7 @@
 //! | `effect.setParam` by `clip`, no `time`/`frame`/`seconds`/`timecode`, no `mask`, on a clip with no keyframe | the clip | `effects` | none |
 //! | `effect.setKeyframe`, `effect.deleteKeyframe`, `effect.moveKeyframe`, `effect.setInterpolation` with `mediaTime` | the clip | `effects` | none |
 //! | `effect.toggleEnabled`, `effect.remove` | the clip | `effects` | none |
-//! | every command that writes the effects of a clip ([`Session::effect_locks`]; bindings/wasm) | the clip's track, only while it is locked | `props.locked` | none |
+//! | every command that changes a clip and leaves it where it is ([`Session::clip_locks`]; bindings/wasm) | the clip's track, only while it is locked | `props.locked` | none |
 //! | `clip.enable` | each clip and, with Linked Selection, its linked clips | `props.enabled`, `link` | none |
 //! | `clip.rename` | the clip, or the project item `id` | `props.name` (`name` for an item) | none |
 //! | `caption.setTrack`, `.deleteTrack`, `.setStyle` | the open sequence's item | `sequence.captionTracks[id=<id>]` (`.deleteTrack` also its captions, `sequence.captions[track=<id>]`); an ordinal also holds its indexed id | none |

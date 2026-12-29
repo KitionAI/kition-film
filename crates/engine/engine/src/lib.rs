@@ -1023,7 +1023,7 @@ impl Session {
         // Last-resort guard: a panic in a command (a bug that escaped the never-crash rules)
         // becomes an error for the caller (the editor or an agent) instead of taking the session
         // and its unsaved project down.
-        let r = if self.effect_locks(id, &params).is_empty() {
+        let r = if self.clip_locks(id, &params).is_empty() {
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (spec.run)(self, &params)))
                 .unwrap_or_else(|_| Err(EngineError::Other(format!("internal error in `{id}`; the command did not complete"))))
         } else {

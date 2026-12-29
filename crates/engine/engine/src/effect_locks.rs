@@ -1,25 +1,77 @@
-//! [`Session::execute`] refuses to delete a locked track with clips on it or change the effects of its clips.
+//! [`Session::execute`] refuses to delete a locked track with clips on it or to change its clips: their
+//! effects, a title's layers, gain, speed, length, frame hold, name, label and the rest.
 //! Only the locks that stop the command are premises. An effect follows its clip if it moves.
 //!
-//! A title's layers (`graphics.*`) and the level and pan a pass of the Clip Mixer records are not
-//! here.
+//! The edits that place, move, cut and delete clips ask the tracks they write themselves
+//! (`kition_film_edit`), and a pass of the Clip Mixer leaves out the tracks that are locked.
 
 use kition_film_project::audio_mixing::Section;
-use kition_film_project::{ClipId, EffectKind, TrackId, TrackItem, TrackKind};
+use kition_film_project::{ClipId, EffectKind, Track, TrackId, TrackItem, TrackKind};
 use serde_json::Value;
 
 use crate::Session;
-use crate::commands::{clip_p, clips_p, resolve_effect_name, str_p, track_p, with_links};
+use crate::commands::{bool_p, clip_p, clips_p, resolve_effect_name, str_p, time_p, track_p, with_links};
+
+/// Families of `graphics.*` commands that write the layers of a title: alignments of layers and of text,
+/// sizes, order.
+const LAYER_COMMANDS: [&str; 7] =
+    ["graphics.align", "graphics.bring", "graphics.distribute", "graphics.fontSize", "graphics.leading", "graphics.preset.set", "graphics.send"];
 
 impl Session {
-    /// Locked tracks that the command would delete or whose clip effects it would change.
-    pub fn effect_locks(&self, command: &str, params: &Value) -> Vec<TrackId> {
+    /// Locked tracks that the command would delete or whose clips it would change.
+    pub fn clip_locks(&self, command: &str, params: &Value) -> Vec<TrackId> {
         if matches!(command, "sequence.deleteTrack" | "sequence.deleteTracks") {
             return self.locked_deletions(command, params);
         }
-        let targets = self.effect_targets(command, params);
-        let Some(q) = self.active_sequence().filter(|_| !targets.is_empty()) else { return Vec::new() };
+        let Some(q) = self.active_sequence() else { return Vec::new() };
+        if command == "clipMixer.touch" {
+            // what is touched is written when the control is released or the pass ends
+            let touched = params.get("track").and_then(|track| crate::mixer::strip_ref(q, track));
+            let kept = |track: &&Track| track.locked && !track.items.is_empty() && Some(track.id) == touched;
+            return q.audio_tracks.iter().filter(kept).map(|track| track.id).collect();
+        }
+        let title = self.title_written(command, params);
+        let shared = title.and_then(|clip| q.find_item(clip)).map(|(_, it)| it.item).filter(|item| self.project.source_graphics.contains_key(item));
+        if let Some(item) = shared {
+            // every title that shows this source graphic, in any sequence, takes its layers
+            let tracks = self.project.sequences().filter_map(|found| self.project.sequence(found.id)).flat_map(|q| &q.video_tracks);
+            return tracks.filter(|track| track.locked && track.items.iter().any(|it| it.item == item)).map(|track| track.id).collect();
+        }
+        let targets = title.map_or_else(|| self.clip_targets(command, params), |clip| vec![clip]);
+        if targets.is_empty() {
+            return Vec::new();
+        }
         q.all_tracks().filter(|track| track.locked && targets.iter().any(|clip| track.item(*clip).is_some())).map(|track| track.id).collect()
+    }
+
+    /// The title whose layers `command` writes with `params`, found as the command finds it.
+    fn title_written(&self, command: &str, params: &Value) -> Option<ClipId> {
+        match command {
+            "graphics.newText"
+            | "graphics.newVerticalText"
+            | "graphics.newShape"
+            | "graphics.newRectangle"
+            | "graphics.newEllipse"
+            | "graphics.newPolygon" => {
+                // a new layer of the title named; without one a new clip is made
+                let q = self.active_sequence()?;
+                clip_p(params, "clip").filter(|clip| bool_p(params, "newClip") != Some(true) && crate::graphics::is_graphic(self, q, *clip))
+            }
+            "graphics.arrangeLayer"
+            | "graphics.deleteLayer"
+            | "graphics.pin"
+            | "graphics.resetAllParameters"
+            | "graphics.set"
+            | "graphics.setCharStyle"
+            | "graphics.setResponsiveTime"
+            | "graphics.setRoll"
+            | "graphics.setText"
+            | "graphics.setTextType"
+            | "graphics.upgradeToSourceGraphic" => crate::graphics::target_clip(self, params),
+            _ if LAYER_COMMANDS.iter().any(|family| command.starts_with(family)) => crate::graphics::target_clip(self, params),
+            _ if command.starts_with("graphics.nudge") && crate::keyboard::nudges_layers(self) => crate::graphics::target_clip(self, params),
+            _ => None,
+        }
     }
 
     /// A locked track keeps what is on it. An empty one has nothing to keep.
@@ -41,9 +93,9 @@ impl Session {
             .collect()
     }
 
-    /// The clips whose effects `command` writes with `params`, found as the command finds them; none
-    /// for a command that writes no clip's effects, or that finds no clip.
-    fn effect_targets(&self, command: &str, params: &Value) -> Vec<ClipId> {
+    /// The clips `command` changes with `params`, found as the command finds them; none for a command that
+    /// changes no clip, that finds none, or whose edit asks the tracks itself.
+    fn clip_targets(&self, command: &str, params: &Value) -> Vec<ClipId> {
         let Some(q) = self.active_sequence() else { return Vec::new() };
         let of_kind = |clips: Vec<ClipId>, kind: TrackKind| -> Vec<ClipId> {
             clips
@@ -93,6 +145,13 @@ impl Session {
             "audioMixing.setType" | "audioMixing.clearType" | "audioMixing.set" | "audioMixing.applyPreset" => sounds(|_| true),
             // these two pass over the clips they have nothing to do with
             "audioMixing.autoMatch" => sounds(|it| it.audio_mixing.is_some()),
+            "audioMixing.savePreset" => {
+                // the clips of the saved kind show the preset's name
+                let typed = sounds(|it| it.audio_mixing.is_some());
+                let kind = |clip: &ClipId| q.find_item(*clip).and_then(|(_, it)| it.audio_mixing.as_ref()).map(|sound| sound.kind);
+                let saved = typed.first().and_then(kind);
+                typed.into_iter().filter(|clip| kind(clip) == saved).collect()
+            }
             "audioMixing.generateDucking" => sounds(|it| it.audio_mixing.as_ref().is_some_and(|sound| sound.kind.has(Section::Ducking))),
             "clip.volumeUp"
             | "clip.volumeDown"
@@ -102,18 +161,37 @@ impl Session {
             | "clip.nudgeVolumeUp3"
             | "clip.nudgeVolumeDown1"
             | "clip.nudgeVolumeDown3" => of_kind(with_links(self, &self.state.selection), TrackKind::Audio),
-            "graphics.nudgeLeft"
-            | "graphics.nudgeRight"
-            | "graphics.nudgeUp"
-            | "graphics.nudgeDown"
-            | "graphics.nudgeLeft5"
-            | "graphics.nudgeRight5"
-            | "graphics.nudgeUp5"
-            | "graphics.nudgeDown5"
-                if !crate::keyboard::nudges_layers(self) =>
-            {
-                of_kind(self.state.selection.clone(), TrackKind::Video)
+            "clip.audioGain" => of_kind(with_links(self, &clips_p(self, params)), TrackKind::Audio),
+            "clip.remix" | "clip.remix.enable" | "clip.remix.properties" | "clip.remix.revert" => {
+                // without a length or a slider, Remix Properties only reads
+                let reads = command == "clip.remix.properties"
+                    && !["duration", "frame", "frames", "timecode", "segments", "variations"].iter().any(|key| params.get(*key).is_some());
+                crate::remix::target_clip(self, params, command).ok().filter(|_| !reads).into_iter().collect()
             }
+            "clip.audioChannels" => crate::clip_ops::channel_clips(self, params).unwrap_or_default(),
+            "clip.frameHold" => {
+                let at = time_p(self, params, "").unwrap_or(self.playhead());
+                let held = |clip: &ClipId| q.find_item(*clip).is_some_and(|(_, it)| it.start <= at && at < it.end());
+                of_kind(clips_p(self, params), TrackKind::Video).into_iter().filter(held).collect()
+            }
+            "clip.frameHoldOptions" | "clip.fieldOptions" | "clip.setTimeInterpolation" => of_kind(clips_p(self, params), TrackKind::Video),
+            "clip.rename" if params.get("id").is_none_or(Value::is_null) => clips_p(self, params).into_iter().take(1).collect(),
+            "clip.enable" | "clip.speedDuration" => with_links(self, &clips_p(self, params)),
+            "clip.link" => clips_p(self, params),
+            "clip.group" | "clip.ungroup" | "clip.scaleToFrameSize" | "edit.label" => self.state.selection.clone(),
+            "clip.multicamEnable" => with_links(self, &clips_p(self, params))
+                .into_iter()
+                .filter(|clip| q.find_item(*clip).is_some_and(|(_, it)| self.project.sequence(it.item).is_some()))
+                .collect(),
+            "graphics.resetDuration" => crate::graphics::target_clip(self, params).into_iter().collect(),
+            "timeline.trim" | "timeline.slip" | "timeline.slide" | "timeline.rateStretch" => {
+                clip_p(params, "clip").map(|clip| with_links(self, &[clip])).unwrap_or_default()
+            }
+            "timeline.roll" => ["left", "right"].iter().filter_map(|key| clip_p(params, key)).collect(),
+            _ if command.starts_with("graphics.nudge") => of_kind(self.state.selection.clone(), TrackKind::Video),
+            _ if command.starts_with("clip.timeInterpolation.") => of_kind(clips_p(self, params), TrackKind::Video),
+            _ if command.starts_with("edit.label.") && (params.get("clips").is_some() || params.get("items").is_none()) => clips_p(self, params),
+            _ if command.starts_with("timeline.slip") || command.starts_with("timeline.slide") => with_links(self, &self.state.selection),
             _ => Vec::new(),
         }
     }

@@ -594,7 +594,8 @@ fn trim(s: &mut Session, p: &Value) -> Res {
     let edge = str_of(C, p, "edge")?;
     let need_edge = || edge.filter(|e| matches!(*e, "in" | "out")).ok_or_else(|| bad(C, format!("`edge` is \"in\" or \"out\" for mode {mode}")));
     focus(s, seq);
-    // The engine trims a clip on a locked track, and one linked to it there, as it does for a person.
+    // The engine refuses a clip on a locked track, and one linked to it there. Asked here, the refusal
+    // says which clip it is and how to unlock its track.
     let changed = if mode == "roll" { vec![id] } else { with_links(s, &[id]) };
     unlocked(s, C, seq, &[id], &changed)?;
     match mode {

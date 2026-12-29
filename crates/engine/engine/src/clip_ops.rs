@@ -1335,15 +1335,27 @@ fn audio_channel_list(value: &Value) -> Result<Vec<u16>> {
         .collect()
 }
 
+/// The items with sound whose channels Modify ▸ Audio Channels would set.
+fn channel_items(s: &Session, p: &Value) -> Vec<ItemId> {
+    items_p(s, p).into_iter().filter(|i| s.project.item(*i).and_then(|it| it.as_media()).is_some_and(|m| m.info.has_audio())).collect()
+}
+
+/// The timeline clips whose source channels Modify ▸ Audio Channels would set; `None` when it sets the
+/// channels of [`channel_items`] instead.
+pub(crate) fn channel_clips(s: &Session, p: &Value) -> Option<Vec<ClipId>> {
+    if p.get("channels").is_none() && !channel_items(s, p).is_empty() {
+        return None;
+    }
+    Some(match p.get("clips").and_then(Value::as_array) {
+        Some(a) if a.iter().all(Value::is_u64) => a.iter().filter_map(|v| v.as_u64().map(ClipId)).collect(),
+        _ => selected_audio_clips(s),
+    })
+}
+
 fn audio_channels(s: &mut Session, p: &Value) -> Result<Value> {
-    let items: Vec<ItemId> =
-        items_p(s, p).into_iter().filter(|i| s.project.item(*i).and_then(|it| it.as_media()).is_some_and(|m| m.info.has_audio())).collect();
-    if items.is_empty() || p.get("channels").is_some() {
+    let items = channel_items(s, p);
+    if let Some(clips) = channel_clips(s, p) {
         // timeline audio clips: which source channels each plays
-        let clips = match p.get("clips").and_then(Value::as_array) {
-            Some(a) if a.iter().all(Value::is_u64) => a.iter().filter_map(|v| v.as_u64().map(ClipId)).collect(),
-            _ => selected_audio_clips(s),
-        };
         let chans = p.get("channels").map(audio_channel_list).transpose()?.unwrap_or_default();
         if clips.is_empty() {
             return Err(bad("clip.audioChannels", "select a clip with audio"));

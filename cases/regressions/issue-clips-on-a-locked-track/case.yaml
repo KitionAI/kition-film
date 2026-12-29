@@ -1,0 +1,37 @@
+format: 1
+id: regressions/issue-clips-on-a-locked-track
+feature: film.effects.basics
+intent: >-
+  A locked track keeps its clips as they are. Their gain, channels, speed, length, frame hold, name,
+  label, links and groups, the layers of a title, a saved Audio Mixing preset, Remix, and slips, slides,
+  rolls and trims are refused while the clip or one changed with it is on a locked track, and nothing is
+  written. Titles of one source graphic are kept by the lock of any of them. A pass of the Clip Mixer
+  leaves out the tracks that are locked. A clip on another track is changed as before, and unlocked the
+  same commands work.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/effect_locks_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_locked_track_keeps_its_clips_as_they_are"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_lock_leaves_the_clips_of_other_tracks_open"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_locked_track_keeps_the_layers_of_its_titles"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_locked_copy_keeps_the_layers_of_its_source_graphic"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_clip_mixer_pass_leaves_locked_tracks_out"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-29"

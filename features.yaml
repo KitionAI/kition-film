@@ -245,7 +245,7 @@ features:
     commands: [effect.apply, effect.setParam, effect.addKeyframe, mask.add]
     paths: [bindings/wasm/tests/round_trip.rs]
     target: "Premiere Pro"
-    cases: [film.effects.basics/save-reopen, regressions/issue-5, regressions/issue-1, regressions/issue-effect-menu-stale-order, regressions/issue-effects-on-a-locked-track]
+    cases: [film.effects.basics/save-reopen, regressions/issue-5, regressions/issue-1, regressions/issue-effect-menu-stale-order, regressions/issue-effects-on-a-locked-track, regressions/issue-clips-on-a-locked-track]
     since: "2026-11-17"
   - id: film.audio.basics
     title: "Clip gain, clip volume keyframes, track volume and pan, and the mix level survive saving and reopening"

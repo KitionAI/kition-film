@@ -261,9 +261,9 @@ pub fn record_start(s: &mut Session, t: Tick) -> Result<Value> {
             gestures.push(g);
         }
     }
-    // Audio Clip Mixer tracks in Write mode
+    // Audio Clip Mixer tracks in Write mode; a locked one keeps its clips
     for tr in &seq.audio_tracks {
-        if clip_mode(s, tr.id) != AutomationMode::Write {
+        if tr.locked || clip_mode(s, tr.id) != AutomationMode::Write {
             continue;
         }
         for lane in [CLIP_LANE_VOLUME, CLIP_LANE_PAN] {
@@ -345,7 +345,11 @@ pub fn release(s: &mut Session, strip: TrackId, lane: &str, t: Tick) -> Result<V
 
 /// End the pass at `t`: write every gesture as keyframes (one undo step).
 pub fn record_stop(s: &mut Session, t_stop: Tick) -> Result<Value> {
-    let rec = std::mem::take(&mut s.mixrec);
+    let mut rec = std::mem::take(&mut s.mixrec);
+    if let Some(seq) = rec.seq.and_then(|id| s.project.sequence(id)) {
+        // a track locked during the pass keeps its clips as they were
+        rec.gestures.retain(|g| !is_clip_lane(&g.lane) || seq.track(g.strip).is_none_or(|track| !track.locked));
+    }
     let Some(seq_id) = rec.seq.filter(|_| !rec.gestures.is_empty()) else {
         s.previews.live.clear_all();
         return Ok(json!({"recording": false, "lanes": 0}));
@@ -430,6 +434,9 @@ pub fn set_clip_value(s: &mut Session, track: TrackId, lane: &str, v: f64, t: Ti
     let v = clamp_lane(lane, v);
     s.edit_sequence("Audio Clip Mixer", move |q, _, _| {
         let tr = q.mix_track_mut(track).ok_or_else(|| EngineError::Other("no such track".into()))?;
+        if tr.locked {
+            return Err(kition_film_edit::EditError::Locked.into());
+        }
         let idx = tr.items.iter().position(|c| c.start <= t && t < c.end()).ok_or_else(|| EngineError::Other("no clip under the playhead".into()))?;
         let c = &mut tr.items[idx];
         let mt = c.effect_time_at(t);

@@ -278,9 +278,9 @@ pub struct CommandSpec {
   `sequence.*`, `marker.*`, `timeline.*`, `effect.*`… Where the menus show a command is its
   spec's menu path, not its id (`sequence.new` is File ▸ New ▸ Sequence…).
 - `Session::execute(id, params)` finds the spec, checks `enabled`, runs it and appends it to the
-  journal. A command that would write the effects of a clip on a locked track (values, keyframes,
-  masks, colour, volume, Audio Mixing) is refused there before it runs: `effect_locks.rs` says whose
-  effects each command writes.
+  journal. A command that would change a clip on a locked track (its effects and their keyframes, a
+  title's layers, gain, speed, trims, frame hold, name, label) is refused there before it runs:
+  `effect_locks.rs` says which clips each command changes.
 - **Undo.** Edits go through `Session::edit(label, |project, state| …)` or
   `Session::edit_sequence(label, |seq, ctx, state| …)`. These clone the project, apply the closure,
   and on success push the old `Arc<Project>` with the label onto the undo stack (200 entries).

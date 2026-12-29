@@ -2439,7 +2439,7 @@ impl FilmDocument {
             facts::selection(&self.session, command, params, &mut under);
             under.premises.extend(
                 self.session
-                    .effect_locks(command, params)
+                    .clip_locks(command, params)
                     .into_iter()
                     .map(|track| kition_kit::Premise::on(json!(track.0)).fields(["props.locked"]).positions(Vec::<String>::new())),
             );
