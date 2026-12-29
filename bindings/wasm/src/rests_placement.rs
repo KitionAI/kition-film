@@ -229,8 +229,16 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     if adds_audio && let Some(model) = q.audio_tracks.iter().find(|track| targets.contains(&track.id)).or(q.audio_tracks.last()) {
         answer.premises.push(leaf(json!(model.id.0), &["props.channels", "props.enabled", "props.syncLock", "volume", "pan", "effects"]));
     }
+    // The gap of a row that Automate to Sequence inserts opens on the tracks patched for it, with sync lock
+    // off and nothing of the row on them too (project_tools.rs, `automate_to_sequence`).
+    let patched: Vec<_> = [("ignoreVideo", targeting.video_dest), ("ignoreAudio", targeting.audio_dest)]
+        .into_iter()
+        .filter(|(ignored, _)| automated && !marked && params.get(*ignored).and_then(Value::as_bool) != Some(true))
+        .filter_map(|(_, track)| track)
+        .collect();
     for track in q.all_tracks() {
         let target = targets.contains(&track.id);
+        let opened = insert && !track.locked && (target || track.sync_lock || patched.contains(&track.id));
         // An insert's gap (edit/src/lib.rs:259-263, insert_track_gap) changes a lane only where it
         // has material ending after the insert's time: whether an empty or earlier lane is locked
         // or sync-locked changes nothing.
@@ -244,19 +252,20 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         if target {
             answer.premises.push(leaf(json!(track.id.0), &["props.kind", "transitions"]));
         }
-        if track.locked || !(target || insert && track.sync_lock) {
+        if !opened && (track.locked || !target) {
             continue;
         }
-        if insert && let Some(at) = first {
+        if opened && let Some(at) = first {
             for clip in track.items.iter().filter(|clip| clip.start.0 >= at) {
                 answer.premises.push(leaf(json!(clip.id.0), &["start"]));
             }
             // A gap cuts in two the clip across its place, on every track it opens on. With an insert at each
             // marker that is also one the gaps before moved there. The run above made every cut, and a clip that
             // was cut keeps its id and is shorter. On a track the clips go on, the window below holds the first.
-            let now = after.and_then(|q| q.track(track.id));
+            let now: BTreeMap<_, _> =
+                after.and_then(|q| q.track(track.id)).into_iter().flat_map(|track| &track.items).map(|clip| (clip.id, clip.duration)).collect();
             for clip in &track.items {
-                let cut = now.and_then(|track| track.item(clip.id)).is_some_and(|now| now.duration < clip.duration);
+                let cut = now.get(&clip.id).is_some_and(|now| *now < clip.duration);
                 if cut && !(target && clip.start.0 < at && at < clip.end().0) {
                     answer.premises.push(Premise::on(json!(clip.id.0)).positions(["start", "clipId"]));
                 }

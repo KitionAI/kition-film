@@ -632,3 +632,35 @@ fn an_insert_at_each_marker_rests_on_the_clips_it_really_cuts() {
     let told: Vec<_> = answer["cut"].as_array().unwrap().iter().map(|told| &told["clip"]).collect();
     assert_eq!(told, [&cut], "{answer}");
 }
+
+/// A row inserted with pictures alone opens its gap on the sound track patched for it all the same, with sync
+/// lock off too: it rests on the sound it cuts there. A sound on a track that is locked, left out or not
+/// patched stays whole, and is not held.
+#[test]
+fn an_inserted_row_of_pictures_rests_on_the_sound_it_cuts_on_its_track() {
+    const SECOND: i64 = kition_media_time::TICKS_PER_SECOND;
+    let mut doc = FilmDocument::create("Placement.kfilm", 64, 36).unwrap();
+    let made = json!({"width":64,"height":36,"fps":24,"video":1,"audio":2});
+    doc.execute("sequence.new", made).unwrap();
+    let matte = doc.execute("item.newColorMatte", json!({"color":{"rgb":"#0000FF"},"duration":SECOND})).unwrap()["item"].clone();
+    let voice = doc.execute("item.newBarsAndTone", json!({"duration":4 * SECOND})).unwrap()["item"].clone();
+    let sounds = ["A1", "A2"].map(|track| {
+        let clip = doc.execute("timeline.place", json!({"item":voice,"track":track,"time":0})).unwrap()["clips"][0].clone();
+        doc.execute("timeline.setTrack", json!({"track":track,"syncLock":false})).unwrap();
+        clip
+    });
+    doc.execute("playhead.set", json!({"time":2 * SECOND})).unwrap();
+    for (locked, ignored) in [(false, false), (true, false), (false, true)] {
+        doc.execute("timeline.setTrack", json!({"track":"A1","locked":locked})).unwrap();
+        let p = json!({"items":[matte],"ordering":"selection","method":"insert","ignoreAudio":ignored});
+        let under = doc.under("clip.automateToSequence", &p).unwrap().unwrap();
+        let whole = |clip: &Value| under.premises.iter().any(|need| need.id == *clip && need.fields.is_none());
+        let label = format!("locked: {locked}, left out: {ignored}");
+        assert_eq!([whole(&sounds[0]), whole(&sounds[1])], [!locked && !ignored, false], "{label}");
+        let answer = doc.execute("clip.automateToSequence", p).unwrap();
+        let cut: Vec<_> = answer["cut"].as_array().unwrap().iter().map(|told| &told["clip"]).collect();
+        assert_eq!(cut, sounds[..1].iter().filter(|_| !locked && !ignored).collect::<Vec<_>>(), "{label}");
+        doc.execute("edit.undo", json!({})).unwrap();
+        doc.execute("playhead.set", json!({"time":2 * SECOND})).unwrap();
+    }
+}
