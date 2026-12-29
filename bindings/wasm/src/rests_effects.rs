@@ -316,7 +316,7 @@ fn recording(session: &Session, command: &str, params: &Value) -> Option<Under> 
     let mut answer = Under::default();
     if command == "clipMixer.release" {
         let q = session.active_sequence()?;
-        let strip = kition_film_engine::mixer::strip_ref(q, params.get("track")?)?;
+        let strip = kition_film_engine::mixer::clip_track(q, params, command).ok()?;
         answer.premises.push(content(strip.0, &[]));
         if !session.mixrec.active() {
             let time = kition_film_engine::commands::time_p(session, params, "").unwrap_or(session.playhead());

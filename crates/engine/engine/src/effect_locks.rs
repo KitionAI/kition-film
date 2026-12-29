@@ -42,7 +42,7 @@ impl Session {
         }
         if command == "clipMixer.touch" {
             // what is touched is written when the control is released or the pass ends
-            let touched = params.get("track").and_then(|track| crate::mixer::strip_ref(q, track));
+            let touched = crate::mixer::clip_track(q, params, command).ok();
             let kept = |track: &&Track| track.locked && !track.items.is_empty() && Some(track.id) == touched;
             return q.audio_tracks.iter().filter(kept).map(|track| track.id).collect();
         }

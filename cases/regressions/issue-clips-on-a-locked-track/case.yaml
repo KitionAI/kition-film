@@ -6,7 +6,7 @@ intent: >-
   label, links and groups, the layers of a title, a saved Audio Mixing preset, Remix, and slips, slides,
   rolls and trims are refused while the clip or one changed with it is on a locked track, and nothing is
   written. Titles of one source graphic are kept by the lock of any of them. A pass of the Clip Mixer
-  leaves out the tracks that are locked. A clip on another track is changed as before, and unlocked the
+  leaves out the tracks that are locked, and a touch that names two tracks is refused. A clip on another track is changed as before, and unlocked the
   same commands work. The lock is asked of the clips the command changes, whatever else the call names. A
   keyboard command that works on what is selected refuses a clip named in its call. A
   frame size that scales Motion, and Replace Fonts, go over whole sequences: they name the locked tracks
@@ -33,6 +33,9 @@ steps:
   - cargo-test:
       package: kition-film-engine
       filter: "a_clip_mixer_pass_leaves_locked_tracks_out"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "a_clip_mixer_touch_asks_the_lock_of_the_track_it_writes"
   - cargo-test:
       package: kition-film-engine
       filter: "a_lock_is_asked_of_the_clips_a_command_changes"

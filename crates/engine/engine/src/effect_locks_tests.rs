@@ -428,6 +428,39 @@ fn a_clip_mixer_pass_leaves_locked_tracks_out() {
     assert_ne!(level(&s), kept, "an open track takes the pass");
 }
 
+/// The Clip Mixer writes one track. Its lock is asked of that track by whichever name it is given, and two
+/// names for two tracks are refused with nothing changed.
+#[test]
+fn a_clip_mixer_touch_asks_the_lock_of_the_track_it_writes() {
+    let (mut s, _, _, _) = film();
+    let q = s.active_sequence().unwrap();
+    let (a1, a2) = (q.audio_tracks[0].id, q.audio_tracks[1].id);
+    lock(&mut s, "A1", true);
+    let held = |s: &Session| [a1, a2].map(|track| s.previews.live.get(track, "clip.volume").is_some());
+    let values = |more: Value| {
+        let mut touch = json!({"lane": "clip.volume", "value": -9.0, "time": 0});
+        touch.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        touch
+    };
+    let before = kdm_model::file::encode(&s.project);
+    for (track, strip) in [("A2", "A1"), ("A1", "A2")] {
+        let touch = values(json!({"track": track, "strip": strip}));
+        for command in ["clipMixer.touch", "clipMixer.release"] {
+            let error = s.execute(command, touch.clone()).expect_err(command).to_string();
+            assert!(error.contains(&format!("`track` is {track} and `strip` is {strip}")), "{command}: {error}");
+        }
+        assert!(s.execute("clipMixer.setMode", json!({"track": track, "strip": strip, "mode": "write"})).is_err());
+        assert_eq!(held(&s), [false, false], "nothing is heard of a refused touch");
+    }
+    assert!(s.state.clip_mixer_modes.is_empty());
+    refused(&mut s, "clipMixer.touch", &values(json!({"strip": "A1"})));
+    refused(&mut s, "clipMixer.touch", &values(json!({"track": a1.0, "strip": "A1"})));
+    assert_eq!(held(&s), [false, false]);
+    s.execute("clipMixer.touch", values(json!({"track": "A2", "strip": a2.0}))).unwrap();
+    assert_eq!(held(&s), [false, true]);
+    assert!(kdm_model::file::encode(&s.project) == before);
+}
+
 /// The lock is asked of the clips a command changes, found as the command finds them, whatever else a call
 /// names: what it does not read cannot open a locked track.
 #[test]

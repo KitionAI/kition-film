@@ -451,8 +451,25 @@ pub fn set_clip_value(s: &mut Session, track: TrackId, lane: &str, v: f64, t: Ti
 }
 
 fn clip_track_p(s: &Session, p: &Value, cmd: &str) -> Result<TrackId> {
-    let id = strip_p(s, p, cmd)?;
-    if !active_seq(s)?.audio_tracks.iter().any(|t| t.id == id) {
+    clip_track(active_seq(s)?, p, cmd)
+}
+
+/// The audio track a `clipMixer.*` command writes. The lock check and the premises of the command ask
+/// here too. A `strip` is another name of the `track`, so the two have to name the same one.
+pub fn clip_track(seq: &Sequence, p: &Value, cmd: &str) -> Result<TrackId> {
+    let named = |key: &str| {
+        let v = p.get(key).filter(|v| !v.is_null())?;
+        Some(strip_ref(seq, v).ok_or_else(|| bad(cmd, format!("no {key} {v}"))))
+    };
+    let id = match (named("track").transpose()?, named("strip").transpose()?) {
+        (Some(track), Some(strip)) if track != strip => {
+            let (track, strip) = (strip_label(seq, track), strip_label(seq, strip));
+            return Err(bad(cmd, format!("`track` is {track} and `strip` is {strip}; name one track")));
+        }
+        (Some(id), _) | (None, Some(id)) => id,
+        (None, None) => return Err(bad(cmd, "need `track` (\"A1\" or an id)")),
+    };
+    if !seq.audio_tracks.iter().any(|t| t.id == id) {
         return Err(bad(cmd, "the Audio Clip Mixer has audio tracks only"));
     }
     Ok(id)
