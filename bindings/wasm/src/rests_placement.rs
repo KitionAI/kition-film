@@ -190,10 +190,9 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
         Some(start) if !placed.is_empty() => Some(start),
         _ => placed.iter().map(|(_, clip)| clip.start.0).min(),
     };
-    // An insert (edit::insert, edit/src/lib.rs:247-266) opens its gap on every unlocked
-    // sync-locked caption track too. Automate's sequential insert opens it on the clip tracks
-    // alone and then overwrites (project_tools.rs:1200-1225).
-    if opens && first.is_some() {
+    // An insert (edit::insert, edit/src/lib.rs; project_tools.rs, `automate_to_sequence`) opens its gap on
+    // every unlocked sync-locked caption track too.
+    if insert && first.is_some() {
         caption_inputs(q, seq.0, &mut answer);
     }
     let targets = placed.iter().map(|(owner, _)| *owner).collect::<BTreeSet<_>>();

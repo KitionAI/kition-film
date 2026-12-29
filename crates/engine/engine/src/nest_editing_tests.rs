@@ -606,3 +606,39 @@ fn a_sequence_placed_as_clips_keeps_to_the_most_tracks_a_sequence_has() {
         assert!(*s.project == *project && s.history.undo.len() == undo, "nothing is placed");
     }
 }
+
+/// A row inserted by Automate to Sequence moves the captions that follow sync by its whole length, and splits
+/// one across its place. A locked caption track, and one that does not follow sync, stays.
+#[test]
+fn an_inserted_row_moves_the_captions_with_the_clips() {
+    let mut s = Session::default();
+    let items = [layered(&mut s, 1), layered(&mut s, 1)];
+    new_sequence(&mut s, 24, 1);
+    for state in [json!({}), json!({"locked": true}), json!({"syncLock": false})] {
+        let track = s.execute("caption.newTrack", json!({})).unwrap()["track"].clone();
+        for (start, text) in [(0, "across"), (3 * SECOND, "after")] {
+            s.execute("caption.add", json!({"track": track, "time": start, "duration": 2 * SECOND, "text": text})).unwrap();
+        }
+        let mut set = state;
+        set["track"] = track;
+        s.execute("caption.setTrack", set).unwrap();
+    }
+    s.execute("playhead.set", json!({"time": SECOND})).unwrap();
+    let row = json!({"items": items.map(|item| item.0), "ordering": "selection", "method": "insert", "overlap": 0});
+    let answer = s.execute("clip.automateToSequence", row).unwrap();
+    let starts: Vec<i64> = answer["starts"].as_array().unwrap().iter().map(|start| start.as_i64().unwrap()).collect();
+    let length = (starts[1] - starts[0]) * 2;
+    let cues = |track: usize| {
+        let captions = &s.active_sequence().unwrap().caption_tracks[track].captions;
+        captions.iter().map(|c| (c.start.0, c.duration.0)).collect::<Vec<_>>()
+    };
+    assert_eq!(cues(0), [(0, SECOND), (SECOND + length, SECOND), (3 * SECOND + length, 2 * SECOND)]);
+    for kept in [1, 2] {
+        assert_eq!(cues(kept), [(0, 2 * SECOND), (3 * SECOND, 2 * SECOND)]);
+    }
+    // the answer names the caption it split, and the one that goes on with the rest of it
+    let of = |index: usize| s.active_sequence().unwrap().caption_tracks[0].captions[index].id.0;
+    assert_eq!(answer["cut"], json!([{"caption": of(0), "rest": of(1), "start": SECOND, "duration": length}]));
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.active_sequence().unwrap().caption_tracks[0].captions.len(), 2, "one step to undo");
+}

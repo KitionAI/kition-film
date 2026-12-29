@@ -687,6 +687,9 @@ fn a_row_that_begins_with_a_rest_rests_on_what_its_whole_gap_changes() {
         doc.execute("timeline.place", p).unwrap()["clips"][0].clone()
     };
     let (moved, across) = (sound("A1", SECOND * 9 / 4, SECOND / 2), sound("A2", SECOND, 2 * SECOND));
+    let track = doc.execute("caption.newTrack", json!({})).unwrap()["track"].clone();
+    let words = json!({"track":track,"time":SECOND,"duration":2 * SECOND,"text":"Across the place"});
+    let caption = doc.execute("caption.add", words).unwrap()["caption"].clone();
     doc.execute("sequence.nestSequences", json!({"on":false})).unwrap();
     doc.execute("playhead.set", json!({"time":2 * SECOND})).unwrap();
     let p = json!({"items":[source],"ordering":"selection","method":"insert"});
@@ -694,11 +697,20 @@ fn a_row_that_begins_with_a_rest_rests_on_what_its_whole_gap_changes() {
     let start = |need: &Premise| need.id == moved && need.fields.as_ref().is_some_and(|fields| fields.iter().any(|name| name == "start"));
     assert!(under.premises.iter().any(start), "it moves the sound at 2.25 s");
     assert!(under.premises.iter().any(|need| need.id == across && need.fields.is_none()), "it cuts the sound across 2 s");
+    let words = format!("sequence.captions[track={track}]");
+    let captions = |need: &Premise| need.fields.as_ref().is_some_and(|fields| fields.contains(&words));
+    assert!(under.premises.iter().any(captions), "it splits the caption across 2 s");
     let answer = doc.execute("clip.automateToSequence", p).unwrap();
     let told = answer["cut"].as_array().unwrap();
-    let cut = told.iter().find(|cut| cut["clip"] == across).unwrap_or_else(|| panic!("{answer}"));
-    assert_eq!((&cut["start"], &cut["duration"]), (&json!(2 * SECOND), &json!(2 * SECOND)), "{answer}");
+    let of = |kind: &str, id: &Value| told.iter().find(|cut| cut[kind] == *id).unwrap_or_else(|| panic!("{answer}"));
+    let (cut, split) = (of("clip", &across), of("caption", &caption));
+    for cut in [cut, split] {
+        assert_eq!((&cut["start"], &cut["duration"]), (&json!(2 * SECOND), &json!(2 * SECOND)), "{answer}");
+    }
     let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    let rest = kition_film_engine::project::ClipId(split["rest"].as_u64().unwrap());
+    let rest = project.sequences().find_map(|item| item.as_sequence()?.find_caption(rest)).unwrap().1;
+    assert_eq!((rest.start.0, rest.end().0), (4 * SECOND, 5 * SECOND));
     let at = |clip: &Value| {
         let id = kition_film_engine::project::ClipId(clip.as_u64().unwrap());
         project.sequences().find_map(|item| item.as_sequence()?.find_item(id)).unwrap().1.start.0

@@ -1207,6 +1207,10 @@ fn automate_to_sequence(s: &mut Session, p: &Value) -> Result<Value> {
                     kition_film_edit::insert_track_gap(t, first, len, ctx, &mut links);
                 }
             }
+            // the captions that follow sync move too, as with every other insert
+            for t in q.caption_tracks.iter_mut().filter(|t| !t.locked && t.sync_lock) {
+                kition_film_edit::captions::insert_gap(t, first, len, ctx);
+            }
             Ok(())
         })?;
     }

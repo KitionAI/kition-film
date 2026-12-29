@@ -1,0 +1,34 @@
+format: 1
+id: regressions/issue-row-insert-moves-captions
+feature: film.captions.edit
+intent: >-
+  A row that Automate to Sequence inserts moves the captions with the clips, as far as the row is long, and
+  splits the caption across its place. The answer names that caption and the one that goes on with the rest
+  of it. A locked caption track, and one that does not follow sync, stays as it is. The row rests on the
+  captions it reads and moves, also when it begins with a rest.
+layer: gate
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/nest_editing_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "nest_editing_tests::an_inserted_row_moves_the_captions_with_the_clips"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "insert_cuts::tests::an_insert_of_the_editor_names_what_it_cut_in_two"
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "placements_compare_named_default_auto_source_and_automation_layouts"
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "a_row_that_begins_with_a_rest_rests_on_what_its_whole_gap_changes"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-29"
