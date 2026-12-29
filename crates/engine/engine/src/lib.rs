@@ -1012,6 +1012,10 @@ impl Session {
     pub fn execute(&mut self, id: &str, params: Value) -> Result<Value> {
         let spec = commands::find(id).ok_or_else(|| EngineError::UnknownCommand(id.to_string()))?;
         commands::settle_tick_params(spec, &params)?;
+        let caller = kdm_bridge::scope_of(&self.origin());
+        if let Some(refused) = self.step_refused(id, &params, caller) {
+            return Err(refused);
+        }
         // Captured only for the outermost call: a command that runs other commands (fold_undo's
         // `edit.undo`, `sync_source_graphics`'s own edits…) must be replicated as its own single
         // transaction, not one per nested call. Captured before a dynamic trim is settled, so the

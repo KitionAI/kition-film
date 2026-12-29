@@ -96,7 +96,7 @@ fn can_redo(s: &Session) -> std::result::Result<(), String> {
 }
 
 /// `edit.undo` and `edit.redo`'s `scope` (engine rule E14a); `None` is the caller's.
-fn undo_scope(p: &Value) -> Result<Option<crate::UndoScope>> {
+pub(crate) fn undo_scope(p: &Value) -> Result<Option<crate::UndoScope>> {
     match p.get("scope") {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(s)) if s == "person" => Ok(Some(crate::UndoScope::Person)),

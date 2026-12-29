@@ -57,6 +57,14 @@ fn no_kdm_state() -> EngineError {
     EngineError::Other("no project KDM state yet and none could be made".into())
 }
 
+/// Why a call of Undo or Redo takes no step ([`Session::step_in`]).
+enum NoStep {
+    /// There is none.
+    Nothing,
+    /// The next one is a comment that cannot be taken back or made again, and why.
+    Lost(&'static str),
+}
+
 impl Session {
     /// A clean outside reread changes the existing KDM state, without replacing session inputs. The
     /// file wins with all it holds, as when it is opened: its comment threads replace the KDM
@@ -238,6 +246,12 @@ impl Session {
     /// comment that cannot be taken back, or taken again, is an error with that reason
     /// ([`Session::lost_comment`]).
     pub fn step_in(&mut self, scope: Option<UndoScope>, undo: bool) -> Result<Option<String>> {
+        let own = scope_of(&self.origin());
+        match self.no_step_beside_trim(scope.unwrap_or(own), undo) {
+            Some(NoStep::Nothing) => return Ok(None),
+            Some(NoStep::Lost(why)) => return Err(EngineError::Other(why.into())),
+            None => {}
+        }
         if self.exec_depth == 0 {
             // A trim being played becomes the person's step first, as by the command.
             self.settle_trim_playback("edit.undo")?;
@@ -253,6 +267,45 @@ impl Session {
         })
     }
 
+    /// Why there is nothing of `scope` to undo (`undo`) or to redo while a trim is played: the call then ends no
+    /// trim. A trim that has moved the cut is the person's own next step to undo and takes the place of what they
+    /// undid; an agent's step comes after it, so no snapshot from before the trim can stand in for that step.
+    fn no_step_beside_trim(&mut self, scope: UndoScope, undo: bool) -> Option<NoStep> {
+        let moved = self.trim_play.dynamic.as_ref().filter(|_| self.exec_depth == 0)?.offset.0 != 0;
+        if moved && scope == UndoScope::Person {
+            return (!undo).then_some(NoStep::Nothing);
+        }
+        self.in_scope(Some(scope), |s| {
+            if let Some(why) = s.lost_comment(undo) {
+                // The comment leaves the history, so that the next call goes on with the step after it.
+                s.can_step(undo);
+                return Some(NoStep::Lost(why));
+            }
+            let (steps, outdated) =
+                if undo { (s.history.undo.len(), s.history.outdated_undo) } else { (s.history.redo.len(), s.history.outdated_redo) };
+            (!s.holds_top(undo) && (moved || steps <= outdated)).then_some(NoStep::Nothing)
+        })
+    }
+
+    /// The refusal of `edit.undo` or `edit.redo` called by `caller`, before a trim ends for it
+    /// ([`Session::no_step_beside_trim`]).
+    pub(crate) fn step_refused(&mut self, id: &str, params: &serde_json::Value, caller: UndoScope) -> Option<EngineError> {
+        if self.trim_play.dynamic.is_none() || !matches!(id, "edit.undo" | "edit.redo") {
+            return None;
+        }
+        let scope = match crate::commands::undo_scope(params) {
+            Ok(scope) => scope.unwrap_or(caller),
+            Err(refused) => return Some(refused),
+        };
+        let undo = id == "edit.undo";
+        let refused = match self.no_step_beside_trim(scope, undo)? {
+            NoStep::Nothing => EngineError::Disabled(id.to_owned(), if undo { "nothing to undo" } else { "nothing to redo" }.to_owned()),
+            NoStep::Lost(why) => EngineError::Other(why.into()),
+        };
+        self.log.push(crate::panels::Level::Warning, id, refused.to_string());
+        Some(refused)
+    }
+
     fn in_scope<T>(&mut self, scope: Option<UndoScope>, step: impl FnOnce(&mut Self) -> T) -> T {
         let own = scope_of(&self.origin());
         self.use_scope(scope.unwrap_or(own));
@@ -265,6 +318,9 @@ impl Session {
     /// theirs, and it undoes as that KDM state's own step. A host's edit is no step
     /// (`run_as`).
     pub fn execute_as(&mut self, id: &str, params: serde_json::Value, origin: &Origin) -> Result<serde_json::Value> {
+        if let Some(refused) = self.step_refused(id, &params, scope_of(origin)) {
+            return Err(refused);
+        }
         // Undo and Redo step through the history itself.
         let edits = !matches!(id, "edit.undo" | "edit.redo") && crate::commands::find(id).is_some_and(|spec| spec.journal);
         self.run_as(id, origin, edits, |s| s.execute(id, params))

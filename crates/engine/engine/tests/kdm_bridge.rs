@@ -989,6 +989,50 @@ fn what_an_agent_asks_leaves_the_persons_trim_playing() {
     assert_same_as_kdm_state(&mut s);
 }
 
+/// An agent's Undo or Redo with no step of the agent's to take leaves the trim the person plays as it is, with
+/// the steps that can be done again; so does a scope there is none of. With a step it comes after the trim.
+// regressions/issue-clips-on-a-locked-track
+#[test]
+fn an_agents_undo_without_a_step_leaves_the_persons_trim_playing() {
+    let (person, agent) = (Origin::person("person:local"), Origin::agent("test"));
+    let mut s = new_session();
+    let (c, d) = (first_video_clip(&s).0, s.active_sequence().unwrap().video_tracks[0].items[1].id.0);
+    set_motion(&mut s, c, "scale", 0.5, false, &person);
+    assert!(s.undo().is_some());
+    let (version, undo) = (s.version().unwrap(), s.history.undo.len());
+    let rolled = playing_a_trim(&mut s, c);
+    let calls = [
+        ("edit.redo", json!({}), &agent),
+        ("edit.undo", json!({}), &agent),
+        ("edit.undo", json!({"scope": "agent"}), &person),
+        ("edit.redo", json!({"scope": "agent"}), &person),
+        ("edit.redo", json!({"scope": "person"}), &agent),
+        ("edit.redo", json!({}), &person),
+        ("edit.redo", json!({"scope": "other"}), &agent),
+    ];
+    for (command, params, origin) in calls {
+        s.execute_as(command, params.clone(), origin).expect_err(command);
+        assert!(s.trim_play.dynamic.is_some(), "{command} {params} leaves the trim playing");
+        assert_eq!((cut_of(&s), s.kdm().unwrap().version()), (rolled, version.clone()), "{command} {params}");
+        assert_eq!((s.history.undo.len(), s.history.redo.len()), (undo, 1), "{command} {params}");
+    }
+    assert!(s.step_in(None, false).unwrap().is_none() && s.trim_play.dynamic.is_some(), "a host that asks for the step");
+    s.execute("trim.cancelDynamic", json!({})).unwrap();
+    assert!(s.redo().is_some());
+    assert_eq!(scale_of(&s, c), 0.5);
+
+    let scale = scale_of(&s, d);
+    set_motion(&mut s, d, "scale", 0.25, false, &agent);
+    s.execute_as("edit.undo", json!({}), &agent).unwrap();
+    let rolled = playing_a_trim(&mut s, c);
+    s.execute_as("edit.redo", json!({}), &agent).unwrap();
+    assert_eq!((cut_of(&s), scale_of(&s, d)), (rolled, 0.25), "the agent's step comes after the trim");
+    assert!(s.trim_play.dynamic.is_none());
+    s.execute_as("edit.undo", json!({}), &agent).unwrap();
+    assert_eq!((cut_of(&s), scale_of(&s, d)), (rolled, scale));
+    assert_same_as_kdm_state(&mut s);
+}
+
 /// What the host's own calls write or step while the person plays a trim: a step undone is the trim
 /// alone, not the one before it with it, and what the host is refused leaves the trim playing.
 // regressions/issue-host-and-persons-trim

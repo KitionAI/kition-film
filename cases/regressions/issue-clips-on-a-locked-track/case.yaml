@@ -9,7 +9,9 @@ intent: >-
   leaves out the tracks that are locked, and its commands name a track as `track` alone. A clip on another
   track is changed as before, and unlocked the same commands work. The lock is asked of the clips the command changes, whatever else the call names. A
   keyboard command that works on what is selected refuses a clip named in its call. A call that is refused,
-  for its parameters, for want of a selection or for a lock, leaves a trim that is being played as it is. A
+  for its parameters, for want of a selection or for a lock, leaves a trim that is being played as it is, and
+  so does an Undo or a Redo, an agent's too, that has no step of its own to take. One whose step
+  is a comment that cannot be taken back says why. A
   frame size that scales Motion, and Replace Fonts, go over whole sequences: they name the locked tracks
   they would change, and change nothing. A locked caption track keeps its style the same way,
   and is not deleted while captions are on it.
@@ -88,6 +90,14 @@ steps:
       package: kition-film-kit
       test: declarations_independent
       filter: "font_replacement_compares_the_locked_tracks_that_use_the_font"
+  - cargo-test:
+      package: kition-film-engine
+      test: kdm_bridge
+      filter: "an_agents_undo_without_a_step_leaves_the_persons_trim_playing"
+  - cargo-test:
+      package: kition-film-kit
+      test: comments
+      filter: "a_comment_that_cannot_be_taken_back_is_told_while_a_trim_is_played"
 expected:
   - actual: out:cargo-test
     compare: exit

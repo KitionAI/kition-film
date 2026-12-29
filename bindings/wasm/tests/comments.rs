@@ -417,6 +417,39 @@ fn a_comment_that_cannot_be_taken_back_does_not_keep_the_edits_before_it() {
     assert_eq!(threads(&mut doc).len(), 2);
 }
 
+/// The same while a trim is played that has not moved yet: the host's own Undo and the command both say why, and
+/// the next one takes the edit before the comment back.
+#[test]
+fn a_comment_that_cannot_be_taken_back_is_told_while_a_trim_is_played() {
+    type Undo = fn(&mut FilmDocument) -> Result<bool, String>;
+    let ways: [(&str, Undo); 2] =
+        [("the host", |doc| doc.undo().map(|(done, _)| done)), ("the command", |doc| Ok(doc.execute("edit.undo", json!({}))?["undone"].is_string()))];
+    for (way, undo) in ways {
+        let (mut doc, _, clip) = reviewed();
+        let name = |doc: &mut FilmDocument| doc.inspect().unwrap()["sequence"]["video"][0]["items"][0]["name"].clone();
+        let rename = |doc: &mut FilmDocument, name: String| run(doc, "clip.rename", json!({ "clip": clip, "name": name }));
+        let own = name(&mut doc);
+        rename(&mut doc, "First".into());
+        run(&mut doc, "comment.add", json!({ "anchor": { "ids": [format!("clip:{clip}")] }, "body": "Later", "author": "user:ann" }));
+        for edit in 0..100 {
+            rename(&mut doc, format!("Take {edit}"));
+        }
+        for _ in 0..100 {
+            assert_eq!(undo(&mut doc), Ok(true), "{way}");
+        }
+        run(&mut doc, "trim.selectEditPoint", json!({ "clip": clip, "edge": "out", "kind": "trim" }));
+        run(&mut doc, "trim.shuttle", json!({ "direction": "forward", "clock": 0 }));
+        let refused = undo(&mut doc).unwrap_err();
+        assert!(refused.contains("was a comment") && refused.contains("Undo goes on"), "{way}: {refused}");
+        let trim = run(&mut doc, "trim.tick", json!({ "clock": 0 }));
+        assert!(trim["playing"] == true && trim["dynamic"]["speed"] == 1.0, "{way}: the trim is still played, {trim}");
+        assert_eq!(name(&mut doc), "First", "{way}");
+        assert_eq!(undo(&mut doc), Ok(true), "{way}");
+        assert_eq!(name(&mut doc), own, "{way}: the edit before the comment is taken back");
+        assert_eq!(threads(&mut doc).len(), 2, "{way}: and the comment stays");
+    }
+}
+
 /// The redo of a comment the KDM state no longer holds says so, and the edits made after the comment are
 /// still made again. It answered that the comment was made again, and there was none.
 #[test]
