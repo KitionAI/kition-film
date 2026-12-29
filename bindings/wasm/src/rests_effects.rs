@@ -158,6 +158,10 @@ fn audio(session: &Session, command: &str, params: &Value) -> Option<Under> {
                 held.fields.get_or_insert_with(Vec::new).extend(
                     ["item", "sourceIn", "speed", "reverse", "props.frameHold", "props.sourceChannels", "props.audioStream"].map(str::to_owned),
                 );
+                if audio_mixing {
+                    // The effects of a held clip run on unless this is on; a peak is of the sound without them.
+                    held.fields.get_or_insert_with(Vec::new).push("props.holdFilters".to_owned());
+                }
                 held.positions.get_or_insert_with(Vec::new).extend(["start", "duration"].map(str::to_owned));
                 if normalize || matches!(command, "audioMixing.autoMatch" | "audioMixing.generateDucking") {
                     source(session, clip.item, &mut under);
@@ -187,6 +191,7 @@ fn audio(session: &Session, command: &str, params: &Value) -> Option<Under> {
                         "speed",
                         "reverse",
                         "props.frameHold",
+                        "props.holdFilters",
                         "props.sourceChannels",
                         "props.audioStream",
                     ],
@@ -316,11 +321,12 @@ fn recording(session: &Session, command: &str, params: &Value) -> Option<Under> 
         if !session.mixrec.active() {
             let time = kition_film_engine::commands::time_p(session, params, "").unwrap_or(session.playhead());
             if let Some(track) = q.audio_tracks.iter().find(|track| track.id == strip) {
-                answer.premises.push(content(strip.0, &["~clipOrder"]));
+                answer.premises.push(content(strip.0, &["~clipOrder", "props.locked"]));
                 for clip in track.items.iter().filter(|clip| clip.start <= time && time < clip.end()) {
-                    answer
-                        .premises
-                        .push(content(clip.id.0, &["effects", "sourceIn", "speed", "reverse", "props.frameHold"]).positions(["start", "duration"]));
+                    answer.premises.push(
+                        content(clip.id.0, &["effects", "sourceIn", "speed", "reverse", "props.frameHold", "props.holdFilters"])
+                            .positions(["start", "duration"]),
+                    );
                 }
             }
         }
@@ -353,9 +359,10 @@ fn recording(session: &Session, command: &str, params: &Value) -> Option<Under> 
         answer.premises.extend(on_strip(gesture.strip, "props.mixer.mode"));
         if kition_film_engine::mixer::is_clip_lane(&gesture.lane) {
             if let Some(track) = q.audio_tracks.iter().find(|track| track.id == gesture.strip) {
-                answer.premises.push(content(track.id.0, &["~clipOrder"]));
+                answer.premises.push(content(track.id.0, &["~clipOrder", "props.locked"]));
                 answer.premises.extend(track.items.iter().map(|clip| {
-                    content(clip.id.0, &["effects", "sourceIn", "speed", "reverse", "props.frameHold"]).positions(["start", "duration"])
+                    content(clip.id.0, &["effects", "sourceIn", "speed", "reverse", "props.frameHold", "props.holdFilters"])
+                        .positions(["start", "duration"])
                 }));
             }
         } else {
@@ -650,7 +657,7 @@ fn graphic(session: &Session, command: &str, params: &Value) -> Option<Under> {
     }
     // Existing layer commands can read the source-time mapping even when their
     // input names a clip directly; layout also uses sequence dimensions.
-    under.premises.push(content(target.id.0, &["sourceIn", "speed", "reverse", "props.frameHold"]));
+    under.premises.push(content(target.id.0, &["sourceIn", "speed", "reverse", "props.frameHold", "props.holdFilters"]));
     under.premises.push(Premise::on(json!(target.id.0)).fields(Vec::<String>::new()).positions(["start", "duration"]));
     if command.contains("align") || command.contains("distribute") || command.starts_with("graphics.new") || command == "graphics.resetAllParameters"
     {
@@ -694,7 +701,7 @@ fn motion_nudge(session: &Session, command: &str) -> Option<Under> {
             under.premises.push(Premise::on(json!(id.0)).fields(Vec::<String>::new()).positions(["clips"]));
             continue;
         }
-        let mut need = content(id.0, &["sourceIn", "speed", "reverse", "props.frameHold"]);
+        let mut need = content(id.0, &["sourceIn", "speed", "reverse", "props.frameHold", "props.holdFilters"]);
         need.positions = Some(vec!["clips".into(), "start".into(), "duration".into()]);
         let first_motion = clip.effects.iter().position(|effect| effect.effect == "motion");
         for index in 0..=first_motion.unwrap_or(clip.effects.len()) {

@@ -10,6 +10,8 @@
 - Keys you set on a held clip go where the playhead is, for effects, masks, titles and the clip
   mixer alike, and the effect panel shows the value there. With Hold Filters on they stay at the
   held frame. With the playhead at a clip's end each of them keys its last tick.
+- Setting a key on a held clip notices when someone switches Hold Filters meanwhile, and a Clip
+  Mixer level notices when someone locks its track.
 - A locked track keeps its clips whole: titles, gain, speed, trims, frame hold, names, labels,
   groups and Clip Mixer passes wait until it is unlocked. Replace Fonts, and a new frame size
   that scales Motion, name the locked tracks they would change.

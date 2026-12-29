@@ -202,7 +202,9 @@ impl Session {
             out.push(Premise {
                 id: clip.0,
                 fields: Some(
-                    ["effects", "item", "sourceIn", "speed", "reverse", "props.frameHold", "props.scaleToFrame"].map(str::to_owned).to_vec(),
+                    ["effects", "item", "sourceIn", "speed", "reverse", "props.frameHold", "props.holdFilters", "props.scaleToFrame"]
+                        .map(str::to_owned)
+                        .to_vec(),
                 ),
                 positions: Some(["start", "duration"].map(str::to_owned).to_vec()),
             });
@@ -408,7 +410,7 @@ impl Session {
                         out.push(Premise {
                             id: clip.0,
                             fields: Some(
-                                ["effects", "item", "sourceIn", "speed", "reverse", "props.frameHold", "props.scaleToFrame"]
+                                ["effects", "item", "sourceIn", "speed", "reverse", "props.frameHold", "props.holdFilters", "props.scaleToFrame"]
                                     .map(str::to_owned)
                                     .to_vec(),
                             ),

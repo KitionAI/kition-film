@@ -1,0 +1,32 @@
+format: 1
+id: regressions/issue-hold-filters-is-held
+feature: film.clip.properties
+intent: >-
+  A key, a nudge, a mask, a title's text and a clip mixer level are written at the time an effect of a held
+  clip runs on, which Hold Filters decides, so they rest on that switch as they rest on the hold. A clip
+  mixer level, at the end of a pass or set without one, also rests on the lock of its track, whose clips it
+  leaves as they are.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/declarations_independent/nudges_compare.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "nudges_compare_all_graphic_mixed_and_ordinary_selections"
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "recorded_lanes_compare_modes_sampling_and_clip_source_mappings"
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "mixer_controls_compare_named_master_and_numeric_addresses_with_and_without_passes"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-29"

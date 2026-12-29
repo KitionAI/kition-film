@@ -44,6 +44,7 @@ fn mixed_track(session: &Session, track: &Track, answer: &mut Under) {
                     "effects",
                     "props.enabled",
                     "props.frameHold",
+                    "props.holdFilters",
                     "props.audioMixing.mute",
                     "props.sourceChannels",
                     "props.audioStream",

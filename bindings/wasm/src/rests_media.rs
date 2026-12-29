@@ -304,7 +304,7 @@ fn presets(session: &Session, command: &str, params: &Value) -> Option<Under> {
         let mut premise = need(json!(id.0), ["effects", "item", "sourceIn", "speed"].map(str::to_owned));
         premise.positions = Some(vec!["duration".to_owned(), "clips".to_owned()]);
         if command == "preset.save" && params.get("keyframes").and_then(Value::as_str).is_some_and(|k| k.eq_ignore_ascii_case("none")) {
-            premise.fields.get_or_insert_with(Vec::new).extend(["reverse", "props.frameHold"].map(str::to_owned));
+            premise.fields.get_or_insert_with(Vec::new).extend(["reverse", "props.frameHold", "props.holdFilters"].map(str::to_owned));
             premise.positions.get_or_insert_with(Vec::new).push("start".to_owned());
         }
         premises.push(premise);
