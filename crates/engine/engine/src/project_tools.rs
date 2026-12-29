@@ -1188,7 +1188,7 @@ fn automate_to_sequence(s: &mut Session, p: &Value) -> Result<Value> {
     let marked = method == "insert" && placement == "unnumberedMarkers";
     let gap = method == "insert" && !marked;
     let dests: Vec<_> = [found.vdest, found.adest].into_iter().flatten().collect();
-    let opens = |t: &kition_film_project::Track| gap && !t.locked && (t.sync_lock || dests.contains(&t.id));
+    let opens = |t: &kition_film_project::Track| gap && kition_film_edit::insert_opens(t, &dests);
     let tracks = automation_tracks(s, &found, |t| marked || opens(t))?;
     let AutomationPlan { plan, starts, vdest, adest, overlap } = found;
     let history = crate::clip_ops::begin_history_group(s);

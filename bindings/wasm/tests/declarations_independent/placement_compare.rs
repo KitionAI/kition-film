@@ -717,3 +717,50 @@ fn a_row_that_begins_with_a_rest_rests_on_what_its_whole_gap_changes() {
     };
     assert_eq!([at(&moved), at(&cut["rest"]), at(&answer["clips"][0])], [SECOND * 17 / 4, 4 * SECOND, 3 * SECOND]);
 }
+
+/// A row of a sequence with pictures on two tracks, which begins with a second of rest. Its gap opens at 2 s,
+/// where the row begins, on V1, which it is patched to; the pictures on V2 go there at 3 s. With the sync lock
+/// of V2 off no gap opens there: the clip across 2 s stays as it is and is not held, and only the second the
+/// pictures take is. With it on, that clip is cut and held.
+#[test]
+fn a_row_rests_on_a_further_track_as_its_gap_opens_there_or_not() {
+    const SECOND: i64 = kition_media_time::TICKS_PER_SECOND;
+    let mut doc = FilmDocument::create("Placement.kfilm", 64, 36).unwrap();
+    let made = json!({"width":64,"height":36,"fps":24,"video":2,"audio":1});
+    let matte = doc.execute("item.newColorMatte", json!({"color":{"rgb":"#0000FF"},"duration":SECOND})).unwrap()["item"].clone();
+    let source = doc.execute("sequence.new", made.clone()).unwrap()["sequence"].clone();
+    for track in ["V1", "V2"] {
+        doc.execute("timeline.place", json!({"item":matte,"track":track,"time":SECOND})).unwrap();
+    }
+    doc.execute("sequence.new", made).unwrap();
+    let long = doc.execute("item.newColorMatte", json!({"color":{"rgb":"#FF0000"},"duration":4 * SECOND})).unwrap()["item"].clone();
+    let [across, later] = [(SECOND, SECOND * 3 / 2), (5 * SECOND, SECOND)].map(|(time, duration)| {
+        let p = json!({"item":long,"track":"V2","time":time,"duration":duration});
+        doc.execute("timeline.place", p).unwrap()["clips"][0].clone()
+    });
+    doc.execute("sequence.nestSequences", json!({"on":false})).unwrap();
+    for follows in [false, true] {
+        doc.execute("timeline.setTrack", json!({"track":"V2","syncLock":follows})).unwrap();
+        doc.execute("playhead.set", json!({"time":2 * SECOND})).unwrap();
+        let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+        let clip = kition_film_engine::project::ClipId(later.as_u64().unwrap());
+        let track = project.sequences().find_map(|item| item.as_sequence()?.find_item(clip)).unwrap().0;
+        let p = json!({"items":[source],"ordering":"selection","method":"insert"});
+        let under = doc.under("clip.automateToSequence", &p).unwrap().unwrap();
+        let whole = |clip: &Value| under.premises.iter().any(|need| need.id == *clip && need.fields.is_none());
+        let named = |clip: &Value| under.premises.iter().any(|need| need.id == *clip);
+        assert_eq!([whole(&across), named(&across), named(&later)], [follows; 3], "sync lock: {follows}");
+        let times: Vec<_> = under
+            .within
+            .iter()
+            .filter(|window| window.parent == json!(track.0))
+            .map(|window| window.time.as_ref().map(|time| (time.from.clone(), time.to.clone())).unwrap())
+            .collect();
+        let window = if follows { (2 * SECOND, 2 * SECOND + 1) } else { (3 * SECOND, 4 * SECOND) };
+        assert_eq!(times, [(json!(window.0.to_string()), json!(window.1.to_string()))], "sync lock: {follows}");
+        let answer = doc.execute("clip.automateToSequence", p).unwrap();
+        let cut: Vec<_> = answer["cut"].as_array().unwrap().iter().map(|told| &told["clip"]).collect();
+        assert_eq!(cut, [&across].into_iter().filter(|_| follows).collect::<Vec<_>>(), "{answer}");
+        doc.execute("edit.undo", json!({})).unwrap();
+    }
+}

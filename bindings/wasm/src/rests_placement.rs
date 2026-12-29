@@ -235,16 +235,22 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     if adds_audio && let Some(model) = q.audio_tracks.iter().find(|track| targets.contains(&track.id)).or(q.audio_tracks.last()) {
         answer.premises.push(leaf(json!(model.id.0), &["props.channels", "props.enabled", "props.syncLock", "volume", "pan", "effects"]));
     }
-    // The gap of a row that Automate to Sequence inserts opens on the tracks patched for it, with sync lock
-    // off and nothing of the row on them too (project_tools.rs, `automate_to_sequence`).
-    let patched: Vec<_> = [("ignoreVideo", targeting.video_dest), ("ignoreAudio", targeting.audio_dest)]
-        .into_iter()
-        .filter(|(ignored, _)| automated && !marked && params.get(*ignored).and_then(Value::as_bool) != Some(true))
-        .filter_map(|(_, track)| track)
-        .collect();
+    // What the gap opens on beside the tracks that follow sync ([`kition_film_edit::insert_opens`]): the
+    // tracks the clips go on; for a row that Automate to Sequence inserts, the tracks patched for it, with
+    // nothing of the row on them too, and no further one the row goes on (project_tools.rs,
+    // `automate_to_sequence`).
+    let asked: Vec<_> = if opens {
+        targets.iter().copied().collect()
+    } else {
+        [("ignoreVideo", targeting.video_dest), ("ignoreAudio", targeting.audio_dest)]
+            .into_iter()
+            .filter(|(ignored, _)| params.get(*ignored).and_then(Value::as_bool) != Some(true))
+            .filter_map(|(_, track)| track)
+            .collect()
+    };
     for track in q.all_tracks() {
         let target = targets.contains(&track.id);
-        let opened = insert && !track.locked && (target || track.sync_lock || patched.contains(&track.id));
+        let opened = insert && kition_film_edit::insert_opens(track, &asked);
         // An insert's gap (edit/src/lib.rs:259-263, insert_track_gap) changes a lane only where it
         // has material ending after the insert's time: whether an empty or earlier lane is locked
         // or sync-locked changes nothing.
@@ -277,7 +283,8 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
                 }
             }
         }
-        let intervals = if insert {
+        // A clip goes into the gap where one opens, else over what is there, like an overwrite.
+        let intervals = if opened {
             first.filter(|_| target).map(|at| vec![(at, at.saturating_add(1))]).unwrap_or_default()
         } else {
             placed

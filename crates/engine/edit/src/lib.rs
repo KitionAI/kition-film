@@ -332,6 +332,12 @@ pub fn relocate(seq: &mut Sequence, placements: Vec<(TrackId, TrackItem)>, ctx: 
     Ok(ids)
 }
 
+/// Whether an insert that puts clips on `targets` opens its gap on `track`: on every unlocked track that
+/// follows sync, and on the targets.
+pub fn insert_opens(track: &Track, targets: &[TrackId]) -> bool {
+    !track.locked && (track.sync_lock || targets.contains(&track.id))
+}
+
 /// Insert edits: open a gap on target tracks and all sync-locked unlocked tracks, then place.
 pub fn insert(seq: &mut Sequence, placements: Vec<(TrackId, TrackItem)>, ctx: &mut EditCtx) -> Result<Vec<ClipId>> {
     if placements.is_empty() {
@@ -347,7 +353,7 @@ pub fn insert(seq: &mut Sequence, placements: Vec<(TrackId, TrackItem)>, ctx: &m
     let targets: Vec<TrackId> = placements.iter().map(|p| p.0).collect();
     let mut links = HashMap::new();
     for t in seq.all_tracks_mut() {
-        if !t.locked && (targets.contains(&t.id) || t.sync_lock) {
+        if insert_opens(t, &targets) {
             insert_track_gap(t, at, dur, ctx, &mut links);
         }
     }
