@@ -152,3 +152,38 @@ fn nesting_and_flatten_compare_links_locks_copy_material_sources_and_destination
         }
     }
 }
+
+// regressions/issue-flatten-reads-camera-size
+/// A clip with a mask asks the cameras it shows for the size of their picture: not one that plays after the
+/// part it shows, nor one of another camera's track. Without a mask no size is read.
+#[test]
+fn flattening_a_masked_clip_rests_on_the_size_of_its_cameras() {
+    let mut doc = FilmDocument::create("Copies.kfilm", 64, 36).unwrap();
+    let seq = doc.inspect().unwrap()["sequence"]["id"].as_u64().unwrap();
+    let source = doc.execute("sequence.new", json!({"name":"Cameras","width":64,"height":36,"video":2,"audio":1})).unwrap()["sequence"].clone();
+    let second = 254_016_000_000i64;
+    let [shown, later, other] = [("V1", 0), ("V1", 5), ("V2", 0)].map(|(track, at)| {
+        let item = doc.execute("item.newColorMatte", json!({"duration":3 * second})).unwrap()["item"].clone();
+        doc.execute("timeline.place", json!({"item":item,"track":track,"time":at * second})).unwrap();
+        item
+    });
+    doc.execute("sequence.open", json!({"id":seq})).unwrap();
+    let placed = json!({"item":source,"track":"V1","time":0,"duration":2 * second});
+    let clip = doc.execute("timeline.place", placed).unwrap()["clips"][0].as_u64().unwrap();
+    doc.execute("clip.multicamEnable", json!({"clips":[clip],"enabled":true})).unwrap();
+    doc.execute("sequence.linkedSelection", json!({"on":false})).unwrap();
+    let project = kdm_model::file::decode(&doc.save(None).unwrap()).unwrap().project;
+    assert_eq!(project.sequence(ItemId(seq)).unwrap().find_item(ClipId(clip)).unwrap().1.duration.0, 2 * second);
+    let size = ["props.media.info.video.width".to_owned(), "props.media.info.video.height".to_owned()];
+    for masked in [false, true] {
+        if masked {
+            doc.execute("mask.add", json!({"clip":clip,"shape":"rectangle"})).unwrap();
+        }
+        let under = normalized(doc.under("clip.multicamFlatten", &json!({"clips":[clip]})).unwrap().unwrap());
+        let held = |item: &Value| {
+            let of_item = under.premises.iter().filter(|premise| premise.id == *item);
+            of_item.filter(|premise| premise.fields.as_ref().is_none_or(|fields| size.iter().any(|field| fields.contains(field)))).count()
+        };
+        assert_eq!([&shown, &later, &other].map(held), [usize::from(masked), 0, 0], "with a mask: {masked}");
+    }
+}

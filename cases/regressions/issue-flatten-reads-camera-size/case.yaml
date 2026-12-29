@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-flatten-reads-camera-size
+feature: film.multicam.edit
+intent: >-
+  Flatten of a clip with a mask rests on the size of its cameras' pictures, because a mask goes only
+  into a camera whose picture has the size of its sequence. Only the cameras the clip shows count, not one
+  that plays later or on another camera's track. Without a mask no size is read and none is held.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/declarations_independent/nest_flatten_compare.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: declarations_independent
+      filter: "flattening_a_masked_clip_rests_on_the_size_of_its_cameras"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-29"

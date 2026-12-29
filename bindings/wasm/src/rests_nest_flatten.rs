@@ -4,6 +4,7 @@ use kition_film_engine::{
     project::{ItemKind, TrackKind},
 };
 use kition_kit::{Premise, Under};
+use kition_media_time::TimeRange;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 fn leaf(id: u64, fields: &[&str]) -> Premise {
@@ -83,6 +84,14 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
                 answer.premises.push(leaf(track.id.0, &["props.enabled", "props.muted", "props.mixer", "volume"]));
             }
             answer.premises.extend(track.items.iter().map(|clip| Premise::on(json!(clip.id.0))));
+            // A mask goes only into cameras whose picture has the size of their sequence, and only the cameras
+            // the clip shows are flattened.
+            if track.kind == TrackKind::Video && outer.effects.iter().any(|effect| !effect.masks.is_empty()) {
+                let shown = TimeRange::from_bounds(outer.source_in, outer.source_out());
+                for camera in track.items.iter().filter(|camera| camera.range().overlaps(&shown)) {
+                    super::rests_media::dimensions(session, camera.item, &mut answer.premises);
+                }
+            }
         }
     }
     for track in q.all_tracks().filter(|track| destinations.contains(&track.id)) {

@@ -13,6 +13,8 @@
 - Make Offline tells an agent that the files stay on disk: they belong to the application.
 - Flatten stops, and names the effect, when a camera has an effect that runs through its whole clip
   and only a part of the camera shows.
+- Flattening a masked multi-camera clip notices when someone changes the size of a camera's picture
+  meanwhile.
 
 ## 0.2.2026122913
 
