@@ -116,15 +116,15 @@ mod tests {
             let answer = insert(&mut s, item, clip);
             let cut = answer["cut"].as_array().unwrap_or_else(|| panic!("{command}: {answer}"));
             let of = |kind: &str, id: u64| cut.iter().find(|cut| cut[kind] == id).unwrap_or_else(|| panic!("{command}: {answer}"));
-            for (kind, id) in
-                [("clip", music), ("caption", caption)].into_iter().filter(|(kind, _)| (command, *kind) != ("clip.automateToSequence", "caption"))
-            {
+            for (kind, id) in [("clip", music), ("caption", caption)] {
                 let told = of(kind, id);
                 assert_eq!((&told["start"], &told["duration"]), (&json!(TICKS_PER_SECOND), &json!(TICKS_PER_SECOND)), "{command}: {kind}");
             }
             let q = s.active_sequence().unwrap();
             let rest = q.find_item(ClipId(of("clip", music)["rest"].as_u64().unwrap())).unwrap().1;
             assert_eq!(rest.start.0, 2 * TICKS_PER_SECOND, "{command}");
+            let rest = q.find_caption(ClipId(of("caption", caption)["rest"].as_u64().unwrap())).unwrap().1;
+            assert_eq!((rest.start.0, rest.end().0), (2 * TICKS_PER_SECOND, TICKS_PER_SECOND * 7 / 2), "{command}");
 
             let (mut s, item, _, _, clip) = film();
             s.execute("timeline.setTrack", json!({"track": "A2", "locked": true})).unwrap();
