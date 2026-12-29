@@ -205,7 +205,8 @@ is relinked without the fingerprint check.
   silent. `file.open` returns `missingMedia`.
 - **Make Offline** (`media.makeOffline {items?, deleteFiles?}`) sets `MediaClip::offline`. The clip
   then shows "MEDIA SET OFFLINE" even though the file exists, until it is linked again. Files are
-  deleted only with `deleteFiles: true`.
+  deleted only with `deleteFiles: true`, and only in a session that owns its files: in the kit they
+  belong to the host and stay (`Session::host_files_only`), and the answer's `deleted` is empty.
 - The media pool caches sources per item **and** per reference (path, offline flag). So relinking,
   Make Offline and undoing either take effect on the next frame.
 

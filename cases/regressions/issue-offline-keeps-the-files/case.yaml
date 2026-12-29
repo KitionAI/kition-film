@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-offline-keeps-the-files
+feature: film.media.management
+intent: >-
+  Make Offline marks media offline and leaves its files on disk, with deleteFiles too: the files belong
+  to the host. The answer's deleted list is empty and the command's description says that its files
+  stay.
+layer: gate
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/commands_described.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: commands_described
+      filter: "make_offline_leaves_the_files_and_says_so"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-29"

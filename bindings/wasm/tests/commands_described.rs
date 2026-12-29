@@ -3,6 +3,7 @@
 //! commands' answers match their output schemas (`bindings/wasm/src/outputs.json`).
 #![allow(clippy::unwrap_used, clippy::panic)]
 
+use kition_film_engine::project::MediaRef;
 use kition_film_kit::FilmDocument;
 use kition_kit::KitDocument;
 use serde_json::{Value, json};
@@ -78,4 +79,29 @@ fn commands_are_listed_with_the_keys_the_person_chose() {
     assert!(keys(&document, "sequence.addEdit").is_empty());
     document.execute("shortcut.loadPreset", json!({"name": kition_film_engine::shortcuts::DEFAULT_PRESET})).unwrap();
     assert_eq!(document.commands().into_iter().map(|command| (command.id, command.shortcut)).collect::<Vec<_>>(), default);
+}
+
+/// The files of the media are the host's: Make Offline deletes none of them, asked to or not, and its
+/// description says so.
+#[test]
+fn make_offline_leaves_the_files_and_says_so() {
+    let file = std::env::temp_dir().join(format!("kition-film-make-offline-{}.mov", std::process::id()));
+    std::fs::write(&file, b"footage").unwrap();
+    let mut document = project();
+    document.execute("item.newOfflineFile", json!({"name": "Shot"})).unwrap();
+    let mut film = kdm_model::file::decode(&document.save(None).unwrap()).unwrap().project;
+    let shot = film.items.values().find(|item| item.name == "Shot").unwrap().id;
+    let media = film.item_mut(shot).unwrap().as_media_mut().unwrap();
+    (media.media, media.offline) = (MediaRef::File { path: file.to_string_lossy().into_owned() }, false);
+    let bytes = kdm_model::file::encode(&film);
+    let shot = kdm_model::file::decode(&bytes).unwrap().project.items.values().find(|item| item.name == "Shot").unwrap().id;
+    let mut document = FilmDocument::open("offline.kfilm", &bytes).unwrap();
+    let answer = document.execute("media.makeOffline", json!({"items": [shot.0], "deleteFiles": true}));
+    let kept = std::fs::read(&file);
+    let _ = std::fs::remove_file(&file);
+    let answer = answer.unwrap();
+    assert_eq!((&answer["offline"], &answer["deleted"]), (&json!([shot.0]), &json!([])));
+    assert_eq!(kept.unwrap(), b"footage");
+    let command = document.commands().into_iter().find(|command| command.id == "media.makeOffline").unwrap();
+    assert!(command.description.contains("`deleteFiles` deletes none here"), "{}", command.description);
 }

@@ -676,7 +676,7 @@ pub fn description(id: &str) -> &'static str {
             "Opens the Link Media dialog for missing files in the host. Agents relink with media.relink or media.autoRelink instead."
         }
         "media.makeOffline" => {
-            "Makes the selected or listed `items` offline (clips show Media Offline); `deleteFiles` also deletes the files on disk."
+            "Makes the selected or listed `items` offline (clips show Media Offline). Their files stay on disk: they belong to the host, so `deleteFiles` deletes none here, and `deleted` in the answer is empty."
         }
         "media.offlineAll" => "Leaves every missing file offline and closes the Link Media dialog.",
         "media.proxyPresets" => "Lists the proxy presets media.addProxies accepts.",
