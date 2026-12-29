@@ -955,21 +955,45 @@ pub(crate) fn lane_tracks(tracks: &[Track], first: usize, lanes: &[Vec<TimeRange
 pub(crate) fn row_lanes(s: &Session, row: impl Iterator<Item = (ItemId, TimeRange, Tick)>) -> [Vec<Vec<TimeRange>>; 2] {
     let mut out = [Vec::new(), Vec::new()];
     for (item, range, at) in row {
-        let Some(pi) = s.project.item(item) else { continue };
-        let lanes = match pi.as_sequence().filter(|q| s.state.sequences_as_clips && q.multicam.is_none()) {
-            Some(q) => [TrackKind::Video, TrackKind::Audio].map(|kind| sequence_lanes(q, kind, range, at)),
-            None => {
-                let (video, audio) = placement_streams(&s.project, pi);
-                let time = vec![TimeRange::new(at, range.duration)];
-                [vec![time.clone(); usize::from(video)], vec![time; if audio { sound_lanes(s, item) } else { 0 }]]
-            }
-        };
-        for (all, own) in out.iter_mut().zip(lanes) {
+        for (all, own) in out.iter_mut().zip(source_lanes(s, item, range, at)) {
             all.resize(all.len().max(own.len()), Vec::new());
             all.iter_mut().zip(own).for_each(|(lane, times)| lane.extend(times));
         }
     }
     out
+}
+
+/// The lanes of pictures and of sounds that one source of a row takes, from `at` on.
+fn source_lanes(s: &Session, item: ItemId, range: TimeRange, at: Tick) -> [Vec<Vec<TimeRange>>; 2] {
+    let Some(pi) = s.project.item(item) else { return Default::default() };
+    if let Some(q) = as_clips(s, pi) {
+        return [TrackKind::Video, TrackKind::Audio].map(|kind| sequence_lanes(q, kind, range, at));
+    }
+    let (video, audio) = placement_streams(&s.project, pi);
+    let time = vec![TimeRange::new(at, range.duration)];
+    [vec![time.clone(); usize::from(video)], vec![time; if audio { sound_lanes(s, item) } else { 0 }]]
+}
+
+/// The sequence `pi` is when it edits in as its clips: with the nest toggle off, and not a multi-camera
+/// source, which stays one clip.
+fn as_clips<'a>(s: &Session, pi: &'a kition_film_project::ProjectItem) -> Option<&'a Sequence> {
+    pi.as_sequence().filter(|q| s.state.sequences_as_clips && q.multicam.is_none())
+}
+
+/// Refuses a source of a row that has neither pictures for `vdest` nor sounds for `adest`, as placing it
+/// alone does.
+pub(crate) fn has_destination(s: &Session, item: ItemId, range: TimeRange, vdest: Option<TrackId>, adest: Option<TrackId>) -> Result<()> {
+    let [pictures, sounds] = source_lanes(s, item, range, Tick::ZERO);
+    if vdest.is_some() && !pictures.is_empty() || adest.is_some() && !sounds.is_empty() {
+        return Ok(());
+    }
+    Err(no_destination(s.project.item(item).is_some_and(|pi| as_clips(s, pi).is_some())))
+}
+
+/// The refusal of a source that no track takes. `clips`: a sequence that goes as its clips.
+pub(crate) fn no_destination(clips: bool) -> EngineError {
+    let source = if clips { "this sequence's clips" } else { "this media" };
+    EngineError::Other(format!("no destination track for {source} (check source patching)"))
 }
 
 /// Refuses an edit that needs `count` tracks of a kind when a sequence cannot have that many.
@@ -1090,15 +1114,14 @@ pub(crate) fn place_item_on(
     new: NewTracks<'_>,
 ) -> Result<Vec<ClipId>> {
     let pi = s.project.item(item).ok_or_else(|| bad(label, "no such item"))?.clone();
-    // the nest toggle off: a sequence edits in as its clips (a multi-camera source stays one clip)
-    if s.state.sequences_as_clips && pi.as_sequence().is_some_and(|q| q.multicam.is_none()) && !new.nest {
+    if as_clips(s, &pi).is_some() && !new.nest {
         return crate::sequence_tools::place_sequence_clips(s, item, range, at, vdest, adest, insert, label, audio_split, new.tracks);
     }
     let (video, audio) = placement_streams(&s.project, &pi);
     let has_v = video && (vdest.is_some() || new.video);
     let has_a = audio && (adest.is_some() || new.audio);
     if !has_v && !has_a {
-        return Err(EngineError::Other("no destination track for this media (check source patching)".into()));
+        return Err(no_destination(false));
     }
     let src_size = s.project.source_size(item).unwrap_or((1920, 1080));
     let seq_id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;

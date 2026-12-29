@@ -549,7 +549,7 @@ pub(crate) fn place_sequence_clips(
         }
     }
     if items.is_empty() {
-        return Err(EngineError::Other("no destination track for this sequence's clips (check source patching)".into()));
+        return Err(crate::commands::no_destination(true));
     }
     let media = s.media.clone();
     s.edit(label, |p, st| {

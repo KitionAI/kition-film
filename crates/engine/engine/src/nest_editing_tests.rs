@@ -555,6 +555,41 @@ fn a_row_is_refused_before_its_first_edit() {
     assert!(refused.contains("track is locked"), "{refused}");
 }
 
+/// A row with a source that has nothing for the tracks it could go on is refused before its first edit, as
+/// that source alone is: a matte when pictures are left out, and a sequence without a clip.
+#[test]
+fn a_row_with_a_source_for_no_track_is_refused_before_its_first_edit() {
+    for method in ["insert", "overwrite"] {
+        for as_clips in [false, true] {
+            let mut s = Session::default();
+            let empty = new_sequence(&mut s, 24, 1);
+            new_sequence(&mut s, 24, 1);
+            let item = |s: &mut Session, command: &str, p: serde_json::Value| s.execute(command, p).unwrap()["item"].as_u64().unwrap();
+            let bars = item(&mut s, "item.newBarsAndTone", json!({"duration": SECOND}));
+            let matte = item(&mut s, "item.newColorMatte", json!({"color": {"rgb": "#0000FF"}, "duration": SECOND}));
+            s.execute("timeline.place", json!({"item": bars, "track": "V1", "audioTrack": "A1", "time": 0})).unwrap();
+            s.execute("sequence.nestSequences", json!({"on": !as_clips})).unwrap();
+            // an edit that was tried would be refused for its ids
+            let ids = s.project.next_id;
+            for (second, ignored) in [(matte, "ignoreVideo"), (empty.0, "ignoreAudio")] {
+                let row = json!({"items": [bars, second], "ordering": "selection", "method": method, ignored: true, "overlap": 0});
+                if second == empty.0 && !as_clips {
+                    continue;
+                }
+                std::sync::Arc::make_mut(&mut s.project).next_id = kition_film_project::MAX_TOOL_ID + 1;
+                let (project, undo) = (s.project.clone(), s.history.undo.len());
+                let refused = s.execute("clip.automateToSequence", row).unwrap_err().to_string();
+                assert!(refused.contains("no destination track for this"), "{method}: {refused}");
+                assert!(std::sync::Arc::ptr_eq(&s.project, &project) && s.history.undo.len() == undo, "nothing is placed");
+                std::sync::Arc::make_mut(&mut s.project).next_id = ids;
+            }
+            // what each of them has a track for goes in
+            let row = json!({"items": [bars, matte], "ordering": "selection", "method": method, "overlap": 0});
+            assert_eq!(s.execute("clip.automateToSequence", row).unwrap()["placed"], 2, "{method}");
+        }
+    }
+}
+
 /// A sequence whose further clips would need a track past the most a sequence has is refused, and nothing
 /// is placed.
 #[test]
