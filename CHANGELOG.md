@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.2.2026122913
+
+- Changes since 0.2.2026122801.
+
 ## 0.2.2026122821
 
 - Deleting a vertex that was added to an animated mask gives the outline of the other keyframes back.
