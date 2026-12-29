@@ -498,6 +498,8 @@ fn a_named_track_for_a_sequence_as_clips_rests_on_the_tracks_past_it() {
         };
         let edges: Vec<_> = tracks.iter().map(|track| has(track, "~editEdges") && has(track, "props.locked")).collect();
         let on: Vec<_> = tracks.iter().map(|track| under.within.iter().any(|window| window.parent == *track)).collect();
+        // Which of the free tracks is the next one: moving another in front of it changes where the clip goes.
+        assert_eq!(has(&json!(seq), "~videoTrackOrder"), !insert, "the order of the tracks looked at");
         (edges, on)
     };
     assert_eq!(looked(&doc, false), (vec![false, true, true, false], vec![true, false, true, false]), "past the clip on V2");

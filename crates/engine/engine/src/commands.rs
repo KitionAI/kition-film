@@ -812,9 +812,7 @@ pub(crate) fn ensure_audio_tracks(p: &mut Project, seq_id: ItemId, first: usize,
         (q.audio_tracks.len(), q.audio_tracks.get(first).or(q.audio_tracks.last()).cloned())
     };
     let need = first.saturating_add(count);
-    if need > crate::sequence_tools::MAX_TRACKS {
-        return Err(bad(label, format!("a sequence has at most {} audio tracks", crate::sequence_tools::MAX_TRACKS)));
-    }
+    within_track_limit(TrackKind::Audio, need, label)?;
     if need > have {
         let ids: Vec<(usize, TrackId)> = (have..need).map(|k| (k, TrackId(p.alloc_id()))).collect();
         let q = p.sequence_mut(seq_id).ok_or(EngineError::NoSequence)?;
@@ -858,16 +856,16 @@ pub(crate) struct NewTracks<'a> {
     /// A sequence goes as one clip, also while sequences edit in as their clips: only that takes one
     /// new track of a kind.
     pub nest: bool,
-    /// Clips the same command placed before: they take no room from the further tracks of a source
-    /// ([`lane_tracks`]), which overlap them as the first one does.
-    pub own: &'a [ClipId],
+    /// The video and the audio tracks (as indexes) the clips of each lane go on, when a row of sources
+    /// is placed together ([`row_lanes`]); else they are looked up for this source ([`lane_tracks`]).
+    pub tracks: Option<&'a [Vec<usize>; 2]>,
 }
 
 /// Whether a clip goes on `track` over `time` without clearing anything: it is not locked and has no
-/// clip there but those in `own`.
-fn has_room(track: &Track, time: &TimeRange, own: &[ClipId]) -> bool {
+/// clip there.
+fn has_room(track: &Track, time: &TimeRange) -> bool {
     let next = track.items.partition_point(|i| i.end() <= time.start);
-    !track.locked && track.items.iter().skip(next).take_while(|i| i.start < time.end()).all(|i| own.contains(&i.id))
+    !track.locked && track.items.get(next).is_none_or(|i| i.start >= time.end())
 }
 
 /// The `tracks` of a kind (as indexes) that a source with clips on several goes on, from the one chosen
@@ -876,11 +874,11 @@ fn has_room(track: &Track, time: &TimeRange, own: &[ClipId]) -> bool {
 /// was asked for, so each further lane goes on the next one (pictures up, which keeps what covers what;
 /// sounds down) that has room for all its clips, or on a new one: an index past the last track. An edit
 /// that opens a gap (`opens`) has room on the track it opens.
-pub(crate) fn lane_tracks(tracks: &[Track], first: usize, lanes: &[Vec<TimeRange>], own: &[ClipId], opens: impl Fn(&Track) -> bool) -> Vec<usize> {
+pub(crate) fn lane_tracks(tracks: &[Track], first: usize, lanes: &[Vec<TimeRange>], opens: impl Fn(&Track) -> bool) -> Vec<usize> {
     let mut out: Vec<usize> = Vec::with_capacity(lanes.len());
     for lane in lanes {
         let mut at = out.last().map_or(first, |last| last.saturating_add(1));
-        let taken = |t: &Track| !opens(t) && !lane.iter().all(|time| has_room(t, time, own));
+        let taken = |t: &Track| !opens(t) && !lane.iter().all(|time| has_room(t, time));
         while !out.is_empty() && tracks.get(at).is_some_and(taken) {
             at = at.saturating_add(1);
         }
@@ -889,12 +887,44 @@ pub(crate) fn lane_tracks(tracks: &[Track], first: usize, lanes: &[Vec<TimeRange
     out
 }
 
+/// The lanes of pictures and of sounds a row of sources takes, each from its time on: the clips of all of
+/// them that share a track. A clip of the row overlaps the one before it, so they are placed together, on
+/// tracks that have room for every one of them.
+pub(crate) fn row_lanes(s: &Session, row: impl Iterator<Item = (ItemId, TimeRange, Tick)>) -> [Vec<Vec<TimeRange>>; 2] {
+    let mut out = [Vec::new(), Vec::new()];
+    for (item, range, at) in row {
+        let Some(pi) = s.project.item(item) else { continue };
+        let lanes = match pi.as_sequence().filter(|q| s.state.sequences_as_clips && q.multicam.is_none()) {
+            Some(q) => [TrackKind::Video, TrackKind::Audio].map(|kind| sequence_lanes(q, kind, range, at)),
+            None => {
+                let (video, audio) = placement_streams(&s.project, pi);
+                let time = vec![TimeRange::new(at, range.duration)];
+                [vec![time.clone(); usize::from(video)], vec![time; if audio { sound_lanes(s, item) } else { 0 }]]
+            }
+        };
+        for (all, own) in out.iter_mut().zip(lanes) {
+            all.resize(all.len().max(own.len()), Vec::new());
+            all.iter_mut().zip(own).for_each(|(lane, times)| lane.extend(times));
+        }
+    }
+    out
+}
+
+/// Refuses an edit that needs `count` tracks of a kind when a sequence cannot have that many.
+pub(crate) fn within_track_limit(kind: TrackKind, count: usize, label: &str) -> Result<()> {
+    if count > crate::sequence_tools::MAX_TRACKS {
+        let word = if kind == TrackKind::Video { "video" } else { "audio" };
+        return Err(bad(label, format!("a sequence has at most {} {word} tracks", crate::sequence_tools::MAX_TRACKS)));
+    }
+    Ok(())
+}
+
 /// The first track of `kind` (from V1 up, or A1 down) with room for `lanes`, the times of the clips
 /// that go on it and on each track after it: none of these tracks is locked, nor has a clip in the
 /// times of its lane. A track after the last one is added as the clips are placed, so it has room.
 pub(crate) fn free_track(s: &Session, kind: TrackKind, lanes: &[Vec<TimeRange>]) -> Option<TrackId> {
     let tracks = s.active_sequence()?.tracks(kind);
-    let room = |(track, times): (&Track, &Vec<TimeRange>)| !track.locked && times.iter().all(|time| has_room(track, time, &[]));
+    let room = |(track, times): (&Track, &Vec<TimeRange>)| !track.locked && times.iter().all(|time| has_room(track, time));
     (0..tracks.len()).find(|first| tracks.iter().skip(*first).zip(lanes).all(room)).and_then(|first| tracks.get(first)).map(|t| t.id)
 }
 
@@ -942,7 +972,7 @@ fn free_tracks(
         }
     }
     let [v, a] = kinds.map(|(kind, wanted)| if wanted { free_track(s, kind, &clip_lanes(s, item, kind, at, range.duration)) } else { None });
-    (v, a, NewTracks { video: video && v.is_none(), audio: audio && a.is_none(), nest: true, own: &[] })
+    (v, a, NewTracks { video: video && v.is_none(), audio: audio && a.is_none(), nest: true, tracks: None })
 }
 
 /// The streams available for placement, including those of a subclip's parent.
@@ -975,9 +1005,7 @@ pub fn item_length(s: &Session, item: &kition_film_project::ProjectItem) -> Tick
 /// A new video track above the others of the sequence (named like its neighbours).
 fn add_video_track(p: &mut Project, seq_id: ItemId, label: &str) -> Result<TrackId> {
     let have = p.sequence(seq_id).ok_or(EngineError::NoSequence)?.video_tracks.len();
-    if have >= crate::sequence_tools::MAX_TRACKS {
-        return Err(bad(label, format!("a sequence has at most {} video tracks", crate::sequence_tools::MAX_TRACKS)));
-    }
+    within_track_limit(TrackKind::Video, have.saturating_add(1), label)?;
     let id = TrackId(p.alloc_id());
     let q = p.sequence_mut(seq_id).ok_or(EngineError::NoSequence)?;
     q.video_tracks.push(Track::new(id, TrackKind::Video, format!("Video {}", have + 1)));
@@ -1002,7 +1030,7 @@ pub(crate) fn place_item_on(
     let pi = s.project.item(item).ok_or_else(|| bad(label, "no such item"))?.clone();
     // the nest toggle off: a sequence edits in as its clips (a multi-camera source stays one clip)
     if s.state.sequences_as_clips && pi.as_sequence().is_some_and(|q| q.multicam.is_none()) && !new.nest {
-        return crate::sequence_tools::place_sequence_clips(s, item, range, at, vdest, adest, insert, label, audio_split, new.own);
+        return crate::sequence_tools::place_sequence_clips(s, item, range, at, vdest, adest, insert, label, audio_split, new.tracks);
     }
     let (video, audio) = placement_streams(&s.project, &pi);
     let has_v = video && (vdest.is_some() || new.video);
@@ -1050,7 +1078,11 @@ pub(crate) fn place_item_on(
             // the further sounds go below the first, where they clear nothing; an insert opens its gap there
             let q = p.sequence(seq_id).ok_or(EngineError::NoSequence)?;
             let first = q.audio_tracks.iter().position(|t| t.id == adest).unwrap_or(0);
-            let lanes = lane_tracks(&q.audio_tracks, first, &vec![vec![a.range()]; specs.len()], new.own, |_| insert);
+            let mut lanes = match new.tracks {
+                Some([_, sounds]) => sounds.clone(),
+                None => lane_tracks(&q.audio_tracks, first, &vec![vec![a.range()]; specs.len()], |_| insert),
+            };
+            lanes.truncate(specs.len());
             // too few audio tracks below the destination: grow the sequence from the destination track
             let count = lanes.last().map_or(1, |last| last.saturating_sub(first).saturating_add(1));
             let tracks = ensure_audio_tracks(p, seq_id, first, count, label)?;

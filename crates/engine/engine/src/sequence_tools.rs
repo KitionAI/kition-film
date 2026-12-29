@@ -507,7 +507,8 @@ fn make_subsequence(s: &mut Session, p: &Value) -> Result<Value> {
 /// clips goes on `vdest` / `adest`, and each further one on the next track that has room for all its
 /// clips, or on a new one ([`crate::commands::lane_tracks`]): an overwrite replaces what is on the
 /// destination track alone, and an insert, which opens a gap for them, uses consecutive tracks.
-/// A kind without a destination track is left out. `own`: the clips the same command placed before.
+/// `tracks`: the ones found for a row of sources this one is of ([`crate::commands::row_lanes`]).
+/// A kind without a destination track is left out.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn place_sequence_clips(
     s: &mut Session,
@@ -519,7 +520,7 @@ pub(crate) fn place_sequence_clips(
     insert: bool,
     label: &str,
     audio_split: Option<(TimeRange, Tick)>,
-    own: &[ClipId],
+    tracks: Option<&[Vec<usize>; 2]>,
 ) -> Result<Vec<ClipId>> {
     let seq_id = s.state.active_sequence.ok_or(EngineError::NoSequence)?;
     let src = s.project.sequence(item).ok_or_else(|| bad(label, "not a sequence"))?.clone();
@@ -594,8 +595,12 @@ pub(crate) fn place_sequence_clips(
                 times[*lane].push(clip.range());
             }
             let first = base.get(&audio(kind)).copied().unwrap_or(0);
-            let tracks = p.sequence(seq_id).ok_or(EngineError::NoSequence)?.tracks(kind);
-            let found = crate::commands::lane_tracks(tracks, first, &times, own, |_| insert);
+            let q = p.sequence(seq_id).ok_or(EngineError::NoSequence)?;
+            let found = match tracks {
+                Some([pictures, sounds]) => if audio(kind) { sounds } else { pictures }.iter().copied().take(times.len()).collect(),
+                None => crate::commands::lane_tracks(q.tracks(kind), first, &times, |_| insert),
+            };
+            crate::commands::within_track_limit(kind, found.last().map_or(0, |last| last.saturating_add(1)), label)?;
             places.extend(found.into_iter().enumerate().map(|(lane, index)| (kind, lane, index)));
         }
         // tracks for them, added on top when the sequence has too few

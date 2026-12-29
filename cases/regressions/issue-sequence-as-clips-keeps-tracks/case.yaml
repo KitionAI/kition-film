@@ -5,8 +5,10 @@ intent: >-
   A sequence placed as its individual clips overwrites the chosen track alone. Its further pictures go on the
   next tracks above that are not locked and have room for them, and its further sounds below, or on new
   tracks, in their order and with their transitions: a title and a voice-over on the tracks next to the
-  chosen ones stay whole. What the placement rests on holds the tracks it looked at, an insert opens its
-  gap on the tracks it goes on, and sequences set in a row overlap on the tracks they share.
+  chosen ones stay whole. What the placement rests on holds the tracks it looked at and their order, an
+  insert opens its gap on the tracks it goes on, and a sequence that would need more tracks than one can
+  have is refused before anything is placed. Sequences set in a row go on tracks with room for all of them,
+  overlap there, and are joined by transitions to one another alone.
 layer: gate
 source:
   kind: synthetic
@@ -20,6 +22,12 @@ steps:
   - cargo-test:
       package: kition-film-engine
       filter: "nest_editing_tests::sequences_placed_in_a_row_as_clips_keep_to_their_tracks"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "nest_editing_tests::a_row_of_sequences_is_not_joined_to_the_title_before_it"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "nest_editing_tests::a_sequence_placed_as_clips_keeps_to_the_most_tracks_a_sequence_has"
   - cargo-test:
       package: kition-film-kit
       test: declarations_independent

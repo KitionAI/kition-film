@@ -9,7 +9,7 @@
 //! No edit: it reads the open sequence, its playhead, the targets and the selection as they are.
 
 use kition_film_project::{ClipId, ItemKind, Sequence, TrackId};
-use kition_media_time::{Tick, TimeRange};
+use kition_media_time::Tick;
 use serde_json::Value;
 
 use crate::Session;
@@ -435,42 +435,13 @@ impl Session {
         // The tracks an insert opens before a source's further tracks look for room on them.
         let opens = |track: &kition_film_project::Track| insert && (marked || !track.locked && track.sync_lock);
         let mut intervals = Vec::new();
-        for ((id, range), at) in plan.plan.iter().zip(&plan.starts) {
-            let Some(item) = self.project.item(*id) else { continue };
-            if self.state.sequences_as_clips
-                && let Some(source) = item.as_sequence().filter(|q| q.multicam.is_none())
-            {
-                for (tracks, destination, targets) in
-                    [(&source.video_tracks, plan.vdest, &sequence.video_tracks), (&source.audio_tracks, plan.adest, &sequence.audio_tracks)]
-                {
-                    let Some(base) = destination.and_then(|id| targets.iter().position(|track| track.id == id)) else { continue };
-                    let times = |track: &kition_film_project::Track| -> Vec<TimeRange> {
-                        let clips = track.items.iter().filter_map(|clip| kition_film_edit::through::clip_item_to(clip, *range));
-                        clips.map(|clip| TimeRange::new(*at + (clip.start - range.start), clip.duration)).collect()
-                    };
-                    let lanes: Vec<_> = tracks.iter().map(times).filter(|lane| !lane.is_empty()).collect();
-                    for (lane, index) in lanes.iter().zip(crate::commands::lane_tracks(targets, base, &lanes, &[], opens)) {
-                        if let Some(target) = targets.get(index) {
-                            intervals.extend(lane.iter().map(|time| (target.id, time.start, time.duration)));
-                        }
-                    }
-                }
-            } else {
-                let media = self.project.resolve_media(*id).map(|(_, media, _)| media);
-                let (video, audio) = media.map_or((item.has_video(), item.has_audio()), |media| (media.info.has_video(), media.info.has_audio()));
-                if video && let Some(track) = plan.vdest {
-                    intervals.push((track, *at, range.duration));
-                }
-                if audio && let Some(base) = plan.adest.and_then(|id| sequence.audio_tracks.iter().position(|track| track.id == id)) {
-                    let channels = media.and_then(|media| media.interpret.audio_channels.as_ref()).map(|map| map.clips.as_slice()).unwrap_or(&[]);
-                    let streams = media.map_or(1, |media| media.info.audio_streams.len());
-                    let sounds = crate::commands::audio_placement_specs(channels, streams).len();
-                    let lanes = vec![vec![TimeRange::new(*at, range.duration)]; sounds];
-                    for lane in crate::commands::lane_tracks(&sequence.audio_tracks, base, &lanes, &[], opens) {
-                        if let Some(track) = sequence.audio_tracks.get(lane) {
-                            intervals.push((track.id, *at, range.duration));
-                        }
-                    }
+        let row = plan.plan.iter().zip(&plan.starts).map(|((id, range), at)| (*id, *range, *at));
+        let [pictures, sounds] = crate::commands::row_lanes(self, row);
+        for (lanes, destination, tracks) in [(pictures, plan.vdest, &sequence.video_tracks), (sounds, plan.adest, &sequence.audio_tracks)] {
+            let Some(first) = destination.and_then(|id| tracks.iter().position(|track| track.id == id)) else { continue };
+            for (lane, index) in lanes.iter().zip(crate::commands::lane_tracks(tracks, first, &lanes, opens)) {
+                if let Some(track) = tracks.get(index) {
+                    intervals.extend(lane.iter().map(|time| (track.id, time.start, time.duration)));
                 }
             }
         }

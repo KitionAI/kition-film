@@ -358,18 +358,109 @@ fn the_further_tracks_of_a_sequence_placed_as_clips_clear_nothing() {
     assert_eq!(s.active_sequence().unwrap().video_tracks[1].items.last().unwrap().end().0, 12 * SECOND, "the title goes on after it");
 }
 
-/// Sequences set in a row as their clips overlap for the transitions on every track they share.
+/// The start and the end (in frames of 24 a second) of each clip of the track at `idx`, and of its
+/// transitions with the places of the two clips they join.
+type Layout = (Vec<(i64, i64)>, Vec<(i64, i64, usize, usize)>);
+
+fn layout(s: &Session, kind: TrackKind, idx: usize) -> Layout {
+    let rate = FrameRate::FPS_24;
+    let track = &s.active_sequence().unwrap().tracks(kind)[idx];
+    let on = |start: Tick, end: Tick| {
+        assert_eq!((rate.snap(start), rate.snap(end)), (start, end), "whole frames");
+        (rate.frame_at(start), rate.frame_at(end))
+    };
+    let place = |id: Option<ClipId>| track.items.iter().position(|clip| Some(clip.id) == id).unwrap();
+    let transitions = track.transitions.iter().map(|t| {
+        let (start, end) = on(t.start, t.end());
+        (start, end, place(t.from), place(t.to))
+    });
+    let mut transitions: Vec<_> = transitions.collect();
+    transitions.sort_unstable();
+    (track.items.iter().map(|clip| on(clip.start, clip.end())).collect(), transitions)
+}
+
+/// A sequence of one picture track and one sound with a title on V2 and a voice-over on A2 for the first
+/// second, and two empty tracks of each kind past them. It is left active.
+fn titled(s: &mut Session) {
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 4, "audio": 4})).unwrap();
+    let shot = s.execute("item.newBarsAndTone", json!({"duration": SECOND})).unwrap()["item"].clone();
+    s.execute("timeline.place", json!({"item": shot, "track": "V2", "audioTrack": "A2", "time": 0})).unwrap();
+}
+
+/// Sequences set in a row as their clips overlap for the transitions on every track they share: their
+/// tracks are the ones with room for all of the row, so none of them is joined to a title that was there,
+/// and the dissolves inside a sequence stay as they are.
 #[test]
 fn sequences_placed_in_a_row_as_clips_keep_to_their_tracks() {
     for method in ["insert", "overwrite"] {
         let mut s = Session::default();
         let sources = [layered(&mut s, 2), layered(&mut s, 2)];
-        new_sequence(&mut s, 24, 2);
+        titled(&mut s);
         s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
         s.execute("playhead.set", json!({"time": 0})).unwrap();
         let row = json!({"items": [sources[0].0, sources[1].0], "ordering": "selection", "method": method, "overlap": SECOND});
-        s.execute("clip.automateToSequence", row).unwrap();
-        assert_eq!(starts(&s, TrackKind::Video), [vec![0, 1], vec![0, 1, 2]], "{method}");
-        assert_eq!(starts(&s, TrackKind::Audio), [vec![0, 1], vec![0, 1]], "{method}");
+        let answer = s.execute("clip.automateToSequence", row).unwrap();
+        assert_eq!(answer["transitions"], 4, "{method}: one on each track the two share");
+        s.active_sequence().unwrap().check().unwrap();
+        // The joint of the two at 1 s, over the second they overlap; and the second one's own dissolve at 2 s.
+        let (joined, upper) =
+            ((vec![(0, 24), (24, 72)], vec![(12, 36, 0, 1)]), (vec![(0, 24), (24, 48), (48, 72)], vec![(12, 36, 0, 1), (42, 54, 1, 2)]));
+        assert_eq!((layout(&s, TrackKind::Video, 0), layout(&s, TrackKind::Audio, 0)), (joined.clone(), joined.clone()), "{method}");
+        let title = (vec![(0, 24)], vec![]);
+        if method == "overwrite" {
+            assert_eq!((layout(&s, TrackKind::Video, 1), layout(&s, TrackKind::Audio, 1)), (title.clone(), title), "past the title");
+            assert_eq!((layout(&s, TrackKind::Video, 2), layout(&s, TrackKind::Audio, 2)), (upper, joined), "both on the next track");
+        } else {
+            let moved = |mut row: Layout| {
+                row.0.push((72, 96));
+                row
+            };
+            assert_eq!((layout(&s, TrackKind::Video, 1), layout(&s, TrackKind::Audio, 1)), (moved(upper), moved(joined)), "before the title");
+        }
+    }
+}
+
+/// A sequence in a row whose further picture goes on the track of a title, right after it, is not joined to
+/// that title: the default transition is between two clips of the row.
+#[test]
+fn a_row_of_sequences_is_not_joined_to_the_title_before_it() {
+    let mut s = Session::default();
+    let sources = [layered(&mut s, 1), layered(&mut s, 2)];
+    titled(&mut s);
+    s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
+    s.execute("playhead.set", json!({"time": 0})).unwrap();
+    let row = json!({"items": [sources[0].0, sources[1].0], "ordering": "selection", "method": "overwrite", "overlap": SECOND});
+    let answer = s.execute("clip.automateToSequence", row).unwrap();
+    assert_eq!(answer["transitions"], 2, "a picture and a sound");
+    assert_eq!(layout(&s, TrackKind::Video, 0), (vec![(0, 24), (24, 72)], vec![(12, 36, 0, 1)]));
+    assert_eq!(layout(&s, TrackKind::Video, 1), (vec![(0, 24), (24, 48), (48, 72)], vec![(42, 54, 1, 2)]), "its own dissolve alone");
+    assert_eq!(layout(&s, TrackKind::Audio, 1), (vec![(0, 24), (24, 72)], vec![]));
+}
+
+/// A sequence whose further clips would need a track past the most a sequence has is refused, and nothing
+/// is placed.
+#[test]
+fn a_sequence_placed_as_clips_keeps_to_the_most_tracks_a_sequence_has() {
+    for (kind, word) in [(TrackKind::Video, "video"), (TrackKind::Audio, "audio")] {
+        let mut s = Session::default();
+        let source = layered(&mut s, 2);
+        new_sequence(&mut s, 24, 1);
+        s.edit("Tracks", |p, st| {
+            let first = p.next_id;
+            p.next_id += 1000;
+            let tracks = p.sequence_mut(st.active_sequence.unwrap()).unwrap().tracks_mut(kind);
+            for n in tracks.len()..crate::sequence_tools::MAX_TRACKS {
+                let mut track = kition_film_project::Track::new(kition_film_project::TrackId(first + n as u64), kind, format!("{word} {n}"));
+                track.locked = true;
+                tracks.push(track);
+            }
+            Ok(())
+        })
+        .unwrap();
+        s.execute("sequence.nestSequences", json!({"on": false})).unwrap();
+        let (project, undo) = (s.project.clone(), s.history.undo.len());
+        let refused = s.execute("timeline.place", json!({"item": source.0, "track": "V1", "audioTrack": "A1", "time": 0})).unwrap_err().to_string();
+        assert!(refused.contains(&format!("at most 999 {word} tracks")), "{refused}");
+        assert!(*s.project == *project && s.history.undo.len() == undo, "nothing is placed");
     }
 }

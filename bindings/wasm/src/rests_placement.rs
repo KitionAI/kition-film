@@ -211,12 +211,16 @@ pub fn under(session: &Session, command: &str, params: &Value) -> Option<Under> 
     // on, or of the last one when that is new too: what it keeps of it.
     let adds = |kind| placed.iter().any(|(id, _)| q.track(*id).is_none() && after.and_then(|q| q.track(*id)).is_some_and(|t| t.kind == kind));
     let adds_audio = adds(TrackKind::Audio);
-    // The tracks a source's further ones looked at: to the last one of them, or all of those past the
-    // first when one is added.
+    // The tracks a source's further ones looked at, in the order they are in: to the last one of them, or
+    // all of those past the first when one is added.
     for (tracks, next) in further {
         let added = tracks.first().is_some_and(|track| adds(track.kind));
         let last = tracks.iter().rposition(|track| targets.contains(&track.id)).map_or(next, |last| last + 1);
-        for track in tracks.iter().take(if added { tracks.len() } else { last }).skip(next) {
+        let looked = tracks.get(next..if added { tracks.len() } else { last }).unwrap_or_default();
+        if let Some(track) = looked.first() {
+            answer.premises.push(leaf(json!(seq.0), &[if track.kind == TrackKind::Video { "~videoTrackOrder" } else { "~audioTrackOrder" }]));
+        }
+        for track in looked {
             answer.premises.push(leaf(json!(track.id.0), &["props.locked", "~editEdges"]));
         }
     }

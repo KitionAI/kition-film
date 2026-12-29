@@ -1178,15 +1178,24 @@ fn automate_to_sequence(s: &mut Session, p: &Value) -> Result<Value> {
             Ok(())
         })?;
     }
+    // The tracks of the whole row, found before the first clip goes in: each clip overlaps the one
+    // before it on every track they share. An insert at each marker opens the tracks it goes on.
+    let marked = method == "insert" && placement == "unnumberedMarkers";
+    let lanes = crate::commands::row_lanes(s, plan.iter().zip(&starts).map(|((id, range), at)| (*id, *range, *at)));
+    let tracks = {
+        let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
+        let on = |dest: Option<_>, tracks: &[kition_film_project::Track], lanes: &[Vec<TimeRange>]| {
+            let first = dest.and_then(|id| tracks.iter().position(|t| t.id == id));
+            first.map(|first| crate::commands::lane_tracks(tracks, first, lanes, |_| marked)).unwrap_or_default()
+        };
+        [on(vdest, &q.video_tracks, &lanes[0]), on(adest, &q.audio_tracks, &lanes[1])]
+    };
     let mut placed = Vec::new();
     let mut result: Result<()> = Ok(());
     for (k, ((id, r), at)) in plan.iter().zip(&starts).enumerate() {
-        let insert = method == "insert" && placement == "unnumberedMarkers";
-        // A clip overlaps the one before it on every track they share.
-        let own: Vec<_> = placed.iter().flat_map(|(_, ids): &(usize, Vec<kition_film_project::ClipId>)| ids.iter().copied()).collect();
-        let new = crate::commands::NewTracks { own: &own, ..Default::default() };
-        let before = insert.then(|| s.project.clone());
-        match crate::commands::place_item_on(s, *id, *r, *at, vdest, adest, insert, "Automate to Sequence", None, new) {
+        let new = crate::commands::NewTracks { tracks: Some(&tracks), ..Default::default() };
+        let before = marked.then(|| s.project.clone());
+        match crate::commands::place_item_on(s, *id, *r, *at, vdest, adest, marked, "Automate to Sequence", None, new) {
             Ok(ids) => {
                 cut.extend(before.iter().flat_map(|before| crate::insert_cuts::told(before, s, &ids)));
                 placed.push((k, ids));
@@ -1207,13 +1216,20 @@ fn automate_to_sequence(s: &mut Session, p: &Value) -> Result<Value> {
     let mut transitions = 0;
     if placement == "sequentially" && (vt || at) {
         let q = s.active_sequence().ok_or(EngineError::NoSequence)?;
+        let row: std::collections::HashSet<_> = placed.iter().flat_map(|(_, ids)| ids.iter().copied()).collect();
         let mut edges = Vec::new();
-        for (_, ids) in placed.iter().skip(1) {
+        for (k, ids) in placed.iter().skip(1) {
             for c in ids {
-                let Some((tid, _)) = q.find_item(*c) else { continue };
-                let kind = q.track(tid).map(|t| t.kind);
-                if (kind == Some(TrackKind::Video) && vt) || (kind == Some(TrackKind::Audio) && at) {
-                    edges.push((*c, kind == Some(TrackKind::Video)));
+                let Some((tid, clip)) = q.find_item(*c) else { continue };
+                let Some(track) = q.track(tid) else { continue };
+                // Only where a source begins, not at the cuts inside a sequence that goes as its clips; and
+                // to a clip of the row, not to one that was there and ends where the source begins.
+                let joins = starts.get(*k) == Some(&clip.start) && !track.items.iter().any(|i| i.end() == clip.start && !row.contains(&i.id));
+                if !joins {
+                    continue;
+                }
+                if (track.kind == TrackKind::Video && vt) || (track.kind == TrackKind::Audio && at) {
+                    edges.push((*c, track.kind == TrackKind::Video));
                 }
             }
         }
