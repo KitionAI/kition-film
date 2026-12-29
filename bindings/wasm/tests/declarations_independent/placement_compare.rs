@@ -155,9 +155,9 @@ fn expected(project: &Project, seq: u64, command: &str, p: &Value, source_id: u6
             }
         }
     }
-    // edit/src/lib.rs (insert): edit::insert shifts every unlocked sync-locked caption track;
-    // Automate's sequential insert overwrites into a gap opened on the clip tracks alone.
-    if insert && (!automated || p["placement"] == "unnumberedMarkers") {
+    // edit/src/lib.rs (insert), project_tools.rs (automate_to_sequence): an insert shifts every unlocked
+    // sync-locked caption track.
+    if insert {
         caption_inputs(q, seq, &mut want);
     }
     // snap.rs: the targets are every marker's start (and a range marker's end) and the beats
