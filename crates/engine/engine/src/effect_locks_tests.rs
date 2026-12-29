@@ -435,6 +435,7 @@ fn a_clip_mixer_touch_asks_the_lock_of_the_track_it_writes() {
     let (mut s, _, _, _) = film();
     let q = s.active_sequence().unwrap();
     let (a1, a2) = (q.audio_tracks[0].id, q.audio_tracks[1].id);
+    let music = q.audio_tracks[1].items[0].id.0;
     lock(&mut s, "A1", true);
     let held = |s: &Session| [a1, a2].map(|track| s.previews.live.get(track, "clip.volume").is_some());
     let values = |more: Value| {
@@ -458,6 +459,11 @@ fn a_clip_mixer_touch_asks_the_lock_of_the_track_it_writes() {
             let error = s.execute(command, params).expect_err(command).to_string();
             assert!(error.contains("takes `track`") && error.contains("not `strip`"), "{command} {named}: {error}");
         }
+        let mut params = values(named.clone());
+        params["clip"] = json!(music);
+        let error = s.execute("clipMixer.set", params).expect_err("clipMixer.set").to_string();
+        assert!(error.contains("takes `clip`") && error.contains("not `strip`"), "clipMixer.set {named}: {error}");
+        assert!(kdm_model::file::encode(&s.project) == before, "clipMixer.set {named} changed the film");
         assert_eq!(held(&s), [false, false], "nothing is heard of a refused touch");
     }
     assert!(s.state.clip_mixer_modes.is_empty());

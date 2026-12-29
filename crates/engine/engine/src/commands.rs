@@ -302,9 +302,14 @@ pub(crate) fn takes_the_selection(command: &str) -> bool {
     OF_THE_SELECTION.iter().any(|family| command.starts_with(family)) && find(command).is_some_and(|spec| spec.params == "{}")
 }
 
-/// Refuses a parameter given to a command that works on what is selected: a clip or a layer named there is not
-/// the one that would change.
+/// Refuses a parameter that a command does not read and that names something else than what would change: a clip
+/// or a layer given to a command that works on what is selected, and a strip of the track mixer given to the
+/// Audio Clip Mixer.
 pub(crate) fn refuse_unread(command: &str, params: &Value) -> Result<()> {
+    if command.starts_with("clipMixer.") && params.get("strip").is_some() {
+        let takes = if command == "clipMixer.set" { "`clip` (its id)" } else { "`track` (\"A1\" or an id)" };
+        return Err(bad(command, format!("the Audio Clip Mixer takes {takes}, not `strip`")));
+    }
     let given = params.as_object().and_then(|object| object.iter().find(|(_, value)| !value.is_null()));
     match given {
         Some((key, _)) if takes_the_selection(command) => {

@@ -457,9 +457,6 @@ fn clip_track_p(s: &Session, p: &Value, cmd: &str) -> Result<TrackId> {
 /// The audio track a `clipMixer.*` command writes, its `track`. The lock check and the premises of the
 /// command ask here too.
 pub fn clip_track(seq: &Sequence, p: &Value, cmd: &str) -> Result<TrackId> {
-    if p.get("strip").is_some() {
-        return Err(bad(cmd, "the Audio Clip Mixer takes `track` (\"A1\" or an id), not `strip`"));
-    }
     let v = p.get("track").filter(|v| !v.is_null()).ok_or_else(|| bad(cmd, "need `track` (\"A1\" or an id)"))?;
     let id = strip_ref(seq, v).ok_or_else(|| bad(cmd, format!("no track {v}")))?;
     if !seq.audio_tracks.iter().any(|t| t.id == id) {
