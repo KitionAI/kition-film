@@ -113,7 +113,9 @@ pub(crate) fn typed_under(s: &Session, hints: &[(String, u64)], mut under: kitio
     }
     for order in &mut under.orders {
         typed_id(&mut order.parent);
-        order.objects.iter_mut().for_each(|object| typed_id(object));
+        for object in &mut order.objects {
+            typed_id(object);
+        }
     }
     for content in &mut under.content {
         typed_id(&mut content.id);
