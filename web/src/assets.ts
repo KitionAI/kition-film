@@ -26,8 +26,8 @@ export type AssetStore = {
 
 /** The engine's asset members. */
 export type AssetEngine = {
-  /** `[{ref, mime}]`: every asset the project names. */
-  assets(): Promise<Array<{ ref: string; mime: string }>>
+  /** `[{asset, mime}]`: every asset the project names. */
+  assets(): Promise<Array<{ asset: string; mime: string }>>
   /** The bytes of one, when the project holds them (else empty). */
   bytes(ref: string): Promise<Uint8Array>
   /** The references of the assets it names and lacks. */
@@ -82,7 +82,7 @@ export class FilmAssets {
 
   private async once(): Promise<boolean> {
     if (!this.store.keeps()) return false
-    for (const { ref, mime } of await this.engine.assets().catch(() => [])) {
+    for (const { asset: ref, mime } of await this.engine.assets().catch(() => [])) {
       if (this.kept.has(ref)) continue
       const bytes = await this.engine.bytes(ref).catch(() => new Uint8Array())
       if (!bytes.byteLength) continue

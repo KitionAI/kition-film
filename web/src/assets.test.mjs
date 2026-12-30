@@ -40,7 +40,7 @@ test("the project's assets go to the host once, and the engine is handed the one
     return put(bytes)
   }
   const engine = {
-    assets: async () => [{ ref: refOf(CUBE), mime: 'text/plain' }],
+    assets: async () => [{ asset: refOf(CUBE), mime: 'text/plain' }],
     bytes: async (ref) => (ref === refOf(CUBE) ? CUBE : new Uint8Array()),
     wanted: async () => (given.length ? [] : [refOf(theirs)]),
     give: async (ref, bytes) => {

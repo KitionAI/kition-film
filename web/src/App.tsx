@@ -799,7 +799,7 @@ export function App({ host, phrase, quietPhrase = phrase }: { host: HostConnecti
     () =>
       assetDoc
         ? new FilmAssets(assetStore, {
-            assets: async () => JSON.parse(await assetDoc.invoke<string>('assets')) as Array<{ ref: string; mime: string }>,
+            assets: async () => JSON.parse(await assetDoc.invoke<string>('assets')) as Array<{ asset: string; mime: string }>,
             bytes: (ref) => assetDoc.invoke<Uint8Array>('assetBytes', ref),
             wanted: async () => JSON.parse(await assetDoc.invoke<string>('wantedAssets')) as string[],
             give: (ref, bytes) => assetDoc.invoke<boolean>('addAsset', ref, bytes),

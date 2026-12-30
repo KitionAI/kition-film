@@ -265,7 +265,7 @@ impl FilmDocument {
         check_no_blobs(bytes)
     }
 
-    /// Every asset the project names, `[{"ref", "mime"}]` sorted by reference: the text of its
+    /// Every asset the project names, `[{"asset", "mime"}]` sorted by reference: the text of its
     /// LUTs (`kition-asset:<sha256>`). The editor keeps each in the host's store (`asset.put`, with
     /// [`FilmDocument::asset_bytes`]) so other KDM states and later sessions read them from there.
     pub fn assets(&self) -> Value {
@@ -273,7 +273,7 @@ impl FilmDocument {
             self.session
                 .assets()
                 .into_iter()
-                .map(|hash| serde_json::json!({ "ref": kdm_model::asset::asset_ref(&hash), "mime": "text/plain" }))
+                .map(|hash| serde_json::json!({ "asset": kdm_model::asset::asset_ref(&hash), "mime": "text/plain" }))
                 .collect(),
         )
     }

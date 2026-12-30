@@ -2466,6 +2466,22 @@ fn lut_removals_survive_save_and_reopen() {
     assert_read_round_trip(&mut doc, "List LUTs", luts);
 }
 
+/// What an editor keeps in its host's store: the reference of each LUT's text as `asset`, the name the file gives it.
+// regressions/issue-asset-list-names-asset
+#[test]
+fn the_assets_of_a_project_are_named_as_in_its_file() {
+    let cool = cube("Cool", [0.5, 0.8, 1.0]);
+    let _lent = lend(&[("cool.cube", cool.as_slice())]);
+    let mut doc = project();
+    run(&mut doc, "lut.import", json!({ "path": "cool.cube", "name": "Cool" }));
+    doc.snapshot().unwrap();
+    let assets = doc.assets();
+    let reference = assets[0]["asset"].as_str().unwrap_or_else(|| panic!("{assets}")).to_owned();
+    assert_eq!(assets, json!([{ "asset": reference, "mime": "text/plain" }]));
+    let bytes = doc.asset_bytes(&reference);
+    assert!(!bytes.is_empty() && reference == format!("kition-asset:{}", kition_kit::session::sha256_hex(&bytes)));
+}
+
 /// The mixer strip `name` (`A1`, `S1`, `Mix`) as Inspect Mixer answers it.
 fn strip(doc: &mut FilmDocument, name: &str) -> Value {
     run(doc, "mixer.inspect", json!({}))["strips"]

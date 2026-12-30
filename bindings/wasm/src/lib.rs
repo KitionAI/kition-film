@@ -2113,7 +2113,7 @@ pub mod web {
             self.0.sounds_written(path, files);
         }
 
-        /// Every asset the project names, JSON `[{"ref", "mime"}]` (the text of its LUTs).
+        /// Every asset the project names, JSON `[{"asset", "mime"}]` (the text of its LUTs).
         pub fn assets(&self) -> String {
             self.0.assets().to_string()
         }

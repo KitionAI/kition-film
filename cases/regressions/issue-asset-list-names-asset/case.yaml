@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-asset-list-names-asset
+feature: film.color.grade
+intent: >-
+  The list of a project's assets, which the editor keeps in the host's store, names each by `asset`, as the
+  file and the shared types do.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: bindings/wasm/tests/round_trip.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-kit
+      test: round_trip
+      filter: "the_assets_of_a_project_are_named_as_in_its_file"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-30"
