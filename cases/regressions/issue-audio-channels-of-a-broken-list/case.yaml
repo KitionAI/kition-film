@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-audio-channels-of-a-broken-list
+feature: film.clip.properties
+intent: >-
+  With an audio clip selected in the sequence, `clip.audioChannels` that is given `channels` and a list with
+  something else than ids in it is refused and says what that is, also when that clip is on a locked track:
+  no clip changes.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: crates/engine/engine/src/clip_ops_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-engine
+      filter: "modify_audio_channels_refuses_a_list_that_is_no_clips"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-30"

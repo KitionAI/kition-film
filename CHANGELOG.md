@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- With Ripple, the speed of several clips, each on a track of its own, that all end together and get longer or
+  shorter by the same time changes in one step that moves the later clips once.
+- `clip.audioChannels` that sets the source channels of clips in the sequence refuses a `clips` list with
+  something else than ids in it, and changes no clip.
+
 ## 0.2.2026123007
 
 - A sequence placed as its individual clips overwrites the track you choose only: the clips of its further
@@ -30,8 +35,8 @@
   off keeps the path of that moment.
 - An agent's insert is refused as out of date when somebody changed a clip on another track that the
   insert would cut in two.
-- An agent that moves a card in the Project panel's Freeform view gives both coordinates. One left
-  out put the card at the edge; now the move is refused and no card moves.
+- An agent that moves a card in the Project panel's Freeform view gives both coordinates. A move that
+  lacks one is refused, and no card moves.
 
 ## 0.2.2026122913
 

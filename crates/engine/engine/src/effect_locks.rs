@@ -196,10 +196,10 @@ impl Session {
                     && !["duration", "frame", "frames", "timecode", "segments", "variations"].iter().any(|key| params.get(*key).is_some());
                 crate::remix::target_clip(self, params, command).ok().filter(|_| !reads).into_iter().collect()
             }
-            // a call that names one `clip` is refused before its clips are looked for
+            // a call that names one `clip`, or a list of something else than clips, is refused before its clips are looked for
             "clip.audioChannels" => {
-                let listed = crate::commands::listed_clips(self, params, command).ok();
-                listed.and_then(|_| crate::clip_ops::channel_clips(self, params)).unwrap_or_default()
+                let listed = crate::commands::listed_clips(self, params, command).and_then(|_| crate::clip_ops::channel_clips(self, params));
+                listed.ok().flatten().unwrap_or_default()
             }
             "clip.frameHold" => {
                 let at = time_p(self, params, "").unwrap_or(self.playhead());

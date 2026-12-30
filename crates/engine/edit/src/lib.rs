@@ -1128,6 +1128,36 @@ pub fn set_speed(seq: &mut Sequence, clip: ClipId, speed: f64, reverse: bool, ri
     set_speed_group(seq, &[clip], speed, reverse, ripple, ctx)
 }
 
+/// The length `item` has at `speed`.
+fn length_at(item: &TrackItem, speed: f64, ctx: &EditCtx) -> Tick {
+    let src_len = item.source_out() - item.source_in;
+    // a tiny speed saturates the cast: keep the clip's end representable
+    let room = Tick(Tick::MAX.0.saturating_sub(item.start.0.max(0)));
+    Tick((src_len.0 as f64 / speed).round() as i64).min(room).max(ctx.min_duration)
+}
+
+/// Speed/Duration on several groups of clips, one after the other, each as in [`set_speed_group`]. When, with `ripple`,
+/// all the clips are on tracks of their own, end at the same time and change by the same length, they are one group:
+/// the later material moves once.
+pub fn set_speed_groups(seq: &mut Sequence, groups: &[Vec<ClipId>], speed: f64, reverse: bool, ripple: bool, ctx: &mut EditCtx) -> Result<()> {
+    let clips = groups.concat();
+    let mut tracks = HashSet::new();
+    let mut places = clips.iter().map(|clip| {
+        let (track, item) = seq.find_item(*clip)?;
+        tracks.insert(track).then(|| (item.end(), length_at(item, speed, ctx) - item.duration))
+    });
+    let first = places.next().flatten();
+    if groups.len() == 1 || ripple && first.is_some() && places.all(|place| place == first) {
+        return set_speed_group(seq, &clips, speed, reverse, ripple, ctx);
+    }
+    let mut work = seq.clone();
+    for group in groups {
+        set_speed_group(&mut work, group, speed, reverse, ripple, ctx)?;
+    }
+    *seq = work;
+    Ok(())
+}
+
 /// Speed/Duration on a clip and its linked partners on other tracks (its sound) as a single edit.
 /// `clips` holds at most one clip per track. Every member takes the speed, and with `ripple` the
 /// later material moves once, on the members' tracks and on sync-locked tracks. Rippling each
@@ -1146,10 +1176,7 @@ pub fn set_speed_group(seq: &mut Sequence, clips: &[ClipId], speed: f64, reverse
         if origins.iter().any(|o| o.0 == tid) {
             return Err(EditError::Other("clips on one track change speed one at a time".into()));
         }
-        let src_len = it.source_out() - it.source_in;
-        // a tiny speed saturates the cast: keep the clip's end representable
-        let room = Tick(Tick::MAX.0.saturating_sub(it.start.0.max(0)));
-        let mut new_dur = Tick((src_len.0 as f64 / speed).round() as i64).min(room).max(ctx.min_duration);
+        let mut new_dur = length_at(it, speed, ctx);
         let old_end = it.end();
         let tr = work.track(tid).ok_or(EditError::NoTrack(tid))?;
         let (_, next_start) = neighbours(tr, *clip);

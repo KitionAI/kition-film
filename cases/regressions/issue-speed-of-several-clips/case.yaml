@@ -1,0 +1,29 @@
+format: 1
+id: regressions/issue-speed-of-several-clips
+feature: film.clip.properties
+intent: >-
+  The speed of several clips changed together, with the later clips moving along: clips on tracks of their own
+  that all end together and change by the same length move the later ones once, whichever was named first.
+  Otherwise the groups that the command makes of them change in order.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: crates/engine/edit/src/tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test:
+      package: kition-film-edit
+      filter: "clips_that_end_together_move_the_later_ones_once"
+  - cargo-test:
+      package: kition-film-edit
+      filter: "other_clips_change_their_speed_one_after_the_other"
+  - cargo-test:
+      package: kition-film-engine
+      filter: "speed_of_two_clips_that_play_together"
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-30"

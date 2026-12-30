@@ -1344,21 +1344,21 @@ fn channel_items(s: &Session, p: &Value) -> Vec<ItemId> {
 }
 
 /// The timeline clips whose source channels Modify ▸ Audio Channels would set; `None` when it sets the
-/// channels of [`channel_items`] instead.
-pub(crate) fn channel_clips(s: &Session, p: &Value) -> Option<Vec<ClipId>> {
+/// channels of [`channel_items`] instead. A list of something else than clips is refused.
+pub(crate) fn channel_clips(s: &Session, p: &Value) -> Result<Option<Vec<ClipId>>> {
     if p.get("channels").is_none() && !channel_items(s, p).is_empty() {
-        return None;
+        return Ok(None);
     }
-    Some(match p.get("clips").and_then(Value::as_array) {
-        Some(a) if a.iter().all(Value::is_u64) => a.iter().filter_map(|v| v.as_u64().map(ClipId)).collect(),
-        _ => selected_audio_clips(s),
-    })
+    let Some(listed) = p.get("clips").filter(|listed| !listed.is_null()) else { return Ok(Some(selected_audio_clips(s))) };
+    let no_clip = |wrong: &Value| bad("clip.audioChannels", format!("`clips` is a list of the ids of clips in the sequence, and {wrong} is none"));
+    let ids = listed.as_array().ok_or_else(|| no_clip(listed))?;
+    ids.iter().map(|id| id.as_u64().map(ClipId).ok_or_else(|| no_clip(id))).collect::<Result<_>>().map(Some)
 }
 
 fn audio_channels(s: &mut Session, p: &Value) -> Result<Value> {
     crate::commands::listed_clips(s, p, "clip.audioChannels")?;
     let items = channel_items(s, p);
-    if let Some(clips) = channel_clips(s, p) {
+    if let Some(clips) = channel_clips(s, p)? {
         // timeline audio clips: which source channels each plays
         let chans = p.get("channels").map(audio_channel_list).transpose()?.unwrap_or_default();
         if clips.is_empty() {

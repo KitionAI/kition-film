@@ -1938,9 +1938,7 @@ fn build() -> Vec<CommandSpec> {
                             None => groups.push(vec![*c]),
                         }
                     }
-                    for group in &groups {
-                        edit::set_speed_group(q, group, speed, reverse, ripple, ctx)?;
-                    }
+                    edit::set_speed_groups(q, &groups, speed, reverse, ripple, ctx)?;
                     for c in &sel {
                         if let (Some(m), Some((_, it))) = (interp, q.find_item_mut(*c)) {
                             it.time_interpolation = m;

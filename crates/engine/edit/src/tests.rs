@@ -1093,6 +1093,94 @@ fn speed_on_a_linked_group_ripples_once() {
     assert_eq!(fx.seq, before);
 }
 
+/// Changes the speed of groups of clips with a ripple, as the command does.
+fn ripple_speed(fx: &mut Fx, groups: &[Vec<ClipId>], speed: f64) {
+    set_speed_groups(&mut fx.seq, groups, speed, false, true, &mut Fx::ctx(&mut fx.next)).unwrap();
+}
+
+// regressions/issue-speed-of-several-clips
+#[test]
+fn clips_that_end_together_move_the_later_ones_once() {
+    // V1 and V2: a clip up to 10, then another. A1 is sync-locked.
+    for (speed, long) in [(0.5, 20), (2.0, 5)] {
+        let mut fx = Fx::new();
+        let (v1, v2, a1) = (fx.v(0), fx.v(1), fx.a(0));
+        let (one, two) = (fx.put(v1, 0, 10, 0), fx.put(v2, 0, 10, 0));
+        for track in [v1, v2, a1] {
+            fx.put(track, 10, 5, 0);
+        }
+        let before = fx.seq.clone();
+        for order in [[one, two], [two, one]] {
+            fx.seq = before.clone();
+            ripple_speed(&mut fx, &order.map(|clip| vec![clip]), speed);
+            assert_eq!((fx.spans(v1), fx.spans(v2)), (vec![(0, long), (long, 5)], vec![(0, long), (long, 5)]), "{speed}");
+            assert_eq!(fx.spans(a1), [(long, 5)], "{speed}");
+        }
+    }
+    // A picture with its sound, and a title over them on a track without sync lock.
+    let mut fx = Fx::new();
+    let (v1, v2, a1, a2) = (fx.v(0), fx.v(1), fx.a(0), fx.a(1));
+    fx.seq.track_mut(v2).unwrap().sync_lock = false;
+    let groups = [vec![fx.put(v1, 0, 10, 0), fx.put(a1, 0, 10, 0)], vec![fx.put(v2, 0, 10, 0)]];
+    for track in [v1, v2, a2] {
+        fx.put(track, 10, 5, 0);
+    }
+    ripple_speed(&mut fx, &groups, 0.5);
+    assert_eq!((fx.spans(v1), fx.spans(v2)), (vec![(0, 20), (20, 5)], vec![(0, 20), (20, 5)]));
+    assert_eq!((fx.spans(a1), fx.spans(a2)), (vec![(0, 20)], vec![(20, 5)]));
+    // The second group fails: the first one keeps its speed too.
+    let before = fx.seq.clone();
+    let mut next = fx.next;
+    let failed = set_speed_groups(&mut fx.seq, &[groups[1].clone(), vec![ClipId(1)]], 0.25, false, true, &mut Fx::ctx(&mut next));
+    assert!(matches!(failed, Err(EditError::NoItem(ClipId(1)))), "{failed:?}");
+    assert_eq!(fx.seq, before);
+}
+
+/// Clips on one track, clips that end at different times and clips that change by different lengths: one after the
+/// other, as they are given.
+// regressions/issue-speed-of-several-clips
+#[test]
+fn other_clips_change_their_speed_one_after_the_other() {
+    let mut fx = Fx::new();
+    let (v1, v2) = (fx.v(0), fx.v(1));
+    let clips = [fx.put(v1, 0, 10, 0), fx.put(v1, 10, 10, 0), fx.put(v2, 20, 10, 0)];
+    fx.put(v1, 30, 5, 0);
+    ripple_speed(&mut fx, &clips.map(|clip| vec![clip]), 0.5);
+    assert_eq!((fx.spans(v1), fx.spans(v2)), (vec![(0, 20), (20, 20), (60, 5)], vec![(40, 20)]));
+
+    // Two end together and change by the same length, the third does not.
+    let mut fx = Fx::new();
+    let (v1, v2, v3) = (fx.v(0), fx.v(1), fx.v(2));
+    let clips = [fx.put(v1, 4, 8, 0), fx.put(v2, 4, 8, 0), fx.put(v3, 0, 10, 0)];
+    fx.put(v1, 16, 4, 0);
+    ripple_speed(&mut fx, &clips.map(|clip| vec![clip]), 2.0);
+    assert_eq!((fx.spans(v1), fx.spans(v2), fx.spans(v3)), (vec![(4, 4), (8, 4)], vec![(4, 4)], vec![(0, 5)]));
+
+    // They end together and change by different lengths: the fade at the cut stays.
+    let mut fx = Fx::new();
+    let (v1, v2) = (fx.v(0), fx.v(1));
+    let clips = [fx.put(v1, 0, 8, 0), fx.put(v2, 4, 4, 0)];
+    let next = fx.put(v1, 8, 4, 0);
+    fx.seq.track_mut(v1).unwrap().transitions = vec![fade(1, 7, 2, Some(clips[0]), Some(next))];
+    ripple_speed(&mut fx, &clips.map(|clip| vec![clip]), 2.0);
+    assert_eq!((fx.spans(v1), fx.spans(v2)), (vec![(0, 4), (4, 4)], vec![(4, 2)]));
+    assert_eq!(fade_ranges(&fx, v1), [(3, 5)]);
+
+    // The same without sync lock: each track follows its own clip.
+    let mut fx = Fx::new();
+    let (v1, v2) = (fx.v(0), fx.v(1));
+    let clips = [fx.put(v1, 0, 20, 0), fx.put(v2, 10, 10, 0)];
+    fx.put(v1, 20, 5, 0);
+    let next = fx.put(v2, 20, 5, 0);
+    for track in [v1, v2] {
+        fx.seq.track_mut(track).unwrap().sync_lock = false;
+    }
+    fx.seq.track_mut(v2).unwrap().transitions = vec![fade(1, 19, 2, Some(clips[1]), Some(next))];
+    ripple_speed(&mut fx, &clips.map(|clip| vec![clip]), 0.5);
+    assert_eq!((fx.spans(v1), fx.spans(v2)), (vec![(0, 40), (40, 5)], vec![(10, 20), (30, 5)]));
+    assert_eq!(fade_ranges(&fx, v2), [(29, 31)]);
+}
+
 #[test]
 fn move_with_insert_and_overwrite() {
     let mut fx = Fx::new();

@@ -579,6 +579,56 @@ fn modify_audio_channels_and_breakout_to_mono() {
     assert!(s.execute("clip.breakoutToMono", json!({})).is_err(), "no audio");
 }
 
+/// The command takes the clips it is given as one edit: a second picture that plays with the first moves the later
+/// clips no further.
+// regressions/issue-speed-of-several-clips
+#[test]
+fn speed_of_two_clips_that_play_together() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 2, "audio": 1})).unwrap();
+    let matte = s.execute("item.newColorMatte", json!({"color": {"rgb": "#3366CC"}, "duration": 10 * TICKS_PER_SECOND})).unwrap()["item"].clone();
+    let second = TICKS_PER_SECOND;
+    let mut put = |track: &str, at: i64, long: i64| {
+        let placed = s.execute("timeline.place", json!({"item": matte, "track": track, "time": at * second, "duration": long * second})).unwrap();
+        placed["clips"][0].as_u64().unwrap()
+    };
+    let (one, two, later) = (put("V1", 0, 2), put("V2", 0, 2), put("V1", 2, 1));
+    let short = put("V2", 4, 1);
+    let start = |s: &Session, id: u64| clip(s, id).start.0 / second;
+    for clips in [[one, two], [two, one]] {
+        s.execute("clip.speedDuration", json!({"clips": clips, "speed": 0.5, "ripple": true})).unwrap();
+        assert_eq!((start(&s, later), start(&s, short)), (4, 6));
+        s.execute("edit.undo", json!({})).unwrap();
+    }
+}
+
+/// A list of clips with something else than ids in it changes nothing, whatever is selected.
+// regressions/issue-audio-channels-of-a-broken-list
+#[test]
+fn modify_audio_channels_refuses_a_list_that_is_no_clips() {
+    let mut s = demo();
+    s.state.project_selection.clear();
+    let a1 = s.active_sequence().unwrap().audio_tracks[0].items[0].id;
+    s.state.selection = vec![a1];
+    let before = s.project.clone();
+    for (clips, named) in [(json!([a1.0, null]), "null"), (json!([[0]]), "[0]"), (json!(["A1"]), "\"A1\""), (json!(a1.0), &a1.0.to_string())] {
+        let why = s.execute("clip.audioChannels", json!({"clips": clips, "channels": [0]})).unwrap_err().to_string();
+        assert!(why.contains(&format!("{named} is none")), "{why}");
+        assert_eq!(s.project, before, "{clips}");
+    }
+    // It is said so before the lock of the selected clip's track is.
+    let lock = |s: &mut Session, locked| {
+        let sequence = s.state.active_sequence.unwrap();
+        std::sync::Arc::make_mut(&mut s.project).sequence_mut(sequence).unwrap().audio_tracks[0].locked = locked;
+    };
+    lock(&mut s, true);
+    let why = s.execute("clip.audioChannels", json!({"clips": [a1.0, null], "channels": [0]})).unwrap_err().to_string();
+    assert!(why.contains("null is none"), "{why}");
+    lock(&mut s, false);
+    s.execute("clip.audioChannels", json!({"clips": null, "channels": [0]})).unwrap();
+    assert_eq!(clip(&s, a1.0).source_channels, [0], "without a list, the selected one");
+}
+
 #[test]
 fn modify_timecode_and_reset() {
     let mut s = demo();
