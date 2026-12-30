@@ -10,7 +10,7 @@ pub const PATHS: &[(&str, &str)] = &[("clip.interpretFootage", "project or timel
 pub fn compared_path(command: &str, path: &str) -> bool {
     let hash = |s: &str| s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100000001b3));
     PATHS.contains(&(command, path))
-        && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0x2c922d3151c4fe18
+        && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0x0deba2731f898cdb
         && hash(include_str!("../../../../crates/engine/engine/src/color.rs")) == 0x9451e85846277fe4
 }
 pub fn more(command: &str) -> Vec<&'static str> {
