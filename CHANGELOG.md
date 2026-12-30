@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- An agent that moves a card in the Project panel's Freeform view gives both coordinates. One left
+  out put the card at the edge; now the move is refused and no card moves.
+
 ## 0.2.2026122913
 
 - Changes since 0.2.2026122801.
