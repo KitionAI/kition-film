@@ -633,6 +633,11 @@ fn layout_json(s: &Session, bin: Option<BinId>, width: f32) -> Value {
     json!({"bin": bin.map(|b| b.0), "cards": cards})
 }
 
+/// A card's coordinate: a number the panel can place a card at.
+fn coordinate(v: &Value) -> Option<f32> {
+    v.as_f64().map(|n| n as f32).filter(|n| n.is_finite())
+}
+
 /// `project.freeform.move {items?, x, y}` (the first card goes to x, y; the others keep
 /// their offsets from it) or `{positions: {"<id>": [x, y]}}`.
 fn freeform_move(s: &mut Session, p: &Value) -> Result<Value> {
@@ -643,9 +648,12 @@ fn freeform_move(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(m) = p.get("positions").and_then(Value::as_object) {
         for (k, v) in m {
             let id = k.parse::<u64>().map_err(|_| bad("project.freeform.move", format!("bad item id `{k}`")))?;
-            let a = v.as_array().ok_or_else(|| bad("project.freeform.move", "positions are [x, y]"))?;
-            let (x, y) = (a.first().and_then(Value::as_f64).unwrap_or(0.0) as f32, a.get(1).and_then(Value::as_f64).unwrap_or(0.0) as f32);
-            targets.push((ItemId(id), x, y));
+            let [x, y] = v.as_array().map(Vec::as_slice).unwrap_or_default() else {
+                return Err(bad("project.freeform.move", format!("the position of item {id} is [x, y], got {v}")));
+            };
+            let at =
+                |n: &Value| coordinate(n).ok_or_else(|| bad("project.freeform.move", format!("the position of item {id} is two numbers, got {v}")));
+            targets.push((ItemId(id), at(x)?, at(y)?));
         }
     } else {
         let items = items_p(s, p);
@@ -653,8 +661,8 @@ fn freeform_move(s: &mut Session, p: &Value) -> Result<Value> {
             return Err(bad("project.freeform.move", "need `items` (or a Project panel selection) and `x`, `y`"));
         }
         let (x, y) = (
-            f64_p(p, "x").ok_or_else(|| bad("project.freeform.move", "need `x`"))? as f32,
-            f64_p(p, "y").ok_or_else(|| bad("project.freeform.move", "need `y`"))? as f32,
+            p.get("x").and_then(coordinate).ok_or_else(|| bad("project.freeform.move", "need `x`"))?,
+            p.get("y").and_then(coordinate).ok_or_else(|| bad("project.freeform.move", "need `y`"))?,
         );
         // keep the selection's arrangement: offsets from the first card's current position
         let bin = s.project.root.parent_of(items[0]);

@@ -25,7 +25,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
         && include_str!("../../../../crates/engine/engine/src/project_panel.rs")
             .bytes()
             .fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3))
-            == 0x5e5e4485a921015a
+            == 0x97667cf64b22c0f7
 }
 
 fn relative(command: &str) -> bool {

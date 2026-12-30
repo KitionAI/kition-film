@@ -526,6 +526,7 @@ features:
     paths: [crates/engine/engine/src/project_panel.rs, crates/engine/engine/src/media_browser.rs, bindings/wasm/src/files.rs, crates/engine/engine/src/project_tools.rs]
     target: "Premiere Pro"
     gap: "The engine has these commands; no case yet shows the area working end to end in the editor and surviving save and reopen."
+    cases: [regressions/issue-freeform-position]
     since: "2026-11-17"
   - id: film.media.management
     title: "Media status, relink, offline, proxies and the media cache"

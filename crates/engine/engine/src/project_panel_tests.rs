@@ -241,6 +241,28 @@ fn freeform_positions_are_undoable_and_saved_with_the_project() {
 }
 
 #[test]
+fn a_freeform_position_is_two_numbers() {
+    let mut s = demo();
+    let ids = media(&s);
+    let (placed, other) = (ids[0].0.to_string(), ids[1].0.to_string());
+    s.execute("project.freeform.move", json!({"positions": {placed.as_str(): [300, 200]}})).unwrap();
+    let before = serde_json::to_value(&*s.project).unwrap();
+    // A coordinate that is missing, of another kind or too many: the card went to 0 for it.
+    for position in [json!([]), json!([40]), json!([40, null]), json!(["40", 60]), json!([40, 60, 80]), json!([40, 1e300]), json!({"x": 40, "y": 60})]
+    {
+        let refused = s.execute("project.freeform.move", json!({"positions": {placed.as_str(): position, other.as_str(): [10, 20]}}));
+        assert!(refused.is_err(), "{position} is refused");
+        assert_eq!(serde_json::to_value(&*s.project).unwrap(), before, "{position} moves no card");
+    }
+    assert!(s.execute("project.freeform.move", json!({"items": [ids[0].0], "x": 1e300, "y": 20})).is_err());
+    assert_eq!(serde_json::to_value(&*s.project).unwrap(), before);
+    // Zero is a coordinate when it is written.
+    s.execute("project.freeform.move", json!({"positions": {placed.as_str(): [0, 60]}, "snap": false})).unwrap();
+    let at = project_panel::parse_pos(s.project.item(ids[0]).unwrap().metadata.get(FREEFORM_POS).unwrap()).unwrap();
+    assert_eq!((at.0, at.1), (0.0, 60.0));
+}
+
+#[test]
 fn freeform_stacks_and_arrangements() {
     let mut s = demo();
     let ids = media(&s);

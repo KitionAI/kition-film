@@ -28,6 +28,8 @@
   off keeps the path of that moment.
 - An agent's insert is refused as out of date when somebody changed a clip on another track that the
   insert would cut in two.
+- An agent that moves a card in the Project panel's Freeform view gives both coordinates. One left
+  out put the card at the edge; now the move is refused and no card moves.
 
 ## 0.2.2026122913
 
