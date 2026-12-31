@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Applying Fade In, Fade Out, Blur In, Blur Out or Mosaic In now uses the first or last second of
+  playback on each clip. Reversing a clip used to put the effect at the opposite end, and double
+  speed shortened the effect to half a second.
 - With Ripple, the speed of several clips, each on a track of its own, that all end together and get longer or
   shorter by the same time changes in one step that moves the later clips once.
 - `clip.audioChannels` that sets the source channels of clips in the sequence refuses a `clips` list with

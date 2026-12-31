@@ -77,6 +77,27 @@ pub struct EffectPreset {
     pub builtin: bool,
 }
 
+impl EffectPreset {
+    /// The built-in fades, blurs and mosaic promise a second of playback. Preset files
+    /// store the user's key times and duration in source media ticks.
+    pub fn uses_playback_time(&self) -> bool {
+        self.builtin && self.keyframes != KeyframeMode::Scale
+    }
+
+    fn time_on(&self, rel: Tick, target: &TrackItem) -> Tick {
+        if !self.uses_playback_time() {
+            return retime(rel, self.keyframes, self.source_duration, target);
+        }
+        // Keep the full ramp even when only part of it falls inside a short clip.
+        let offset = if self.keyframes == KeyframeMode::AnchorToIn { rel } else { target.duration - (self.source_duration - rel) };
+        if target.reverse && offset == target.duration {
+            // The exclusive end would map one tick before the first source sample.
+            return target.source_in;
+        }
+        target.moving_source_time_at(target.start + offset).clamp(Tick::MIN, Tick::MAX)
+    }
+}
+
 fn hd() -> (u32, u32) {
     (1920, 1080)
 }
@@ -323,7 +344,7 @@ pub fn instantiate(p: &EffectPreset, target: &TrackItem, size: (u32, u32)) -> Ve
             .unwrap_or_default();
         for (id, prm) in e.params.iter_mut() {
             for k in &mut prm.keyframes {
-                k.time = retime(k.time, p.keyframes, p.source_duration, target);
+                k.time = p.time_on(k.time, target);
             }
             prm.keyframes.sort_by_key(|k| k.time);
             prm.keyframes.dedup_by_key(|k| k.time);
@@ -337,7 +358,7 @@ pub fn instantiate(p: &EffectPreset, target: &TrackItem, size: (u32, u32)) -> Ve
         for m in &mut e.masks {
             for prm in m.params_mut() {
                 for k in &mut prm.keyframes {
-                    k.time = retime(k.time, p.keyframes, p.source_duration, target);
+                    k.time = p.time_on(k.time, target);
                 }
                 prm.keyframes.sort_by_key(|k| k.time);
                 prm.keyframes.dedup_by_key(|k| k.time);
