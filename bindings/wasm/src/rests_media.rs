@@ -2,7 +2,7 @@
 //! Paths are the KDM Project.settings shape (ProjectSettings and ScratchDisks serde).
 
 use kition_film_engine::Session;
-use kition_film_engine::project::{BinEntry, ClipId, ItemId, ItemKind};
+use kition_film_engine::project::{BinEntry, ClipId, ItemId, ItemKind, TrackKind};
 use kition_kit::{Premise, Under};
 use serde_json::{Value, json};
 
@@ -267,24 +267,29 @@ fn presets(session: &Session, command: &str, params: &Value) -> Option<Under> {
         return None;
     }
     let seq = session.active_sequence()?;
-    // Capture stores source_size even for scalar effects. Applying a preset
-    // consumes size only when instantiate can scale a point parameter or mask.
-    let size_used = command == "preset.save"
-        || params
+    let applied = if command == "preset.apply" {
+        params
             .get("preset")
             .and_then(Value::as_str)
             .or_else(|| params.get("name").and_then(Value::as_str))
             .and_then(|name| session.presets.find(name))
-            .is_none_or(|preset| {
-                preset.effects.iter().any(|effect| {
-                    !effect.masks.is_empty()
-                        || effect.def().is_some_and(|definition| {
-                            definition.params.iter().any(|param| {
-                                matches!(param.kind, kition_film_engine::project::ParamKind::Point) && effect.params.contains_key(param.id)
-                            })
-                        })
+    } else {
+        None
+    };
+    let playback = applied.as_ref().is_some_and(|preset| preset.uses_playback_time());
+    // Capture stores source_size even for scalar effects. Applying a preset
+    // consumes size only when instantiate can scale a point parameter or mask.
+    let size_used = applied.is_none_or(|preset| {
+        preset.effects.iter().any(|effect| {
+            !effect.masks.is_empty()
+                || effect.def().is_some_and(|definition| {
+                    definition
+                        .params
+                        .iter()
+                        .any(|param| matches!(param.kind, kition_film_engine::project::ParamKind::Point) && effect.params.contains_key(param.id))
                 })
-            });
+        })
+    });
     let clips: Vec<ClipId> = if command == "preset.save" {
         kition_film_engine::commands::clip_p(params, "clip")
             .or_else(|| session.state.selection.iter().copied().find(|c| seq.video_tracks.iter().any(|t| t.item(*c).is_some())))
@@ -303,6 +308,9 @@ fn presets(session: &Session, command: &str, params: &Value) -> Option<Under> {
         let Some((track, clip)) = seq.find_item(id) else { continue };
         let mut premise = need(json!(id.0), ["effects", "item", "sourceIn", "speed"].map(str::to_owned));
         premise.positions = Some(vec!["duration".to_owned(), "clips".to_owned()]);
+        if playback && seq.track(track).is_some_and(|t| t.kind == TrackKind::Video) {
+            premise.fields.get_or_insert_with(Vec::new).push("reverse".to_owned());
+        }
         if command == "preset.save" && params.get("keyframes").and_then(Value::as_str).is_some_and(|k| k.eq_ignore_ascii_case("none")) {
             premise.fields.get_or_insert_with(Vec::new).extend(["reverse", "props.frameHold", "props.holdFilters"].map(str::to_owned));
             premise.positions.get_or_insert_with(Vec::new).push("start".to_owned());

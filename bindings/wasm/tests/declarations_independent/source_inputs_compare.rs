@@ -48,7 +48,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     PATHS.contains(&(command, path))
         && hash(include_str!("../../../../crates/engine/engine/src/keyboard.rs")) == 0xf923fec8e4894a86
         && hash(include_str!("../../../../crates/engine/engine/src/clip_ops.rs")) == 0x0deba2731f898cdb
-        && hash(include_str!("../../../../crates/engine/engine/src/presets.rs")) == 0x19f140ca4adc4cc4
+        && hash(include_str!("../../../../crates/engine/engine/src/presets.rs")) == 0x5c569f864b856b74
         && hash(include_str!("../../../../crates/engine/project/src/lib.rs")) == 0x23a971b1ce17fc90
 }
 
@@ -123,6 +123,27 @@ fn fixture() -> (FilmDocument, u64, Vec<u64>) {
         doc.execute("graphics.newText", json!({"newClip":true,"text":"Text","track":2,"time":762_048_000_000i64})).unwrap()["clip"].as_u64().unwrap(),
     );
     (doc, sequence, clips)
+}
+
+#[test]
+fn preset_playback_clock_reads_direction_only_for_the_pictures_it_animates() {
+    let (mut doc, _, clips) = fixture();
+    let (picture, sound) = (clips[0], clips[1]);
+    let directions = |doc: &FilmDocument, preset: &str| {
+        let under = doc.under("preset.apply", &json!({"clips":[picture, sound],"preset":preset})).unwrap().unwrap();
+        normalized(under)
+            .premises
+            .into_iter()
+            .filter(|need| need.fields.as_ref().is_some_and(|fields| fields.iter().any(|field| field == "reverse")))
+            .map(|need| need.id)
+            .collect::<Vec<_>>()
+    };
+    for name in ["Fade In", "Fade Out", "Blur In", "Blur Out", "Mosaic In"] {
+        assert_eq!(directions(&doc, name), [json!(picture)], "{name}");
+    }
+    assert!(directions(&doc, "Spotlight").is_empty());
+    doc.execute("preset.save", json!({"clip":picture,"effects":[1],"name":"Fade In","keyframes":"anchorIn"})).unwrap();
+    assert!(directions(&doc, "Fade In").is_empty());
 }
 
 #[test]

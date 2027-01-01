@@ -872,7 +872,9 @@ pub fn description(id: &str) -> &'static str {
         "prefs.reset" => "Resets preferences to defaults: one `category` or all.",
         "prefs.schema" => "Lists every preference key with its type, default, allowed values and category.",
         "prefs.set" => "Sets preference `key` to `value`, or several `values`; see prefs.schema for keys and types.",
-        "preset.apply" => "Applies effect `preset` to the selected or listed `clips`.",
+        "preset.apply" => {
+            "Applies effect `preset` to the selected or listed `clips`. Built-in Fade In, Blur In and Mosaic In use the first second of playback. Fade Out and Blur Out use the last. Saved presets use media time."
+        }
         "preset.delete" => "Deletes saved effect preset `name`; clips it was applied to keep their effects.",
         "preset.export" => "Writes effect presets (`names`, default all) to a preset file at `path`.",
         "preset.import" => "Reads effect presets from the file at `path` into the preset library.",

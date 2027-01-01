@@ -357,3 +357,9 @@ frame-size ratio. Intrinsic effects (Motion, Opacity…) replace the clip's own 
 effects are added. Applying is one undo step; saving, renaming, deleting and importing change the
 library, not the project, and are not undoable. Files with another `format`, a newer `version` or
 unknown effect ids are refused.
+
+The built-in Fade In, Blur In and Mosaic In start at the first picture of a clip. Fade Out and
+Blur Out finish at its end. When you apply one of these presets, Film places its keys one second
+apart on the timeline, accounting for each clip's speed and direction. A shorter clip shows only
+the part of that second inside its edges. Saved and imported presets use the media times above,
+even when they share a name with a built-in preset.

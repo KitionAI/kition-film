@@ -28,6 +28,104 @@ fn media_len(it: &TrackItem) -> Tick {
     Tick((it.duration.0 as f64 * it.speed.abs()).round() as i64)
 }
 
+#[test]
+fn preset_playback_clock_follows_the_first_or_last_second() {
+    let (s, clips) = demo();
+    for (name, param, from, to, at_end) in [
+        ("Fade In", "opacity", 0.0, 1.0, false),
+        ("Fade Out", "opacity", 1.0, 0.0, true),
+        ("Blur In", "blurriness", 60.0, 0.0, false),
+        ("Blur Out", "blurriness", 0.0, 60.0, true),
+        ("Mosaic In", "horizontal", 8.0, 400.0, false),
+        ("Mosaic In", "vertical", 5.0, 225.0, false),
+    ] {
+        let preset = s.presets.find(name).unwrap();
+        for reverse in [true, false] {
+            for speed in [1.0, 0.5, 2.0] {
+                let mut clip = item(&s, clips[0]);
+                clip.start = secs(3.0);
+                clip.source_in = secs(2.0);
+                clip.duration = secs(4.0);
+                clip.speed = speed;
+                clip.reverse = reverse;
+                let fx = crate::presets::instantiate(&preset, &clip, (1920, 1080));
+                let p = fx[0].param(param).unwrap();
+                assert_eq!(p.keyframes.len(), 2);
+                assert!(p.keyframes[0].time < p.keyframes[1].time);
+                let begin = if at_end { 3.0 } else { 0.0 };
+                for t in [0.0_f64, 0.5, 1.0, 2.0, 3.0, 3.5, 3.75] {
+                    let expected = from + (to - from) * (t - begin).clamp(0.0, 1.0);
+                    let shown = p.f64_at(clip.effect_time_at(clip.start + secs(t)));
+                    assert!((shown - expected).abs() < 1e-7, "{name} {param} at {t}s, {speed}x, reverse {reverse}: {shown} vs {expected}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn preset_playback_clock_keeps_a_short_clip_inside_the_same_envelope() {
+    let (s, clips) = demo();
+    let mut clip = item(&s, clips[0]);
+    clip.source_in = Tick::ZERO;
+    clip.duration = secs(0.5);
+    clip.speed = 2.0;
+    for reverse in [false, true] {
+        clip.reverse = reverse;
+        for (name, at_start, midway) in [("Fade In", 0.0, 0.25), ("Fade Out", 0.5, 0.25)] {
+            let preset = s.presets.find(name).unwrap();
+            let fx = crate::presets::instantiate(&preset, &clip, (1920, 1080));
+            let opacity = fx[0].param("opacity").unwrap();
+            for (offset, expected) in [(0.0, at_start), (0.25, midway)] {
+                let shown = opacity.f64_at(clip.effect_time_at(clip.start + secs(offset)));
+                assert!((shown - expected).abs() < 1e-8, "{name}, {offset}s, reverse {reverse}: {shown}");
+            }
+        }
+    }
+}
+
+#[test]
+fn preset_playback_clock_uses_each_selected_clip_and_undoes_the_batch() {
+    let mut s = Session::default();
+    s.execute("sequence.new", json!({"width": 64, "height": 36, "fps": 24, "video": 1, "audio": 0})).unwrap();
+    let matte = s.execute("item.newColorMatte", json!({"color": {"rgb": "#FF0000"}, "width": 64, "height": 36, "duration": secs(6.0)})).unwrap();
+    let [a, b] = [0.0, 6.0].map(|at| {
+        let placed = s.execute("timeline.place", json!({"item": matte["item"], "track": "V1", "time": secs(at)})).unwrap();
+        ClipId(placed["clips"][0].as_u64().unwrap())
+    });
+    s.execute("clip.speedDuration", json!({"clips": [a.0], "speed": 2.0, "reverse": true})).unwrap();
+    s.execute("clip.speedDuration", json!({"clips": [b.0], "speed": 0.5, "ripple": true})).unwrap();
+    let before = [a, b].map(|id| item(&s, id).effect("opacity").unwrap().clone());
+    let result = s.execute("preset.apply", json!({"clips": [a.0, b.0], "preset": "Fade In"})).unwrap();
+    assert_eq!(result["applied"], 2);
+    for id in [a, b] {
+        let clip = item(&s, id);
+        let opacity = clip.effect("opacity").unwrap();
+        let shown = opacity.f64_at("opacity", clip.effect_time_at(clip.start + secs(0.5)));
+        assert!((shown - 0.5).abs() < 1e-8, "{id:?}: {shown}");
+        let red = |t| s.render_program_at(1.0, clip.start + secs(t)).unwrap().get(32, 18)[0];
+        assert!(red(0.0) < 0.01 && red(1.0) > 0.99);
+    }
+    s.undo();
+    assert_eq!([a, b].map(|id| item(&s, id).effect("opacity").unwrap().clone()), before);
+}
+
+#[test]
+fn preset_playback_clock_leaves_a_saved_preset_with_the_same_name_in_media_time() {
+    let (mut s, clips) = demo();
+    let (a, b) = (clips[0], clips[1]);
+    s.execute("preset.apply", json!({"clips": [a.0], "preset": "Fade In"})).unwrap();
+    let opacity = item(&s, a).effects.iter().position(|effect| effect.effect == "opacity").unwrap();
+    s.execute("preset.save", json!({"clip": a.0, "effects": [opacity], "name": "Fade In", "keyframes": "anchorIn"})).unwrap();
+    s.execute("clip.speedDuration", json!({"clips": [b.0], "speed": 2.0, "reverse": true})).unwrap();
+    s.execute("preset.apply", json!({"clips": [b.0], "preset": "Fade In"})).unwrap();
+    let clip = item(&s, b);
+    let keys = &clip.effect("opacity").unwrap().param("opacity").unwrap().keyframes;
+    assert_eq!(keys.iter().map(|k| k.time).collect::<Vec<_>>(), [clip.source_in, clip.source_in + secs(1.0)]);
+    assert_eq!(keys[0].value, ParamValue::Float(0.0));
+    assert_eq!(keys[1].value, ParamValue::Float(1.0));
+}
+
 /// Save a keyframed blur from clip A, apply with each keyframe mode to clip B (another length).
 #[test]
 fn keyframe_modes_retime_onto_the_target() {

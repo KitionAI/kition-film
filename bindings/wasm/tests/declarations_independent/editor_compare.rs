@@ -50,7 +50,7 @@ pub fn compared_path(command: &str, path: &str) -> bool {
     } else if command.starts_with("mediaBrowser.") {
         (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/media_browser.rs")), 0x02b8d3fa178ef15f)
     } else if command.starts_with("preset.") {
-        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/presets.rs")), 0x19f140ca4adc4cc4)
+        (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/presets.rs")), 0x5c569f864b856b74)
     } else if command.starts_with("multicam.") {
         (include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../crates/engine/engine/src/multicam.rs")), 0xd503f20bdaf91ad2)
     } else if command.starts_with("marker.") || command == "sequence.showThroughEdits" {

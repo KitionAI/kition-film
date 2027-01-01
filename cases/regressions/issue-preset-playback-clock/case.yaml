@@ -1,0 +1,14 @@
+format: 1
+id: regressions/issue-preset-playback-clock
+feature: film.app.presets
+intent: Built-in fades, blurs and mosaic animate over the first or last second of playback on each clip, including reversed, retimed and short clips. Saved presets retain their media-relative timing.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: built-in preset descriptions and the demo project, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-film-engine, filter: preset_playback_clock }
+  - cargo-test: { package: kition-film-kit, test: declarations_independent, filter: preset_playback_clock }
+expected:
+  - { actual: out:exit, compare: exit, value: 0 }
+since: "2026-12-31"
