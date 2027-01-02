@@ -157,9 +157,13 @@ async fn what_touches_in_seconds_touches_in_frames() {
         }
         let sounds: Vec<Value> = (0..16).map(shot).map(|(start, duration)| json!({ "item": song, "start": start, "duration": duration })).collect();
         steps.push(json!({ "command": "timeline.placeMany", "params": { "sequence": sequence_id, "items": sounds } }));
-        let ran = f.ok("run", json!({ "steps": steps })).await;
+        // A run takes at most 50 steps: the first twelve beats in one, the last four and the sounds in the next.
+        let mut answers: Vec<Value> = Vec::new();
+        for steps in steps.chunks(4 * 12) {
+            let ran = f.ok("run", json!({ "steps": steps })).await;
+            answers.extend(ran["completed"].as_array().unwrap().iter().map(|step| step["result"].clone()));
+        }
         // What a place answers is what it did, neither longer nor shorter.
-        let answers: Vec<&Value> = ran["completed"].as_array().unwrap().iter().map(|step| &step["result"]).collect();
         for kind in 0..4 {
             let answered: Vec<(f64, f64)> = answers[..64]
                 .iter()
