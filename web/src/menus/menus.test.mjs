@@ -113,14 +113,14 @@ test("File ▸ Import is taken over by Kition, in place; File ▸ Export ▸ Med
 
 test("the File menu's own rows (KitCommon CM-S1's fourth group) are Film's rows in their submenus, without the shared rows or the hidden ones", () => {
   const own = fileMenuRows(FILM_MENUS.filter((row) => row.path[0] === 'File'))
-  const flat = (rows, path = []) => rows.flatMap((row) => ('rows' in row ? flat(row.rows, [...path, row.label]) : [{ path, label: row.label, command: row.command }]))
+  const flat = (rows, path = []) => rows.flatMap((row) => ('rows' in row ? flat(row.rows, [...path, row.menu]) : [{ path, label: row.label, command: row.command }]))
   const rows = flat(own)
   const commands = rows.map((row) => row.command.replace(/^kit:/, ''))
   // Import…, Save a Copy… and Export… are fileMenu's, with the shared labels; Media… and the interchange rows are Export….
   for (const shared of ['file.import', 'file.saveCopy', 'file.export']) assert.equal(commands.includes(shared), false, shared)
   for (const row of rows) assert.equal(isHiddenOnWeb({ ...row, path: ['File', ...row.path] }), false, row.label)
   // Film's own New ▸ is New Item ▸ beside the host's New, and its export rows are rows of their own beside the shared Export ▸.
-  assert.deepEqual(own.filter((row) => 'rows' in row).map((row) => row.label), ['New Item', 'Import From', 'Get Media File Properties for', 'Project Settings'])
+  assert.deepEqual(own.filter((row) => 'rows' in row).map((row) => row.menu), ['New Item', 'Import From', 'Get Media File Properties for', 'Project Settings'])
   assert.deepEqual(rows.filter((row) => row.path.join('/') === 'New Item').map((row) => row.command)[0], 'sequence.new')
   assert.ok(commands.includes('caption.export') && commands.includes('file.exportSelectionProject') && commands.includes('media.linkMedia'), commands.join(', '))
 })

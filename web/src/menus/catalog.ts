@@ -151,9 +151,8 @@ const SHARED_FILE_COMMANDS: ReadonlySet<string> = new Set(['file.import', 'file.
  * (`OWN_EXPORTS`). A submenu is where its first row is.
  */
 export function fileMenuRows(rows: readonly MenuRow[]): FileMenuRow[] {
-  type Node = { label: string; rows: Node[] } | { label: string; command: string; shortcut?: string | null }
-  const top: Node[] = []
-  const submenus = new Map<string, Node[]>()
+  const top: FileMenuRow[] = []
+  const submenus = new Map<string, FileMenuRow[]>()
   for (const row of rows) {
     const command = row.command.startsWith('kit:') ? row.command.slice('kit:'.length) : row.command
     if (row.command === '---' || SHARED_FILE_COMMANDS.has(command) || isHiddenOnWeb(row)) continue
@@ -165,13 +164,13 @@ export function fileMenuRows(rows: readonly MenuRow[]): FileMenuRow[] {
       if (!found) {
         found = []
         submenus.set(key, found)
-        into.push({ label: OWN_SUBMENUS[row.path[depth]!] ?? row.path[depth]!, rows: found })
+        into.push({ menu: OWN_SUBMENUS[row.path[depth]!] ?? row.path[depth]!, rows: found })
       }
       into = found
     }
     into.push({ label: own ?? row.label, command: row.command, ...(row.shortcut ? { shortcut: row.shortcut } : {}) })
   }
-  return top as FileMenuRow[]
+  return top
 }
 
 /**
