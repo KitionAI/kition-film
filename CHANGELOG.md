@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.2027010117
+
 - Applying Fade In, Fade Out, Blur In, Blur Out or Mosaic In now uses the first or last second of
   playback on each clip. Reversing a clip used to put the effect at the opposite end, and double
   speed shortened the effect to half a second.
